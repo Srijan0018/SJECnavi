@@ -164,7 +164,8 @@ window.NavGraph = (function () {
     const blockName = (id) => { const b = (B.blocks || []).find((x) => x.id === id); return b ? b.short : ''; };
     const theB = (id) => { const n = blockName(id); return /^(AB-|St |Canteen|Workshops|Bethania|Substation)/.test(n) ? n : `the ${n}`; };
     const inBlock = first.ref && first.ref.block ? ` in ${theB(first.ref.block)}` : '';
-    const outdoorStart = first.ref && !first.ref.block && /gate|outdoor/.test(first.ref.type || '') && B.outdoorScene;
+    const startBk = first.ref && first.ref.block && (B.blocks || []).find((x) => x.id === first.ref.block);
+    const outdoorStart = B.outdoorScene && first.ref && ((!first.ref.block && /gate|outdoor/.test(first.ref.type || '')) || (first.ref.landmark && startBk && !startBk.indoor));
     steps.push({ icon: 'start', text: outdoorStart ? `Start at ${startName}.` : `Start at ${startName}${inBlock}, ${floorName(first.floor, first.ref && first.ref.block)}.`, floor: first.floor, at: P[0] });
 
     // split into same-floor legs with vertical moves in between

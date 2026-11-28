@@ -88,6 +88,9 @@ li[data-icon="lift"] .ico, li[data-icon="stairs"] .ico { background: var(--ink);
 .stxt { line-height: 1.45; padding-top: 4px; }
 .sfl { font-family: var(--f-mono); font-size: 11px; color: var(--ink-2); padding-top: 6px; }
 .empty { color: var(--ink-2); padding: 18px 4px; line-height: 1.5; }
+.whereto-h { display: grid; gap: 2px; margin-bottom: 10px; }
+.whereto-h b { color: var(--ink); font-size: 15px; }
+.whereto-t { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-2); margin: 10px 0 6px; }
 .panel-foot { border-top: 1px solid var(--rule); padding-block: 10px max(12px, env(safe-area-inset-bottom, 0px)); display: flex; gap: 8px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
 .btn { border: 1px solid var(--rule); background: var(--panel); border-radius: 8px; padding: 8px 12px; font-weight: 500; }
 .btn.primary { background: var(--ink); color: var(--panel); border-color: var(--ink); }
@@ -361,13 +364,13 @@ li[data-icon="lift"] .ico, li[data-icon="stairs"] .ico { background: var(--ink);
 <div class="sheet" id="sheet" hidden>
   <div class="sheet-card" role="dialog" aria-labelledby="sheetTitle">
     <div class="sheet-head">
-      <h2 id="sheetTitle">Door QR codes</h2>
+      <h2 id="sheetTitle">QR codes for every place</h2>
       <button class="btn" id="sheetClose">Close</button>
     </div>
     <div class="sheet-tools">
       <label class="note" for="qrBase">Site address</label>
       <input id="qrBase" type="url" spellcheck="false">
-      <select id="qrFloor" class="btn" aria-label="Floor"></select>
+      <select id="qrFloor" class="btn" aria-label="Area"></select>
     </div>
     <div class="qr-grid" id="qrGrid"></div>
   </div>
@@ -384,11 +387,11 @@ window.addEventListener('error', function (e) {
 <script src="vendor/three.min.js"></script>
 <script src="vendor/OrbitControls.js"></script>
 <script src="vendor/qrcode.min.js"></script>
-<script src="data/sjec_outdoor.js?v=13"></script>
-<script src="data/sjec_campus.js?v=13"></script>
-<script src="js/graph.js?v=13"></script>
-<script src="js/outdoor.js?v=13"></script>
-<script src="js/app.js?v=13"></script>
-<script src="js/tracking.js?v=13"></script>
+<script src="data/sjec_outdoor.js?v=14"></script>
+<script src="data/sjec_campus.js?v=14"></script>
+<script src="js/graph.js?v=14"></script>
+<script src="js/outdoor.js?v=14"></script>
+<script src="js/app.js?v=14"></script>
+<script src="js/tracking.js?v=14"></script>
 </body>
 </html>

@@ -18,8 +18,14 @@
   // ---------- places / search ----------
   const places = g.places.filter((p) => !/^(L\d)@/.test(p.id) || true);
   const byId = new Map(places.map((p) => [p.id, p]));
-  const urlId = (id) => id.replace('@', '-at-');
-  const fromUrlId = (s) => s.replace('-at-', '@');
+  let urlAlias = () => null;
+  const urlId = (id) => (urlAlias(id)) || id.replace('@', '-at-');
+  const slug = (s) => s.toLowerCase().replace(/\(.*?\)/g, '').replace(/\bentrance\b/, '').replace(/['’.]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  const aliasOf = {}, byAlias = {};
+  B.floors.forEach((F) => F.rooms.forEach((r) => { if (!r.landmark) return; const s = slug(r.name); if (s && !byAlias[s]) { byAlias[s] = r.id; aliasOf[r.id] = s; } }));
+  [['ab-iii', 'G-LOBBY'], ['ab3', 'G-LOBBY'], ['amphitheatre', 'G-JOSARENA'], ['josarena', 'G-JOSARENA'], ['gate', 'G-MAINGATE'], ['ground', 'G-GROUND'], ['statue', 'G-STATUE']].forEach(([s, id]) => { if (!byAlias[s]) byAlias[s] = id; });
+  urlAlias = (id) => aliasOf[id] || null;
+  const fromUrlId = (s) => byAlias[String(s).toLowerCase()] || byAlias[slug(String(s))] || s.replace('-at-', '@');
   const curFocus = () => { try { return state.focusBlock; } catch (e) { return null; } };
   const blkOf = (id) => id && B.blocks && B.blocks.find((b) => b.id === id);
   const floorLabel = (c, bid) => { const bk = blkOf(bid || curFocus()); return (bk && bk.floorNames && bk.floorNames[c]) || (B.floorNames && B.floorNames[c]) || (c === 'G' ? 'Ground floor' : `Floor ${c}`); };
@@ -37,6 +43,11 @@
 
   function search(q) {
     q = q.trim().toLowerCase();
+    if (!q && B.blocks) {
+      // nothing typed yet: offer every building and outdoor place on campus
+      return places.filter((p) => p.landmark && !p.id.includes('~') && !p.id.includes('@') && !(state.from && state.from.id === p.id))
+        .sort((x, y) => (x.block ? 0 : 1) - (y.block ? 0 : 1) || x.name.localeCompare(y.name));
+    }
     const words = q.split(/\s+/).filter(Boolean);
     const scored = [];
     for (const p of places) {
@@ -946,6 +957,36 @@
   }
   const routeListeners = [];
 
+  // "You're at Boys Hostel. Where to?" + one tap per building / place
+  function showWhereTo() {
+    const el = $('empty'); el.innerHTML = '';
+    const h = document.createElement('div'); h.className = 'whereto-h';
+    h.innerHTML = '<b></b><span>Where do you want to go? Pick a place, type a room in the second box, or tap a building on the map.</span>';
+    h.firstChild.textContent = `You're at ${state.from.name.replace(/ entrance$/, '')}.`;
+    el.appendChild(h);
+    const groups = [
+      ['Academic & admin blocks', (p) => p.landmark && p.block && blkOf(p.block) && blkOf(p.block).indoor],
+      ['Other buildings', (p) => p.landmark && p.block && !(blkOf(p.block) && blkOf(p.block).indoor)],
+      ['Outdoors', (p) => p.landmark && !p.block],
+    ];
+    const seenB = new Set();
+    groups.forEach(([title, f]) => {
+      const list = places.filter((p) => f(p) && p.id !== state.from.id && !p.id.includes('~') && !p.id.includes('@'))
+        .filter((p) => !p.block || !seenB.has(p.block) && seenB.add(p.block))
+        .sort((x, y) => x.name.localeCompare(y.name));
+      if (!list.length) return;
+      const t = document.createElement('div'); t.className = 'whereto-t'; t.textContent = title; el.appendChild(t);
+      const chips = document.createElement('div'); chips.className = 'dir-chips';
+      list.forEach((p) => {
+        const c = document.createElement('button'); c.type = 'button';
+        c.textContent = p.block ? (blkOf(p.block).indoor ? blkOf(p.block).name.replace(/ \((AB-[IV]+)\)$/, '') : blkOf(p.block).short) : p.name;
+        c.onclick = () => { toBox.set(p); compute(); };
+        chips.appendChild(c);
+      });
+      el.appendChild(chips);
+    });
+  }
+
   function renderSteps() {
     const ol = $('steps'); ol.innerHTML = '';
     $('empty').hidden = !!state.res;
@@ -953,8 +994,10 @@
     if (state.from && state.to && !state.res) {
       $('empty').hidden = false;
       $('empty').textContent = state.from.id === state.to.id ? 'You are already there.' : 'No route found with these options. Try allowing stairs or lifts.';
+    } else if (!state.res && state.from && !state.to && B.blocks) {
+      showWhereTo();
     } else if (!state.res) {
-      $('empty').textContent = "Pick where you are and where you want to go. Scanning a room's QR code fills in the first box for you.";
+      $('empty').textContent = B.blocks ? 'Pick where you are and where you want to go, or tap a building on the map. Scanning a QR code at any building fills in the first box for you.' : "Pick where you are and where you want to go. Scanning a room's QR code fills in the first box for you.";
     }
     if (!state.res) return;
     const walk = NG.totalWalk(state.res);
@@ -1039,7 +1082,11 @@
 
   // ---------- QR sheet ----------
   const qrFloor = $('qrFloor');
-  B.floors.forEach((F) => { const o = document.createElement('option'); o.value = F.code; o.textContent = floorLabel(F.code); qrFloor.appendChild(o); });
+  if (B.blocks) {
+    const add = (v, t) => { const o = document.createElement('option'); o.value = v; o.textContent = t; qrFloor.appendChild(o); };
+    add('campus', 'Campus: every building, gate & outdoor place');
+    B.blocks.filter((bk) => bk.indoor).forEach((bk) => bk.floors.forEach((c) => add(`${bk.id}|${c}`, `${bk.short} · ${floorLabel(c, bk.id)}`)));
+  } else B.floors.forEach((F) => { const o = document.createElement('option'); o.value = F.code; o.textContent = floorLabel(F.code); qrFloor.appendChild(o); });
   const defaultBase = (() => {
     try {
       if (/^https?:$/.test(location.protocol) && !/claude\.ai|claudeusercontent/.test(location.host)) return location.origin + location.pathname;
@@ -1050,18 +1097,26 @@
   function renderQR() {
     const grid = $('qrGrid'); grid.innerHTML = '';
     const base = $('qrBase').value.trim() || defaultBase;
-    places.filter((p) => p.floor === qrFloor.value && !p.id.includes('~')).forEach((p) => {
+    const v = qrFloor.value, [vb, vc] = v.split('|');
+    const pick = !B.blocks ? (p) => p.floor === v
+      : v === 'campus' ? (p) => p.landmark && p.floor === 'G' && !p.id.includes('@')
+      : (p) => p.floor === vc && p.block === vb;
+    places.filter((p) => pick(p) && !p.id.includes('~')).sort((x, y) => v === 'campus' ? (x.block ? 0 : 1) - (y.block ? 0 : 1) || x.name.localeCompare(y.name) : 0).forEach((p) => {
       const url = `${base}${base.includes('?') ? '&' : '?'}from=${encodeURIComponent(urlId(p.id))}`;
       const card = document.createElement('div'); card.className = 'qr';
       card.innerHTML = '<div class="code"></div><b></b><span></span>';
-      card.querySelector('b').textContent = `${p.no ? p.no + ' · ' : ''}${p.name}`;
+      card.querySelector('b').textContent = `${p.no ? p.no + ' · ' : ''}${p.name}${B.blocks && p.block && (!p.landmark || !p.name.includes(blockShort(p.block))) ? ' · ' + blockShort(p.block) : ''}`;
       card.querySelector('span').textContent = `from=${urlId(p.id)}`;
       grid.appendChild(card);
       if (window.QRCode) new QRCode(card.querySelector('.code'), { text: url, width: 240, height: 240, correctLevel: QRCode.CorrectLevel.M });
       else card.querySelector('.code').textContent = url;
     });
   }
-  $('qrBtn').onclick = () => { qrFloor.value = state.floor; $('sheet').hidden = false; renderQR(); };
+  $('qrBtn').onclick = () => {
+    qrFloor.value = !B.blocks ? state.floor : (state.outside || !state.focusBlock) ? 'campus' : `${state.focusBlock}|${state.floor}`;
+    if (!qrFloor.value) qrFloor.value = B.blocks ? 'campus' : B.floors[0].code;
+    $('sheet').hidden = false; renderQR();
+  };
   $('sheetClose').onclick = () => { $('sheet').hidden = true; };
   $('sheet').onclick = (e) => { if (e.target.id === 'sheet') $('sheet').hidden = true; };
   qrFloor.onchange = renderQR; $('qrBase').onchange = renderQR;
