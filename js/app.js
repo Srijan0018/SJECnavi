@@ -20,9 +20,12 @@
   const byId = new Map(places.map((p) => [p.id, p]));
   const urlId = (id) => id.replace('@', '-at-');
   const fromUrlId = (s) => s.replace('-at-', '@');
-  const floorLabel = (c) => (B.floorNames && B.floorNames[c]) || (c === 'G' ? 'Ground floor' : `Floor ${c}`);
-  const floorShort = (c) => (B.floorShort && B.floorShort[c]) || (c === 'G' ? 'G' : 'F' + c);
-  const floorWord = (c) => (B.floorNames && B.floorNames[c]) || (c === 'G' ? 'Ground' : 'Floor ' + c);
+  const curFocus = () => { try { return state.focusBlock; } catch (e) { return null; } };
+  const blkOf = (id) => id && B.blocks && B.blocks.find((b) => b.id === id);
+  const floorLabel = (c, bid) => { const bk = blkOf(bid || curFocus()); return (bk && bk.floorNames && bk.floorNames[c]) || (B.floorNames && B.floorNames[c]) || (c === 'G' ? 'Ground floor' : `Floor ${c}`); };
+  const floorShort = (c, bid) => { const bk = blkOf(bid || curFocus()); return (bk && bk.floorShort && bk.floorShort[c]) || (B.floorShort && B.floorShort[c]) || (c === 'G' ? 'G' : 'F' + c); };
+  const floorRail = (c) => { const bk = blkOf(curFocus()); return (bk && bk.floorShort && bk.floorShort[c]) || c; };
+  const floorWord = (c, bid) => { const bk = blkOf(bid); return (bk && bk.floorNames && bk.floorNames[c] && bk.floorNames[c].replace(/ Floor$/, '')) || (B.floorNames && B.floorNames[c]) || (c === 'G' ? 'Ground' : 'Floor ' + c); };
   const typeColor = {
     classroom: 0x8fb3d9, lab: 0x6cc4a1, hall: 0xb39ddb, office: 0xf2c879, library: 0xe39b7b,
     toilet: 0xb8c2cc, lobby: 0xd9dee4, stairs: 0x55606e, lift: 0x2f3a48,
@@ -38,7 +41,7 @@
     const scored = [];
     for (const p of places) {
       if (p.id.includes('~')) continue;
-      const hay = (p.hay || (p.hay = `${p.name} ${p.no} ${floorLabel(p.floor)} ${p.floor} ${typeName[p.type] || ''} ${p.block ? blockShort(p.block) : ''} ${deptWords(p.dept)}`.toLowerCase()));
+      const hay = (p.hay || (p.hay = `${p.name} ${p.no} ${floorLabel(p.floor, p.block || '-')} ${p.floor} ${typeName[p.type] || ''} ${p.block ? blockShort(p.block) : ''} ${deptWords(p.dept)}`.toLowerCase()));
       if (words.every((w) => hay.includes(w) || (w === p.floor.toLowerCase()))) {
         let s = 0;
         if (p.no && p.no.toLowerCase() === q) s -= 100;
@@ -50,7 +53,7 @@
     return scored.sort((a, b) => a[0] - b[0]).slice(0, 40).map((x) => x[1]);
   }
   const blockShort = (id) => { const b = (B.blocks || []).find((x) => x.id === id); return b ? b.short : ''; };
-  const display = (p) => `${p.no ? p.no + ' · ' : ''}${p.name} · ${p.block ? blockShort(p.block) + ' · ' : ''}${floorWord(p.floor)}`;
+  const display = (p) => `${p.no ? p.no + ' · ' : ''}${p.name} · ${p.block ? blockShort(p.block) + ' · ' : ''}${floorWord(p.floor, p.block)}`;
 
   // ---------- state ----------
   const state = { from: null, to: null, floor: 'G', all: false, outside: true, res: null, steps: [], activeStep: -1, focusBlock: null, focusPoint: null, autoStart: true };
@@ -77,14 +80,15 @@
   const controls = new THREE.OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true; controls.dampingFactor = 0.08;
   controls.maxPolarAngle = Math.PI * 0.47; controls.minDistance = 15; controls.maxDistance = Math.max(260, ((B.view && B.view.allDist) || 0) * 1.9);
-  if (!B.blocks && window.SJEC_OUTDOOR) controls.maxDistance = 900;   // room to see the whole campus
+  if (window.SJEC_OUTDOOR && (!B.blocks || B.outdoorScene)) controls.maxDistance = 900;   // room to see the whole campus
   const hemi = new THREE.HemisphereLight(0xffffff, 0x8899aa, 0.85); scene.add(hemi);
   const sun = new THREE.DirectionalLight(0xffffff, 0.55); sun.position.set(-40, 80, 60); scene.add(sun);
 
   // building coords (x east, y north) -> three (X, Y up, Z south)
   const CX = (B.center || [28.75, 20])[0], CY = (B.center || [28.75, 20])[1];
   // the whole SJEC campus around the block (single-building pages only)
-  const OD = (!B.blocks && window.SJEC_OUTDOOR && window.Outdoor) ? window.SJEC_OUTDOOR : null;
+  const OD = (window.SJEC_OUTDOOR && window.Outdoor && (!B.blocks || B.outdoorScene)) ? window.SJEC_OUTDOOR : null;
+  const CAMPUS_OD = !!(OD && B.blocks);   // whole-campus navigation drawn over the real campus
   let OUT = null;
   const gap = () => (state.all ? H * 2.4 : H);
   const V = (x, y, fi, up = 0) => new THREE.Vector3(x - CX, fi * gap() + up, -(y - CY));
@@ -354,7 +358,16 @@
   }
 
   function buildShell() {
-    if (B.blocks) return buildCampusShell();
+    if (B.blocks && !OD) return buildCampusShell();
+    if (CAMPUS_OD) {
+      const blockOf = {}; B.blocks.forEach((bk) => { if (bk.osm) blockOf[bk.osm] = bk.id; });
+      OUT = window.Outdoor.build(OD, { CX, CY, drawHost: true, blockOf });
+      shell.add(OUT.group);
+      renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false;
+      scene.userData.fog = new THREE.Fog(new THREE.Color(css('--paper') || '#eef1f3'), 520, 1300);
+      renderer.shadowMap.needsUpdate = true;
+      return;
+    }
     const N = B.floors.length, TOP = N * H;
     const outline = B.outline.map(([x, y]) => new THREE.Vector2(x - CX, y - CY));
     const shape = new THREE.Shape(outline);
@@ -461,7 +474,8 @@
   function drawRoute() {
     clearRoute();
     floorGroups.forEach((grp, fi) => { grp.position.y = fi * gap(); });
-    if (!state.res || state.outside) return;
+    if (!state.res || (state.outside && !CAMPUS_OD)) return;
+    const big = state.outside && CAMPUS_OD ? (state.focusPoint ? 2.2 : 4.2) : 1;   // thicker line when seen from far above
     const P = state.res.path.filter((n, i, a) => i === 0 || Math.hypot(n.x - a[i - 1].x, n.y - a[i - 1].y) > 0.01 || n.fi !== a[i - 1].fi);
     const green = new THREE.Color(css('--exit') || '#138a4a');
     const pts = P.map((n) => V(n.x, n.y, n.fi, 0.9));
@@ -472,14 +486,14 @@
       const fiA = P[i - 1].fi, fiB = P[i].fi;
       const onFocus = state.all || (fiA === fidx(state.floor) && fiB === fiA) || (fiA !== fiB && (fiA === fidx(state.floor) || fiB === fidx(state.floor)));
       if (!onFocus && fiA === fiB) continue; // other floors' walking legs would clutter this floor
-      const geo = new THREE.TubeGeometry(new THREE.LineCurve3(a, b), 1, onFocus ? 0.38 : 0.2, 8, false);
-      const m = new THREE.MeshBasicMaterial({ color: green, transparent: !onFocus, opacity: onFocus ? 1 : 0.35, depthTest: onFocus ? true : false });
+      const geo = new THREE.TubeGeometry(new THREE.LineCurve3(a, b), 1, (onFocus ? 0.38 : 0.2) * big, 8, false);
+      const m = new THREE.MeshBasicMaterial({ color: green, transparent: !onFocus, opacity: onFocus ? 1 : 0.35, depthTest: onFocus && big === 1 });   // outdoors the route shows through trees
       const mesh = new THREE.Mesh(geo, m); mesh.renderOrder = 5; routeGroup.add(mesh);
       // joints
-      const j = new THREE.Mesh(new THREE.SphereGeometry(onFocus ? 0.38 : 0.2, 10, 8), m); j.position.copy(b); routeGroup.add(j);
+      const j = new THREE.Mesh(new THREE.SphereGeometry((onFocus ? 0.38 : 0.2) * big, 10, 8), m); j.position.copy(b); routeGroup.add(j);
     }
     // moving chevrons along the route
-    const single = B.blocks && !state.all, f0 = fidx(state.floor);
+    const single = B.blocks && !state.all && !state.outside, f0 = fidx(state.floor);
     let cpts = pts;
     if (single) {
       // longest stretch of the route on the floor being shown
@@ -531,7 +545,7 @@
   function applyFloorVisibility() {
     const f = fidx(state.floor);
     const campusRoute = spansCampusRoute();
-    shell.visible = state.outside || campusRoute;
+    shell.visible = state.outside || (campusRoute && !CAMPUS_OD);
     shell.traverse((obj) => {
       if (!obj.material) return;
       const materials = Array.isArray(obj.material) ? obj.material : [obj.material];
@@ -540,7 +554,7 @@
           material.userData.cliniFlowBaseOpacity = material.opacity === undefined ? 1 : material.opacity;
         }
         const baseOpacity = material.userData ? material.userData.cliniFlowBaseOpacity : 1;
-        const opacity = state.outside ? baseOpacity : campusRoute ? baseOpacity * 0.2 : 0;
+        const opacity = state.outside ? baseOpacity : (campusRoute && !CAMPUS_OD) ? baseOpacity * 0.2 : 0;
         material.transparent = opacity < 1;
         material.opacity = opacity;
         material.needsUpdate = true;
@@ -572,6 +586,35 @@
     let target = new THREE.Vector3(0, tY, 0);
     const narrow = mapEl.clientWidth < 600;
     const VW = B.view || {};
+    if (state.outside && OD && state.focusPoint) {
+      // outdoors on the route: close over the walker, seen from the south like the rest of the map
+      target = new THREE.Vector3(state.focusPoint[0] - CX, 0, -(state.focusPoint[1] - CY));
+      const pos = target.clone().add(new THREE.Vector3(-0.25, 1, 0.75).normalize().multiplyScalar(narrow ? 150 : 110));
+      if (!animate) { controls.target.copy(target); camera.position.copy(pos); camGoal.t = 1; return; }
+      camGoal.fromT = controls.target.clone(); camGoal.fromP = camera.position.clone();
+      camGoal.target = target; camGoal.pos = pos; camGoal.t = 0; return;
+    }
+    if (state.outside && CAMPUS_OD && state.res && state.res.path.length > 1) {
+      // fit the whole trip, gate to building, in view
+      const P = state.res.path, xs = P.map((n) => n.x), ys = P.map((n) => n.y);
+      const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+      target = new THREE.Vector3((x0 + x1) / 2 - CX, 0, -((y0 + y1) / 2 - CY));
+      const ext = Math.max(x1 - x0, (y1 - y0) * (narrow ? 1.6 : 1.25), 60);
+      const od = narrow ? [-0.2, 1.9, 0.8] : [-0.45, 1.05, 1];
+      const pos = target.clone().add(new THREE.Vector3(od[0], od[1], od[2]).normalize().multiplyScalar(ext * (narrow ? 2.0 : 1.45) + 70));
+      if (!animate) { controls.target.copy(target); camera.position.copy(pos); camGoal.t = 1; return; }
+      camGoal.fromT = controls.target.clone(); camGoal.fromP = camera.position.clone();
+      camGoal.target = target; camGoal.pos = pos; camGoal.t = 0; return;
+    }
+    if (state.outside && OD && CAMPUS_OD) {
+      const [ox, oy] = narrow ? [OUT.center[0] - 55, OUT.center[1] - 45] : [OUT.center[0] - 20, OUT.center[1] - 40];
+      target = new THREE.Vector3(ox - CX, 0, -(oy - CY));
+      const od = narrow ? [-0.2, 1.9, 0.8] : [-0.55, 0.85, 1];
+      const pos = target.clone().add(new THREE.Vector3(od[0], od[1], od[2]).normalize().multiplyScalar(narrow ? 640 : 460));
+      if (!animate) { controls.target.copy(target); camera.position.copy(pos); camGoal.t = 1; return; }
+      camGoal.fromT = controls.target.clone(); camGoal.fromP = camera.position.clone();
+      camGoal.target = target; camGoal.pos = pos; camGoal.t = 0; return;
+    }
     if (state.outside && B.blocks) {
       // campus: from above the main gate, looking north over all blocks
       target = new THREE.Vector3(0, 6, 0);
@@ -625,6 +668,31 @@
   function buildLabels() {
     labelsEl.innerHTML = '';
     labelNodes = [];
+    if (state.outside && CAMPUS_OD) {
+      const goBlock = (bk) => {
+        if (bk.indoor) { state.focusBlock = bk.id; state.focusPoint = null; state.outside = false; state.all = false; state.floor = 'G'; refreshView(true); return; }
+        const ent = byId.get(`${bk.id}-ENT`); if (ent) { toBox.set(ent); compute(); }
+      };
+      const pills = [];
+      B.blocks.forEach((bk) => {
+        const L = OUT.labels.find((l) => l.id === bk.osm);
+        const x = L ? L.x : bk.rect[0] + bk.rect[2] / 2, y = L ? L.y : bk.rect[1] + bk.rect[3] / 2, z = L ? L.z : 10;
+        const minor = /RESIDENCE|SUBSTATION|DEPOT|PARKINGPAVILION|SCHOLARS/.test(bk.id);
+        pills.push({ html: bk.indoor ? `<b style="background:#0f8b8d;box-shadow:0 0 0 1px #0f8b8d">${bk.badge || ''}</b>${bk.name}` : bk.short, x, y, z: bk.indoor ? B.floors.length * H + 8 : z, bk, prio: bk.indoor ? 100 : minor ? 1 : 10, small: minor });
+      });
+      B.floors[0].rooms.filter((r) => !r.block).forEach((r) => pills.push({ html: r.name, x: r.rect[0] + r.rect[2] / 2, y: r.rect[1] + r.rect[3] / 2, z: r.id === 'G-JOSARENA' ? 5 : 1.5, small: true, prio: 2, room: r.id }));
+      pills.forEach((pl) => {
+        const d = document.createElement('div');
+        d.className = 'lbl pill' + (pl.small ? ' small' : '') + (pl.bk && pl.bk.indoor ? ' blockpill' : ' tappill');
+        d.innerHTML = pl.html;
+        d.onclick = (e) => { e.stopPropagation(); if (pl.bk) goBlock(pl.bk); else if (pl.room) { const p = byId.get(pl.room); if (p) { toBox.set(p); compute(); } } };
+        labelsEl.appendChild(d);
+        labelNodes.push({ el: d, prio: pl.prio, must: pl.prio >= 100, v: () => new THREE.Vector3(pl.x - CX, pl.z, -(pl.y - CY)) });
+      });
+      labelNodes.sort((p, q) => q.prio - p.prio);
+      labelNodes.forEach((n) => { n.w = n.el.offsetWidth; n.h = n.el.offsetHeight; });
+      return;
+    }
     if (state.outside && B.blocks) {
       const gi0 = Math.max(0, B.floors.findIndex((f) => f.code === 'G'));
       const pills = B.blocks.map((bk) => {
@@ -730,7 +798,7 @@
     const sep = document.createElement('div'); sep.className = 'sep'; rail.appendChild(sep);
     [...B.floors].reverse().forEach((F) => {
       const b = document.createElement('button');
-      b.textContent = F.code; b.title = floorLabel(F.code);
+      b.textContent = floorRail(F.code); b.title = floorLabel(F.code);
       const fbk = state.focusBlock && blockById(state.focusBlock);
       const absent = fbk && fbk.floors.indexOf(F.code) < 0;
       b.className = (!state.all && !state.outside && F.code === state.floor ? 'on ' : '') + (onRoute.has(F.code) ? 'onroute ' : '') + (absent ? 'absent' : '');
@@ -767,7 +835,7 @@
       bar.appendChild(b);
     };
     mk('Campus', null);
-    B.blocks.slice().reverse().forEach((bk) => mk(bk.short.replace(' Block', ''), bk.id));
+    B.blocks.filter((bk) => bk.indoor !== false).slice().reverse().forEach((bk) => mk(bk.short.replace(' Block', ''), bk.id));
   }
 
   // ---------- campus: directory of every department by block and floor ----------
@@ -800,7 +868,7 @@
         if (!rooms.length) return;
         any = true;
         const row = document.createElement('div'); row.className = 'dir-floor';
-        row.innerHTML = `<span class="dir-fl">${floorLabel(code)}</span>`;
+        row.innerHTML = `<span class="dir-fl">${floorLabel(code, sec.id || '-')}</span>`;
         const chips = document.createElement('div'); chips.className = 'dir-chips';
         rooms.forEach((rm) => {
           const c = document.createElement('button'); c.type = 'button';
@@ -857,7 +925,9 @@
       if (B.blocks) {
         // Cross-building trips stay in a campus context so both buildings and the connecting walkway remain visible.
         const end = state.res.path[state.res.path.length - 1];
-        if (spansCampusRoute()) {
+        if (CAMPUS_OD && spansCampusRoute()) {
+          state.outside = true; state.all = false; state.focusBlock = null; state.focusPoint = null;
+        } else if (spansCampusRoute()) {
           state.all = true;
           state.focusBlock = null;
           state.focusPoint = null;
@@ -901,7 +971,8 @@
       li.innerHTML = `<span class="ico">${icons[s.icon] || icons.walk}</span><span class="stxt"></span><span class="sfl">${s.floor}</span>`;
       li.querySelector('.stxt').textContent = s.text;
       const go = () => { state.activeStep = i; [...ol.children].forEach((c, k) => c.classList.toggle('active', k === i)); state.all = false; state.outside = false; state.floor = s.floor;
-        if (B.blocks && s.at) { const z = (s.at.zone && s.at.zone !== 'walkway') ? s.at.zone : (s.at.ref && s.at.ref.block); state.focusBlock = z || null; state.focusPoint = [s.at.x, s.at.y]; }
+        if (B.blocks && s.at) { const z = (s.at.zone && s.at.zone !== 'walkway') ? s.at.zone : (s.at.ref && s.at.ref.block); state.focusBlock = z || null; state.focusPoint = [s.at.x, s.at.y];
+          const zb = z && blockById(z); if (CAMPUS_OD && s.floor === 'G' && (!zb || !zb.indoor)) state.outside = true; }
         refreshView(true); };
       li.onclick = go; li.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } };
       ol.appendChild(li);
@@ -918,7 +989,7 @@
       items.forEach((p, i) => {
         const b = document.createElement('button');
         b.type = 'button'; b.setAttribute('aria-selected', i === sel ? 'true' : 'false');
-        b.innerHTML = `<span class="fl">${floorShort(p.floor)}</span><span></span>`;
+        b.innerHTML = `<span class="fl">${floorShort(p.floor, p.block || '-')}</span><span></span>`;
         b.lastChild.textContent = (p.no ? p.no + ' · ' : '') + p.name;
         b.onmousedown = (e) => { e.preventDefault(); pick(p); };
         list.appendChild(b);
@@ -1005,6 +1076,18 @@
   renderer.domElement.addEventListener('pointerdown', (e) => { downAt = [e.clientX, e.clientY]; });
   renderer.domElement.addEventListener('pointerup', (e) => {
     if (!downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 6) return;
+    if (state.outside && CAMPUS_OD) {
+      const r0 = renderer.domElement.getBoundingClientRect();
+      mouse.set(((e.clientX - r0.left) / r0.width) * 2 - 1, -((e.clientY - r0.top) / r0.height) * 2 + 1);
+      ray.setFromCamera(mouse, camera);
+      const hit = ray.intersectObjects(OUT.pickables, false)[0];
+      const bk = hit && B.blocks.find((b) => b.id === hit.object.userData.block);
+      if (bk) {
+        if (bk.indoor) { state.focusBlock = bk.id; state.focusPoint = null; state.outside = false; state.all = false; state.floor = 'G'; refreshView(true); }
+        else { const ent = byId.get(`${bk.id}-ENT`); if (ent) { toBox.set(ent); compute(); } }
+      }
+      return;
+    }
     if (state.outside && OD) {
       const r0 = renderer.domElement.getBoundingClientRect();
       mouse.set(((e.clientX - r0.left) / r0.width) * 2 - 1, -((e.clientY - r0.top) / r0.height) * 2 + 1);
@@ -1091,8 +1174,13 @@
     showYou(pos) { youPos = pos; you.visible = !!pos; },   // pos = {fi, x, y} in metres, or null
     setFollow(on) { follow = !!on; },
     focusFloor(code, zoomIn) {
-      if (!state.all && !state.outside && state.floor === code && !zoomIn) return;
+      if (!state.all && !state.outside && state.floor === code && !zoomIn && !(CAMPUS_OD && code === 'G')) return;
+      if (state.outside && CAMPUS_OD && code === 'G' && !zoomIn && state.focusPoint && youPos && Math.hypot(state.focusPoint[0] - youPos.x, state.focusPoint[1] - youPos.y) < 25) return;
       state.all = false; state.outside = false; state.floor = code;
+      if (CAMPUS_OD && youPos && code === 'G') {
+        const ib = B.blocks.find((b) => b.indoor && youPos.x >= b.rect[0] - 1 && youPos.x <= b.rect[0] + b.rect[2] + 1 && youPos.y >= b.rect[1] - 1 && youPos.y <= b.rect[1] + b.rect[3] + 1);
+        if (!ib) { state.outside = true; state.focusBlock = null; state.focusPoint = [youPos.x, youPos.y]; refreshView(true); return; }
+      }
       if (B.blocks && youPos) {
         const bk = B.blocks.find((b) => youPos.x >= b.rect[0] - 1 && youPos.x <= b.rect[0] + b.rect[2] + 1 && youPos.y >= b.rect[1] - 1 && youPos.y <= b.rect[1] + b.rect[3] + 1);
         if (bk) state.focusBlock = bk.id;
@@ -1131,8 +1219,15 @@
       const t = controls.target, before = t.clone();
       const top = (B.floors.length - 1) * gap();
       const PAN = (B.view && B.view.pan) || [32, 24];
-      t.x = Math.max(-PAN[0], Math.min(PAN[0], t.x));
-      t.z = Math.max(-PAN[1], Math.min(PAN[1], t.z));
+      if (OD && OD.bounds) {
+        // outdoors: keep the target over the campus
+        const [bx0, by0, bx1, by1] = OD.bounds;
+        t.x = Math.max(bx0 - CX, Math.min(bx1 - CX, t.x));
+        t.z = Math.max(-(by1 - CY), Math.min(-(by0 - CY), t.z));
+      } else {
+        t.x = Math.max(-PAN[0], Math.min(PAN[0], t.x));
+        t.z = Math.max(-PAN[1], Math.min(PAN[1], t.z));
+      }
       t.y = Math.max(-2, Math.min(top + 2, t.y));
       camera.position.add(t.clone().sub(before));
     }

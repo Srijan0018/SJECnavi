@@ -107,12 +107,16 @@ window.NavGraph = (function () {
       }
     });
 
-    return { nodes, adj, places };
+    // campus: walking through a building you are not going to (or leaving) costs extra, so routes stay outdoors
+    return { nodes, adj, places, through: B.blocks && B.outdoorScene ? 2.5 : 1 };
   }
 
   // Dijkstra with options: {avoidStairs, avoidLifts}
   function route(g, from, to, opts = {}) {
     const D = new Map([[from, 0]]), prev = new Map(), done = new Set();
+    const blockOfNode = (n) => n && (n.zone && n.zone !== 'walkway' ? n.zone : n.ref && n.ref.block) || null;
+    const ends = new Set([blockOfNode(g.nodes.get(from)), blockOfNode(g.nodes.get(to))]);
+    const pen = (id) => { if (!(g.through > 1)) return 1; const b = blockOfNode(g.nodes.get(id)); return b && !ends.has(b) ? g.through : 1; };
     const pq = [[0, from]];
     while (pq.length) {
       pq.sort((a, b) => a[0] - b[0]);
@@ -123,7 +127,7 @@ window.NavGraph = (function () {
       for (const e of g.adj.get(u)) {
         if (opts.avoidStairs && e.kind === 'stairs') continue;
         if (opts.avoidLifts && e.kind === 'lift') continue;
-        const nd = d + e.w;
+        const nd = d + e.w * pen(e.to);
         if (nd < (D.get(e.to) ?? Infinity)) { D.set(e.to, nd); prev.set(e.to, u); pq.push([nd, e.to]); }
       }
     }
@@ -138,7 +142,7 @@ window.NavGraph = (function () {
     const P = res.path, steps = [];
     if (P.length < 2) return steps;
     const fidx = (c) => B.floors.findIndex((f) => f.code === c);
-    const floorName = (c) => (B.floorSpoken && B.floorSpoken[c]) || (c === 'G' ? 'the ground floor' : `floor ${c}`);
+    const floorName = (c, bid) => { const bk = bid && (B.blocks || []).find((x) => x.id === bid); const n = bk && bk.floorNames && bk.floorNames[c]; return n ? 'the ' + n.toLowerCase() : (B.floorSpoken && B.floorSpoken[c]) || (c === 'G' ? 'the ground floor' : `floor ${c}`); };
     const dirOf = (a, b) => { const l = Math.hypot(b.x - a.x, b.y - a.y) || 1; return { x: (b.x - a.x) / l, y: (b.y - a.y) / l }; };
     const len = (a, b) => Math.hypot(b.x - a.x, b.y - a.y);
     const compass = (h) => Math.abs(h.x) > Math.abs(h.y) ? (h.x > 0 ? 'east' : 'west') : (h.y > 0 ? 'north' : 'south');
@@ -158,8 +162,10 @@ window.NavGraph = (function () {
     const e = endRoom ? P.length - 2 : P.length - 1;
     const startName = first.ref ? first.ref.name : 'your position';
     const blockName = (id) => { const b = (B.blocks || []).find((x) => x.id === id); return b ? b.short : ''; };
-    const inBlock = first.ref && first.ref.block ? ` in the ${blockName(first.ref.block)}` : '';
-    steps.push({ icon: 'start', text: `Start at ${startName}${inBlock}, ${floorName(first.floor)}.`, floor: first.floor, at: P[0] });
+    const theB = (id) => { const n = blockName(id); return /^(AB-|St |Canteen|Workshops|Bethania|Substation)/.test(n) ? n : `the ${n}`; };
+    const inBlock = first.ref && first.ref.block ? ` in ${theB(first.ref.block)}` : '';
+    const outdoorStart = first.ref && !first.ref.block && /gate|outdoor/.test(first.ref.type || '') && B.outdoorScene;
+    steps.push({ icon: 'start', text: outdoorStart ? `Start at ${startName}.` : `Start at ${startName}${inBlock}, ${floorName(first.floor, first.ref && first.ref.block)}.`, floor: first.floor, at: P[0] });
 
     // split into same-floor legs with vertical moves in between
     const legs = [[P[s]]], moves = [];
@@ -245,7 +251,7 @@ window.NavGraph = (function () {
         const mv = moves[li];
         const up = fidx(mv.to) > fidx(mv.from) ? 'up' : 'down';
         const what = mv.conn.kind === 'lift' ? mv.conn.name : `the ${mv.conn.name}`;
-        steps.push({ icon: mv.conn.kind, text: `Take ${what} ${up} to ${floorName(mv.to)}.`, floor: mv.to, at: pts[pts.length - 1], vertical: true, toFloor: mv.to });
+        steps.push({ icon: mv.conn.kind, text: `Take ${what} ${up} to ${floorName(mv.to, mv.conn.block)}.`, floor: mv.to, at: pts[pts.length - 1], vertical: true, toFloor: mv.to });
       }
     });
     // campus: say when the route leaves a block onto the covered walkway, and which block it enters
@@ -263,7 +269,7 @@ window.NavGraph = (function () {
         let si = 0;
         steps.forEach((st, i) => { if (!st.vertical && st.icon !== 'end' && P.indexOf(st.at) >= 0 && P.indexOf(st.at) <= t.k - 1) si = i; });
         const list = extra.get(si) || [];
-        list.push(t.to === 'walkway' ? `out of the ${blockName(t.from)}, along the covered walkway` : `into the ${blockName(t.to)}`);
+        list.push(t.to === 'walkway' ? `out of ${theB(t.from)}, ${B.walkwayPhrase || 'along the covered walkway'}` : `into ${theB(t.to)}`);
         extra.set(si, list);
       });
       extra.forEach((list, si) => {
@@ -272,7 +278,7 @@ window.NavGraph = (function () {
         else st.text = st.text.replace(/\.$/, ` (${list.join(', ')}).`);
       });
       const end = steps[steps.length - 1];
-      if (end && last.ref && last.ref.block && end.icon === 'end') end.text = end.text.replace(/\.$/, ` (${blockName(last.ref.block)}, ${floorName(last.floor)}).`);
+      if (end && last.ref && last.ref.block && end.icon === 'end') end.text = end.text.replace(/\.$/, ` (${blockName(last.ref.block)}, ${floorName(last.floor, last.ref.block)}).`);
     }
     return steps;
   }
