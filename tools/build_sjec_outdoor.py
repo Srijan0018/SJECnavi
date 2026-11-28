@@ -66,8 +66,14 @@ for f in roofs:
     p = f['properties']; poly = Tr(f['geometry'])
     if poly[0] == poly[-1]: poly = poly[:-1]
     out['roofs'].append({'b': p['building_id'], 'base': p['base_height'], 'h': p['height'], 'color': p['roof_color'], 'name': p['name'], 'poly': poly})
+# Josarena amphitheatre: the OSM outline is misplaced, so it is drawn from parameters instead,
+# at the spot north of AB-IV and east of the guest house (checked against campus photos).
+AMPHI = {'x': 46.0, 'y': 164.0, 'r': 25.0, 'stageDir': 225.0}
+blocked.append(Point(AMPHI['x'], AMPHI['y']).buffer(AMPHI['r'] + 5))
+out['amphi'] = AMPHI
 for f in grounds:
     p = f['properties']; poly = Tr(f['geometry'])
+    if p['id'].startswith('josarena'): continue
     if poly[0] == poly[-1]: poly = poly[:-1]
     out['grounds'].append({'id': p['id'], 'type': p['type'], 'color': p['color'], 'poly': poly})
     if p['type'] not in ('manicured_lawn',): blocked.append(Polygon(poly).buffer(1.5))

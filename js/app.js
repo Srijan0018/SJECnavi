@@ -651,7 +651,7 @@
       OUT.labels.filter((l) => l.id in MAIN).forEach((l) => pills.push({ html: nice[l.id] || l.short, x: l.x, y: l.y, z: l.z, small: !MAIN[l.id] }));
       const mid = (poly) => poly.reduce((a, p) => [a[0] + p[0] / poly.length, a[1] + p[1] / poly.length], [0, 0]);
       const g = OD.grounds.find((x) => x.type === 'football_pitch'); if (g) { const c = mid(g.poly); pills.push({ html: 'Sports Ground', x: c[0], y: c[1], z: 1, small: true }); }
-      const j = OD.grounds.find((x) => x.id === 'josarena-stage'); if (j) { const c = mid(j.poly); pills.push({ html: 'Josarena', x: c[0], y: c[1], z: 3, small: true }); }
+      if (OD.amphi) pills.push({ html: 'Josarena Amphitheatre', x: OD.amphi.x, y: OD.amphi.y, z: 5, small: true });
       pills.forEach((pl) => {
         const d = document.createElement('div');
         d.className = 'lbl pill' + (pl.small ? ' small' : '') + (pl.host ? ' blockpill' : '');

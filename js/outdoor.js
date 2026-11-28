@@ -125,6 +125,44 @@
       const col = { football_pitch: 0x5f9e3f, manicured_lawn: 0x5d9440, running_track: 0xa85440, plaza_pavement: 0xb7ae99 }[g.type] || g.color;
       flatPoly(g.poly, col, z);
     });
+    // ---- Josarena open-air amphitheatre: grass terraces with stone step edges around a stage ----
+    if (D.amphi) {
+      const A = D.amphi, rad = Math.PI / 180;
+      const sd = A.stageDir * rad;                       // direction from the centre to the stage (0 = east, ccw)
+      const seatMid = sd + Math.PI, span = 82 * rad;      // seats wrap round the far side
+      const sector = (r0, r1, a0, a1, n = 28) => {
+        const pts = [];
+        for (let i = 0; i <= n; i++) { const a = a0 + (a1 - a0) * i / n; pts.push([A.x + Math.cos(a) * r1, A.y + Math.sin(a) * r1]); }
+        for (let i = n; i >= 0; i--) { const a = a0 + (a1 - a0) * i / n; pts.push([A.x + Math.cos(a) * r0, A.y + Math.sin(a) * r0]); }
+        return pts;
+      };
+      const tiers = 9, r0 = 8.5, r1 = A.r - 1.5, step = 0.62, dr = (r1 - r0) / tiers;
+      const a0 = seatMid - span, a1 = seatMid + span;
+      prism(sector(1, A.r + 4, a0 - 0.15, a1 + 0.15, 40), 0, 0.15, 0xd4ccbb);            // paved surround
+      for (let k = 0; k < tiers; k++) {
+        const ri = r0 + k * dr, ro = r0 + (k + 1) * dr, h = 0.25 + (k + 1) * step;
+        prism(sector(ri, ro, a0, a1), 0, h, 0x7fbf4d);                                         // grass terrace
+        prism(sector(ri, ri + 0.8, a0, a1), 0, h + 0.06, 0xf0ebe0);                            // stone step edge
+      }
+      // stone aisles cutting through the terraces
+      [-0.55, 0, 0.55].forEach((t) => {
+        const a = seatMid + t * span;
+        for (let k = 0; k < tiers; k++) {
+          const ri = r0 + k * dr, h = 0.25 + (k + 1) * step;
+          const w = 0.9 / (ri + dr / 2);
+          prism(sector(ri, ri + dr, a - w, a + w, 3), 0, h + 0.07, 0xd6cdbb);
+        }
+      });
+      const topH = 0.25 + tiers * step;
+      prism(sector(r1, r1 + 0.6, a0, a1, 36), 0, topH + 1.1, 0xcfc6b2);                           // back wall
+      [a0, a1].forEach((a) => { const w = 0.5 / r0; prism(sector(r0, r1 + 0.6, a - w, a + w, 2), 0, topH + 0.6, 0xcfc6b2); });  // side walls
+      // stage: a half-round stone platform facing the seats
+      const st = []; for (let i = 0; i <= 24; i++) { const a = sd - Math.PI / 2 + Math.PI * i / 24; st.push([A.x + Math.cos(a) * 6.5, A.y + Math.sin(a) * 6.5]); }
+      prism(st.map(([x, y]) => [A.x + (x - A.x) * 1.15, A.y + (y - A.y) * 1.15]), 0, 1.0, 0xeee8dc);
+      const back = sector(6.5, 7.3, sd - Math.PI / 2, sd + Math.PI / 2, 24); prism(back, 0, 2.6, 0xcbc2ad);
+      labels.push({ id: 'josarena', name: 'Josarena Amphitheatre', short: 'Josarena', cat: 'grounds', x: A.x, y: A.y, z: 4 });
+    }
+
     D.marks.forEach((mk) => ribbon(mk.pts, Math.max(0.12, (mk.w || 0.3) * 0.35), mk.color, 1.15));
 
     // ---- buildings ----
