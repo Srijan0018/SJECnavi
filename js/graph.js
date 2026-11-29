@@ -40,7 +40,7 @@ window.NavGraph = (function () {
         const door = addNode({ id: `${rm.id}#door`, floor: F.code, fi, x: rm.door[0], y: rm.door[1], kind: 'door', ref: rm });
         link(centre.id, door.id, dist(centre, door) * 0.5, 'inside');
         attach.push(door);
-        places.push({ id: rm.id, floor: F.code, fi, name: rm.name, no: rm.no || '', type: rm.type, verify: !!rm.verify, landmark: !!rm.landmark, dept: rm.dept || null, names: rm.names || null, block: rm.block || null });
+        places.push({ id: rm.id, floor: F.code, fi, name: rm.name, no: rm.no || '', type: rm.type, verify: !!rm.verify, landmark: !!rm.landmark, dept: rm.dept || null, names: rm.names || null, block: rm.block || null, alt: rm.alt || '' });
       });
       B.connectors.filter((c) => servesFloor(c, F.code)).forEach((c) => {
         const n = addNode({ id: `${c.id}@${F.code}`, floor: F.code, fi, x: c.door[0], y: c.door[1], kind: c.kind, ref: c });
@@ -160,7 +160,9 @@ window.NavGraph = (function () {
     const endRoom = last.kind === 'room';
     const s = first.kind === 'room' ? 1 : 0;
     const e = endRoom ? P.length - 2 : P.length - 1;
-    const startName = first.ref ? first.ref.name : 'your position';
+    // rooms called by their number read as "Room 3702"; labs keep their name with the number after it
+    const rn = (r) => !r ? '' : /^\d[0-9UM]\d{2}$/.test(r.name) ? `Room ${r.name}` : r.no && /^\d[0-9UM]\d{2}$/.test(r.no) ? `${r.name} (${r.no})` : r.name;
+    const startName = first.ref ? rn(first.ref) : 'your position';
     const blockName = (id) => { const b = (B.blocks || []).find((x) => x.id === id); return b ? b.short : ''; };
     const theB = (id) => { const n = blockName(id); return /^(AB-|St |Canteen|Workshops|Bethania|Substation)/.test(n) ? n : `the ${n}`; };
     const inBlock = first.ref && first.ref.block ? ` in ${theB(first.ref.block)}` : '';
@@ -208,10 +210,10 @@ window.NavGraph = (function () {
           const t = turn(heading, dirOf(pts[1], pts[2]));
           const w = len(pts[1], pts[2]);
           const into = t === 'left' || t === 'right' ? `turn ${t}` : 'go straight on';
-          steps.push({ icon: t === 'straight' ? 'walk' : t, text: `Leave ${first.ref.name}, ${into} into the corridor and walk about ${m(w)}.`, floor, at: pts[0] });
+          steps.push({ icon: t === 'straight' ? 'walk' : t, text: `Leave ${rn(first.ref)}, ${into} into the corridor and walk about ${m(w)}.`, floor, at: pts[0] });
           heading = dirOf(pts[1], pts[2]); i = 2;
         } else {
-          steps.push({ icon: 'walk', text: `Leave ${first.ref.name} into the corridor.`, floor, at: pts[0] });
+          steps.push({ icon: 'walk', text: `Leave ${rn(first.ref)} into the corridor.`, floor, at: pts[0] });
         }
       } else if (stopAt >= 1) {
         heading = dirOf(pts[0], pts[1]);
@@ -245,9 +247,9 @@ window.NavGraph = (function () {
           const t = turn(heading, dirOf(pts[pts.length - 2], pts[pts.length - 1]));
           side = t === 'left' ? 'on your left' : t === 'right' ? 'on your right' : t === 'back' ? 'behind you' : 'ahead';
         }
-        steps.push({ icon: 'end', text: `${last.ref.name} is ${side}.`, floor, at: pts[pts.length - 1] });
+        steps.push({ icon: 'end', text: `${rn(last.ref)} is ${side}.`, floor, at: pts[pts.length - 1] });
       } else if (isLast) {
-        steps.push({ icon: 'end', text: `You have arrived at ${last.ref ? last.ref.name : 'your destination'}.`, floor, at: pts[pts.length - 1] });
+        steps.push({ icon: 'end', text: `You have arrived at ${last.ref ? rn(last.ref) : 'your destination'}.`, floor, at: pts[pts.length - 1] });
       } else {
         const mv = moves[li];
         const up = fidx(mv.to) > fidx(mv.from) ? 'up' : 'down';

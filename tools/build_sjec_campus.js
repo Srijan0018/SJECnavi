@@ -189,6 +189,29 @@ const all = blocks.flatMap((b) => b.outline);
 const cx = (Math.min(...all.map((p) => p[0])) + Math.max(...all.map((p) => p[0]))) / 2;
 const cy = (Math.min(...all.map((p) => p[1])) + Math.max(...all.map((p) => p[1]))) / 2;
 
+// ---- room numbers: block digit + floor + room on that floor, e.g. AB-III floor 7, 2nd classroom = 3702 ----
+// Classrooms and tutorial rooms are numbered first and are called by their number; labs follow on in the same
+// series and keep their name too ("3006 · Physics Lab 01").
+// Floor part follows the floor names: Ground / Lower Ground = 0, First = 1 ... ; Upper Ground = U, Mezzanine = M.
+const BLOCK_NO = { AB1: '1', AB2: '2', AB3: '3', AB4: '4' };
+Object.keys(floorsG).forEach((code) => {
+  const byBlock = {};
+  floorsG[code].forEach((rm) => { if (BLOCK_NO[rm.block] && (rm.type === 'classroom' || rm.type === 'lab')) (byBlock[rm.block] = byBlock[rm.block] || []).push(rm); });
+  Object.entries(byBlock).forEach(([bid, list]) => {
+    const bk = blocks.find((b) => b.id === bid);
+    const lab = (bk && bk.floorNames && bk.floorNames[code]) || (code === 'G' ? 'Ground Floor' : null);
+    const fl = lab ? ({ 'Ground Floor': '0', 'Lower Ground Floor': '0', 'Upper Ground Floor': 'U', 'Mezzanine': 'M', 'First Floor': '1', 'Second Floor': '2', 'Third Floor': '3', 'Fourth Floor': '4', 'Fifth Floor': '5' }[lab] || code) : code;
+    const num = (r) => { const m = r.name.match(/(\d+)\s*$/); return m ? parseInt(m[1], 10) : 999; };
+    const order = (a, b) => num(a) - num(b) || a.rect[0] - b.rect[0] || b.rect[1] - a.rect[1];
+    const rooms = list.filter((r) => r.type === 'classroom').sort(order), labs = list.filter((r) => r.type === 'lab').sort(order);
+    rooms.concat(labs).forEach((rm, i) => {
+      const no = `${BLOCK_NO[bid]}${fl}${String(i + 1).padStart(2, '0')}`;
+      if (rm.type === 'classroom') { rm.alt = rm.name; rm.name = no; rm.no = ''; }
+      else { rm.no = no; rm.alt = no; }
+    });
+  });
+});
+
 const BUILDING = {
   name: 'SJEC Campus', campus: 'St Joseph Engineering College', FLOOR_HEIGHT: B3.FLOOR_HEIGHT || 3.6,
   center: [28.75, 20], interior: false, outdoorScene: true,

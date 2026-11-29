@@ -52,7 +52,7 @@
     const scored = [];
     for (const p of places) {
       if (p.id.includes('~')) continue;
-      const hay = (p.hay || (p.hay = `${p.name} ${p.no} ${floorLabel(p.floor, p.block || '-')} ${p.floor} ${typeName[p.type] || ''} ${p.block ? blockShort(p.block) : ''} ${deptWords(p.dept)}`.toLowerCase()));
+      const hay = (p.hay || (p.hay = `${p.name} ${p.alt || ''} ${p.no} ${floorLabel(p.floor, p.block || '-')} ${p.floor} ${typeName[p.type] || ''} ${p.block ? blockShort(p.block) : ''} ${deptWords(p.dept)}`.toLowerCase()));
       if (words.every((w) => hay.includes(w) || (w === p.floor.toLowerCase()))) {
         let s = 0;
         if (p.no && p.no.toLowerCase() === q) s -= 100;
