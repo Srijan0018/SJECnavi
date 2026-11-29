@@ -146,16 +146,16 @@
       }
       // rooms as low blocks
       const flat = new Set(B.flatTypes || ['lobby']);
-      const blocks = F.rooms.map((rm) => ({ rects: [rm.rect, ...(rm.extra || [])], type: rm.type, id: rm.id }))
-        .concat(B.connectors.filter((c) => !c.floors || c.floors.indexOf(F.code) >= 0).map((c) => ({ rects: [c.rect], type: c.kind, id: `${c.id}@${F.code}` })));
+      const blocks = F.rooms.map((rm) => ({ rects: [rm.rect, ...(rm.extra || [])], type: rm.type, id: rm.id, block: B.blocks ? (rm.block || '-') : undefined }))
+        .concat(B.connectors.filter((c) => !c.floors || c.floors.indexOf(F.code) >= 0).map((c) => ({ rects: [c.rect], type: c.kind, id: `${c.id}@${F.code}`, block: B.blocks ? (c.block || '-') : undefined })));
       blocks.forEach((b) => {
         b.rects.forEach(([x, y, w, h]) => {
           const hgt = flat.has(b.type) ? 0.05 : b.type === 'stairs' || b.type === 'lift' ? 1.6 : 1.1;
           const geo = new THREE.BoxGeometry(w - 0.3, hgt, h - 0.3);
-          const mesh = new THREE.Mesh(geo, mat(typeColor[b.type] || 0xcccccc, flat.has(b.type) ? 0.6 : 0.82, fi, 'room'));
+          const mesh = new THREE.Mesh(geo, mat(typeColor[b.type] || 0xcccccc, flat.has(b.type) ? 0.6 : 0.82, fi, 'room', b.block));
           mesh.position.set(x + w / 2 - CX, hgt / 2, -(y + h / 2 - CY));
           mesh.userData.placeId = b.id; grp.add(mesh);
-          const e = new THREE.LineSegments(new THREE.EdgesGeometry(geo), lineMat(ink, fi));
+          const e = new THREE.LineSegments(new THREE.EdgesGeometry(geo), lineMat(ink, fi, b.block));
           e.position.copy(mesh.position); grp.add(e);
         });
       });
@@ -853,6 +853,8 @@
       const b = document.createElement('button');
       b.textContent = label; b.className = (state.focusBlock === id && !state.outside) || (!id && !state.focusBlock && !state.outside) ? 'on' : '';
       b.onclick = () => {
+        if (id && (follow || state.wasFollowing)) { state.wasFollowing = true; state.browsing = true; follow = false; }
+        else if (!id && state.wasFollowing) { state.browsing = false; state.wasFollowing = false; follow = true; if (youPos) { window.BlockNav.focusFloor(youPos.floor, true); return; } }
         state.focusBlock = id; state.focusPoint = null; state.outside = false; state.all = false;
         const bk = id && blockById(id); if (bk && bk.floors.indexOf(state.floor) < 0) state.floor = 'G';
         refreshView(true);
@@ -1261,8 +1263,9 @@
     getRoute() { return { res: state.res, steps: state.steps, from: state.from, to: state.to }; },
     onRoute(cb) { routeListeners.push(cb); },
     showYou(pos) { youPos = pos; you.visible = !!pos; },   // pos = {fi, x, y} in metres, or null
-    setFollow(on) { follow = !!on; },
+    setFollow(on) { follow = !!on; if (!on) { state.browsing = false; state.wasFollowing = false; } },
     focusFloor(code, zoomIn) {
+      if (state.browsing) return;   // the walker is looking at another block: leave the view alone
       if (!state.all && !state.outside && state.floor === code && !zoomIn && !(CAMPUS_OD && code === 'G')) return;
       if (state.outside && CAMPUS_OD && code === 'G' && !zoomIn && state.focusPoint && youPos && Math.hypot(state.focusPoint[0] - youPos.x, state.focusPoint[1] - youPos.y) < 25) return;
       state.all = false; state.outside = false; state.floor = code;

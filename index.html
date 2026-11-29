@@ -148,6 +148,7 @@ li[data-icon="lift"] .ico, li[data-icon="stairs"] .ico { background: var(--ink);
 
 .walkbtn { margin-left: auto; }
 .walk { border: 1px solid var(--rule); border-radius: 12px; padding: 12px; margin-block: 12px 4px; display: grid; gap: 8px; background: var(--field); }
+.walk-btns { display: flex; gap: 6px; }
 .walk.done { border-color: var(--exit); background: var(--exit-soft); }
 .walk-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .walk-head { font-family: var(--f-display); font-weight: 800; font-size: 24px; font-variant-numeric: tabular-nums; }
@@ -318,7 +319,7 @@ li[data-icon="lift"] .ico, li[data-icon="stairs"] .ico { background: var(--ink);
     <div class="walk" id="walk" hidden aria-live="polite">
       <div class="walk-top">
         <span class="walk-head" id="wkHead">In 8 m</span>
-        <button class="btn" id="wkStop">Stop</button>
+        <span class="walk-btns"><button class="btn primary" id="wkAR" title="See the route through your camera">AR view</button><button class="btn" id="wkStop">Stop</button></span>
       </div>
       <p class="walk-text" id="wkText"></p>
       <button class="btn primary walk-floor" id="wkFloor" hidden>I'm on floor 6</button>
@@ -417,11 +418,12 @@ window.addEventListener('error', function (e) {
 <script src="vendor/three.min.js"></script>
 <script src="vendor/OrbitControls.js"></script>
 <script src="vendor/qrcode.min.js"></script>
-<script src="data/sjec_outdoor.js?v=16"></script>
-<script src="data/sjec_campus.js?v=16"></script>
-<script src="js/graph.js?v=16"></script>
-<script src="js/outdoor.js?v=16"></script>
-<script src="js/app.js?v=16"></script>
-<script src="js/tracking.js?v=16"></script>
+<script src="data/sjec_outdoor.js?v=17"></script>
+<script src="data/sjec_campus.js?v=17"></script>
+<script src="js/graph.js?v=17"></script>
+<script src="js/outdoor.js?v=17"></script>
+<script src="js/app.js?v=17"></script>
+<script src="js/tracking.js?v=17"></script>
+<script src="js/ar.js?v=17"></script>
 </body>
 </html>

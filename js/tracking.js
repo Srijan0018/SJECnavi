@@ -392,5 +392,5 @@
 
   NAV.onRoute(reset);
   reset();
-  window.BlockNav.tracking = { start, stop, addSteps, toggleDir, state: T, det, C, _seg: () => route && segsAround(), _bearing: bearingOf };
+  window.BlockNav.tracking = { start, stop, addSteps, toggleDir, state: T, det, C, _seg: () => route && segsAround(), _bearing: bearingOf, route: () => route, positionAt: (d, s) => route && positionAt(d, s) };
 })();
