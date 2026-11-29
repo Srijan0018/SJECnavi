@@ -10,6 +10,12 @@ web server (GitHub Pages works). Pick a start and destination, or tap a building
   the drawings (`verify: true`), so check them on site and fix them in `tools/sjec_plans.json`.
 - Walking: the green dot follows your steps outdoors over the campus, and inside floor by floor.
 
+Routing
+- Shortest path with Dijkstra's algorithm over one graph of every corridor, stair, lift and campus path
+  (checked against a brute-force search: identical results). Map paths that cross are joined at the crossing,
+  ends that stop short are joined up, and straight cuts across open ground (clear of buildings, up to 60 m)
+  are added where they save at least a third of the walk.
+
 QR codes
 - Tap "QR codes" for a printable code for every place: pick "Campus" for all buildings, the main gate and outdoor
   places (hostels, guest house, staff residences, amphitheatre, grounds...), or a block and floor for its rooms.

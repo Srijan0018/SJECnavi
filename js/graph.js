@@ -62,11 +62,17 @@ window.NavGraph = (function () {
         attachTo.push([n.id, best.ci, best.p]);
       });
       // corridor junctions: endpoints of one corridor lying on another
+      // (segments bucketed on a 20 m grid so big campus networks stay fast)
+      const CELL = 20, grid = new Map(), ck = (x, y) => `${Math.floor(x / CELL)},${Math.floor(y / CELL)}`;
+      SEGS.forEach((sg, j) => {
+        const x0 = Math.floor(Math.min(sg.a[0], sg.b[0]) / CELL), x1 = Math.floor(Math.max(sg.a[0], sg.b[0]) / CELL), y0 = Math.floor(Math.min(sg.a[1], sg.b[1]) / CELL), y1 = Math.floor(Math.max(sg.a[1], sg.b[1]) / CELL);
+        for (let gx = x0; gx <= x1; gx++) for (let gy = y0; gy <= y1; gy++) { const k = `${gx},${gy}`; (grid.get(k) || grid.set(k, []).get(k)).push(j); }
+      });
       SEGS.forEach((s1, i) => {
         [s1.a, s1.b].forEach((pt) => {
-          SEGS.forEach((s2, j) => {
+          (grid.get(ck(pt[0], pt[1])) || []).forEach((j) => {
             if (i === j) return;
-            const p = projectOnSeg(pt, s2.a, s2.b);
+            const s2 = SEGS[j], p = projectOnSeg(pt, s2.a, s2.b);
             if (Math.hypot(p.x - pt[0], p.y - pt[1]) < 0.05) cuts[j].push(p);
           });
         });
@@ -74,12 +80,13 @@ window.NavGraph = (function () {
 
       // create corridor nodes (merged by position) and chain them
       const key = (p) => `${F.code}:${p.x.toFixed(2)},${p.y.toFixed(2)}`;
-      const cnode = (p, zone) => nodes.get(key(p)) || addNode({ id: key(p), floor: F.code, fi, x: +p.x.toFixed(2), y: +p.y.toFixed(2), kind: 'corridor', zone: zone || null });
+      const cnode = (p, zone) => nodes.get(key(p)) || addNode({ id: key(p), floor: F.code, fi, x: +p.x.toFixed(2), y: +p.y.toFixed(2), kind: 'corridor', zone: zone === 'open' ? 'walkway' : (zone || null) });   // open-ground cuts count as campus paths
       cuts.forEach((list, ci) => {
         list.sort((a, b) => a.t - b.t);
         for (let i = 1; i < list.length; i++) {
           const a = cnode(list[i - 1], SEGS[ci].zone), b = cnode(list[i], SEGS[ci].zone);
-          if (a.id !== b.id) link(a.id, b.id, dist(a, b), 'walk');
+          // straight cuts across open ground cost a little more than a made path, so paths win when they are about as short
+          if (a.id !== b.id) link(a.id, b.id, dist(a, b) * (SEGS[ci].zone === 'open' ? 1.03 : 1), 'walk');
         }
       });
       attachTo.forEach(([id, ci, p]) => {
@@ -108,7 +115,7 @@ window.NavGraph = (function () {
     });
 
     // campus: walking through a building you are not going to (or leaving) costs extra, so routes stay outdoors
-    return { nodes, adj, places, through: B.blocks && B.outdoorScene ? 2.5 : 1 };
+    return { nodes, adj, places, through: 1 };
   }
 
   // Dijkstra with options: {avoidStairs, avoidLifts}

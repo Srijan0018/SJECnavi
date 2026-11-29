@@ -154,6 +154,16 @@ outdoor.forEach((o) => {
   const door = n.d < 40 ? P(n.p) : P(o.at);
   if (n.d >= 40) linkToRoad(door);
   floorsG.G.push({ id: o.id, name: o.name, type: o.type, rect: [r2(o.at[0] - 2), r2(o.at[1] - 2), 4, 4], door, landmark: true });
+  // the gate opens onto both the highway and the campus access road: join it to every road that passes within 25 m
+  if (o.type === 'gate') {
+    const seen = new Set();
+    OD.roads.forEach((r) => {
+      if (seen.has(r.name)) return;
+      let best = null;
+      for (let i = 1; i < r.pts.length; i++) { const q = proj(door, r.pts[i - 1], r.pts[i]); const d = Math.hypot(q.x - door[0], q.y - door[1]); if (!best || d < best.d) best = { d, p: [q.x, q.y] }; }
+      if (best && best.d > 0.05 && best.d < 25) { walk.push({ a: P(door), b: P(best.p), zone: 'walkway' }); seen.add(r.name); }
+    });
+  }
 });
 
 // ---------- connectors (lifts and stairs of AB-III) ----------
@@ -170,6 +180,55 @@ function components(segs) {
   const groups = new Map(); segs.forEach((s) => { const r = f(keyOf(s.a)); if (!groups.has(r)) groups.set(r, []); groups.get(r).push(s); });
   return [...groups.values()].sort((x, y) => y.length - x.length);
 }
+// ---------- node the path network: paths that cross become junctions, near-miss ends are joined ----------
+// (map data often draws two paths crossing, or stopping a metre short of each other, without a shared point;
+//  without this the router can only use them end to end and walks people the long way round)
+function nodeNetwork(segs, snap) {
+  const X = (s1, s2) => {
+    const r = [s1.b[0] - s1.a[0], s1.b[1] - s1.a[1]], q = [s2.b[0] - s2.a[0], s2.b[1] - s2.a[1]], den = r[0] * q[1] - r[1] * q[0];
+    if (Math.abs(den) < 1e-9) return null;
+    const t = ((s2.a[0] - s1.a[0]) * q[1] - (s2.a[1] - s1.a[1]) * q[0]) / den, u = ((s2.a[0] - s1.a[0]) * r[1] - (s2.a[1] - s1.a[1]) * r[0]) / den;
+    if (t <= 1e-6 || t >= 1 - 1e-6 || u <= 1e-6 || u >= 1 - 1e-6) return null;
+    return P([s1.a[0] + r[0] * t, s1.a[1] + r[1] * t]);
+  };
+  // 1. near-miss ends: a dead end within `snap` m of another path gets a short link to it
+  const deg = new Map(); segs.forEach((sg) => [sg.a, sg.b].forEach((pt) => deg.set(keyOf(pt), (deg.get(keyOf(pt)) || 0) + 1)));
+  const extra = [];
+  segs.forEach((s1) => [s1.a, s1.b].forEach((pt) => {
+    if (deg.get(keyOf(pt)) !== 1) return;
+    let best = null;
+    segs.forEach((s2) => { if (s2 === s1) return; const q = proj(pt, s2.a, s2.b); const d = Math.hypot(q.x - pt[0], q.y - pt[1]); if (d > 0.05 && d < snap && (!best || d < best.d)) best = { d, q: [q.x, q.y] }; });
+    if (best) extra.push({ a: P(pt), b: P(best.q), zone: 'walkway' });
+  }));
+  segs.push(...extra);
+  // 2. split every pair of crossing segments at the crossing point
+  let splits = 0;
+  for (let i = 0; i < segs.length; i++) {
+    for (let j = i + 1; j < segs.length; j++) {
+      const p = X(segs[i], segs[j]); if (!p) continue;
+      const a = segs[i], b = segs[j];
+      segs.splice(j, 1, { a: b.a, b: p, zone: b.zone }, { a: p, b: b.b, zone: b.zone });
+      segs.splice(i, 1, { a: a.a, b: p, zone: a.zone }, { a: p, b: a.b, zone: a.zone });
+      splits++; j = i;   // re-check the shortened segment against the rest
+    }
+  }
+  // 3. a segment end lying on another segment's middle: split that segment there too (true T-junction)
+  for (let pass = 0; pass < 2; pass++) for (let i = 0; i < segs.length; i++) {
+    const s2 = segs[i];
+    for (const s1 of segs) {
+      if (s1 === s2) continue;
+      for (const pt of [s1.a, s1.b]) {
+        const q = proj(pt, s2.a, s2.b), d = Math.hypot(q.x - pt[0], q.y - pt[1]);
+        if (d < 0.06 && Math.hypot(pt[0] - s2.a[0], pt[1] - s2.a[1]) > 0.1 && Math.hypot(pt[0] - s2.b[0], pt[1] - s2.b[1]) > 0.1) {
+          segs.splice(i, 1, { a: s2.a, b: P(pt), zone: s2.zone }, { a: P(pt), b: s2.b, zone: s2.zone }); splits++; i--; break;
+        }
+      }
+      if (segs[i] !== s2) break;
+    }
+  }
+  return { links: extra.length, splits };
+}
+const noded = nodeNetwork(walk, 6);
 let joins = 0;
 for (let guard = 0; guard < 60; guard++) {
   const comps = components(walk);
@@ -179,6 +238,46 @@ for (let guard = 0; guard < 60; guard++) {
   small.forEach((s) => [s.a, s.b].forEach((pt) => main.forEach((m) => { const q = proj(pt, m.a, m.b); const d = Math.hypot(q.x - pt[0], q.y - pt[1]); if (!best || d < best.d) best = { d, a: pt, b: [q.x, q.y] }; })));
   if (best.d > 120) { small.forEach((s) => walk.splice(walk.indexOf(s), 1)); continue; }   // far-off fragment: drop it
   walk.push({ a: P(best.a), b: P(best.b), zone: 'walkway' }); joins++;
+}
+// ---------- open-ground shortcuts ----------
+// People cut across courtyards, plazas and lawns between buildings instead of following the mapped roads.
+// Add a straight walking link between two points of the path network when it stays clear of every building,
+// stays on campus, is at most 60 m long, and saves at least a third of the distance compared with the paths.
+let shortcuts = 0;
+{
+  const obstacles = OD.buildings.map((b) => b.poly).concat(blocks.filter((b) => b.indoor).map((b) => b.outline));
+  const segX = (p1, p2, q1, q2) => { const d = (a, b, c) => (c[0] - a[0]) * (b[1] - a[1]) - (c[1] - a[1]) * (b[0] - a[0]); const d1 = d(q1, q2, p1), d2 = d(q1, q2, p2), d3 = d(p1, p2, q1), d4 = d(p1, p2, q2); return ((d1 > 0) !== (d2 > 0)) && ((d3 > 0) !== (d4 > 0)); };
+  const grow = (poly, m) => { const c = poly.reduce((a, p) => [a[0] + p[0] / poly.length, a[1] + p[1] / poly.length], [0, 0]); return poly.map((p) => { const dx = p[0] - c[0], dy = p[1] - c[1], L = Math.hypot(dx, dy) || 1; return [p[0] + dx / L * m, p[1] + dy / L * m]; }); };
+  const obs = obstacles.map((o) => grow(o, 1.2));
+  const clear = (a, b) => {
+    for (let k = 1; k < 8; k++) { const t = k / 8, pt = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; if (!inside(pt, OD.boundary)) return false; if (obs.some((o) => inside(pt, o))) return false; }
+    return !obs.some((o) => o.some((p, i) => segX(a, b, p, o[(i + 1) % o.length])));
+  };
+  // path graph (ends merged by position; crossings were split above)
+  const adj = new Map(), pos = new Map();
+  const addE = (a, b) => { const ka = keyOf(a), kb = keyOf(b), w = Math.hypot(a[0] - b[0], a[1] - b[1]); pos.set(ka, a); pos.set(kb, b); (adj.get(ka) || adj.set(ka, []).get(ka)).push([kb, w]); (adj.get(kb) || adj.set(kb, []).get(kb)).push([ka, w]); };
+  walk.forEach((sg) => addE(sg.a, sg.b));
+  const near = (src, R) => {   // network distances from src up to R metres
+    const D = new Map([[src, 0]]), Q = [[0, src]];
+    while (Q.length) { Q.sort((x, y) => x[0] - y[0]); const [d, u] = Q.shift(); if (d > D.get(u) || d > R) continue; (adj.get(u) || []).forEach(([v, w]) => { const nd = d + w; if (nd < (D.get(v) ?? Infinity)) { D.set(v, nd); Q.push([nd, v]); } }); }
+    return D;
+  };
+  // corner points just outside each building (on its convex hull, 2.5 m out): routes bend round buildings here
+  const hull = (pts) => { const P2 = pts.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]); const cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]); const lo = [], up = []; P2.forEach((p) => { while (lo.length >= 2 && cr(lo[lo.length - 2], lo[lo.length - 1], p) <= 0) lo.pop(); lo.push(p); }); P2.slice().reverse().forEach((p) => { while (up.length >= 2 && cr(up[up.length - 2], up[up.length - 1], p) <= 0) up.pop(); up.push(p); }); return lo.slice(0, -1).concat(up.slice(0, -1)); };
+  obstacles.forEach((o) => grow(hull(o), 2.5).forEach((c) => { c = P(c); if (inside(c, OD.boundary) && !obs.some((q) => inside(c, q))) pos.set(keyOf(c), c); }));
+  const keys = [...pos.keys()], added = new Set();
+  keys.forEach((ka) => {
+    const a = pos.get(ka), D = near(ka, 260);
+    const cand = keys.filter((kb) => kb !== ka).map((kb) => [kb, Math.hypot(pos.get(kb)[0] - a[0], pos.get(kb)[1] - a[1])]).filter(([, d]) => d > 4 && d <= 60).sort((x, y) => x[1] - y[1]);
+    let n = 0;
+    for (const [kb, d] of cand) {
+      if (n >= (adj.has(ka) ? 4 : 6)) break;
+      const id = ka < kb ? ka + '|' + kb : kb + '|' + ka; if (added.has(id)) continue;
+      if ((D.get(kb) ?? Infinity) < d * 1.5) continue;
+      if (!clear(a, pos.get(kb))) continue;
+      added.add(id); walk.push({ a: P(a), b: P(pos.get(kb)), zone: 'open' }); shortcuts++; n++;
+    }
+  });
 }
 corrBy.G.push(...walk);
 
@@ -225,4 +324,5 @@ const BUILDING = {
   blocks, floors, connectors, outline: B3.outline, corridors: [],
 };
 fs.writeFileSync(path.join(DOCS, 'data', 'sjec_campus.js'), '/* SJEC campus navigation map, generated by tools/build_sjec_campus.js. Do not edit by hand:\n   change data/block3.js (Block III floors) or tools/build_sjec_outdoor.py (outside), then re-run. */\nwindow.BUILDING = ' + JSON.stringify(BUILDING) + ';\n');
+console.log(`path network: ${noded.splits} crossings split, ${noded.links} near-miss ends joined, ${shortcuts} open-ground shortcuts`);
 console.log(`blocks ${blocks.length} (indoor: ${blocks.filter((b) => b.indoor).map((b) => b.short).join(', ')}), places on G ${floorsG.G.length}, path segments ${walk.length}, joins added ${joins}`);
