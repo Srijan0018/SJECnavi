@@ -100,6 +100,12 @@
   // the whole SJEC campus around the block (single-building pages only)
   const OD = (window.SJEC_OUTDOOR && window.Outdoor && (!B.blocks || B.outdoorScene)) ? window.SJEC_OUTDOOR : null;
   const CAMPUS_OD = !!(OD && B.blocks);   // whole-campus navigation drawn over the real campus
+  if (CAMPUS_OD) {
+    // buildings (a metre wider) and the campus edge, so the router can straighten outdoor walks without cutting through walls
+    const grow = (poly, m) => { const c = poly.reduce((s, p) => [s[0] + p[0] / poly.length, s[1] + p[1] / poly.length], [0, 0]); return poly.map((p) => { const dx = p[0] - c[0], dy = p[1] - c[1], L = Math.hypot(dx, dy) || 1; return [p[0] + dx / L * m, p[1] + dy / L * m]; }); };
+    g.obstacles = OD.buildings.map((b) => grow(b.poly, 1.0)).concat(B.blocks.filter((b) => b.indoor && b.outline).map((b) => grow(b.outline, 1.0)));
+    g.boundary = OD.boundary;
+  }
   let OUT = null;
   const gap = () => (state.all ? H * 2.4 : H);
   const V = (x, y, fi, up = 0) => new THREE.Vector3(x - CX, fi * gap() + up, -(y - CY));
@@ -497,6 +503,8 @@
     const P = state.res.path.filter((n, i, a) => i === 0 || Math.hypot(n.x - a[i - 1].x, n.y - a[i - 1].y) > 0.01 || n.fi !== a[i - 1].fi);
     const green = new THREE.Color(css('--exit') || '#138a4a');
     const pts = P.map((n) => V(n.x, n.y, n.fi, 0.9));
+    const inside = CAMPUS_OD && !state.outside && !state.all && state.focusBlock;
+    const inBlk = (n) => (n.zone && n.zone === state.focusBlock) || (n.ref && n.ref.block === state.focusBlock);
     // per-segment tubes, coloured faint when off the focused floor
     for (let i = 1; i < pts.length; i++) {
       const a = pts[i - 1], b = pts[i];
@@ -504,6 +512,7 @@
       const fiA = P[i - 1].fi, fiB = P[i].fi;
       const onFocus = state.all || (fiA === fidx(state.floor) && fiB === fiA) || (fiA !== fiB && (fiA === fidx(state.floor) || fiB === fidx(state.floor)));
       if (!onFocus && fiA === fiB) continue; // other floors' walking legs would clutter this floor
+      if (inside && !inBlk(P[i - 1]) && !inBlk(P[i])) continue;   // the outdoor walk belongs to the campus view, not the floor plan
       const geo = new THREE.TubeGeometry(new THREE.LineCurve3(a, b), 1, (onFocus ? 0.38 : 0.2) * big, 8, false);
       const m = new THREE.MeshBasicMaterial({ color: green, transparent: !onFocus, opacity: onFocus ? 1 : 0.35, depthTest: onFocus && big === 1 });   // outdoors the route shows through trees
       const mesh = new THREE.Mesh(geo, m); mesh.renderOrder = 5; routeGroup.add(mesh);
@@ -516,7 +525,7 @@
     if (single) {
       // longest stretch of the route on the floor being shown
       let best = [], run = [];
-      P.forEach((n, i) => { if (n.fi === f0) run.push(pts[i]); else { if (run.length > best.length) best = run; run = []; } });
+      P.forEach((n, i) => { if (n.fi === f0 && (!inside || inBlk(n))) run.push(pts[i]); else { if (run.length > best.length) best = run; run = []; } });
       if (run.length > best.length) best = run;
       cpts = best.length >= 2 ? best : [];
     }
@@ -563,9 +572,14 @@
   function applyFloorVisibility() {
     const f = fidx(state.floor);
     const campusRoute = spansCampusRoute();
-    shell.visible = state.outside || (campusRoute && !CAMPUS_OD);
+    shell.visible = state.outside || (campusRoute && !CAMPUS_OD) || !!CAMPUS_OD;
     shell.traverse((obj) => {
       if (!obj.material) return;
+      if (CAMPUS_OD) {
+        // indoors: keep the ground, roads and sky so the floor plan sits on the campus; buildings and trees step aside
+        obj.visible = !!(state.outside || obj.userData.ground || obj.userData.sky);
+        if (!state.outside) return;
+      }
       const materials = Array.isArray(obj.material) ? obj.material : [obj.material];
       materials.forEach((material) => {
         if (material.userData && material.userData.cliniFlowBaseOpacity === undefined) {
@@ -826,13 +840,14 @@
     const fbn = state.focusBlock && blockById(state.focusBlock);
     if (renderer.shadowMap.enabled && state.outside) renderer.shadowMap.needsUpdate = true;
     if (B.blocks) { hemi.intensity = state.outside ? 0.58 : 0.85; sun.intensity = state.outside ? 0.08 : 0.55; }
-    if (OD) { hemi.intensity = state.outside ? 0.55 : 0.85; sun.intensity = state.outside ? 0.12 : 0.55; scene.fog = state.outside ? scene.userData.fog : null; }
+    if (OD) { hemi.intensity = state.outside ? 0.55 : 0.85; sun.intensity = state.outside ? 0.12 : 0.55; scene.fog = state.outside || CAMPUS_OD ? scene.userData.fog : null; }
     if (CAMPUS_OD) {
       // outdoors: filmic tone mapping, blue sky light from above and warm bounce from the laterite ground
-      renderer.toneMapping = state.outside ? THREE.ACESFilmicToneMapping : THREE.NoToneMapping; renderer.toneMappingExposure = 0.9;
-      scene.environment = state.outside && scene.userData.env ? scene.userData.env : null;
-      hemi.color.set(state.outside ? 0xc4d8ee : 0xffffff); hemi.groundColor.set(state.outside ? 0x6a5640 : 0x8899aa); hemi.intensity = state.outside ? (scene.environment ? 0.22 : 0.62) : 0.85;
-      if (OUT && OUT.sky) OUT.sky.visible = !!state.outside;
+      // indoors the floor plan sits on the same daylight campus ground, so keep the same light, a touch brighter
+      renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = state.outside ? 0.9 : 1.15;
+      scene.environment = scene.userData.env || null;
+      hemi.color.set(state.outside ? 0xc4d8ee : 0xffffff); hemi.groundColor.set(state.outside ? 0x6a5640 : 0x8899aa); hemi.intensity = state.outside ? (scene.environment ? 0.22 : 0.62) : 0.8;
+      if (OUT && OUT.sky) OUT.sky.visible = true;   // the sky stays up indoors too: floor plans are shown on the campus, not in a void
     }
     mapEl.classList.toggle('is-outside', !!(state.outside && B.blocks));
     $('floorcap').textContent = state.outside ? (BR.caption || 'SJEC Academic Block 3') : (fbn ? fbn.short + ' · ' : '') + (state.all ? 'All floors' : floorLabel(state.floor));
@@ -1270,11 +1285,13 @@
       if (state.outside && CAMPUS_OD && code === 'G' && !zoomIn && state.focusPoint && youPos && Math.hypot(state.focusPoint[0] - youPos.x, state.focusPoint[1] - youPos.y) < 25) return;
       state.all = false; state.outside = false; state.floor = code;
       if (CAMPUS_OD && youPos && code === 'G') {
-        const ib = B.blocks.find((b) => b.indoor && youPos.x >= b.rect[0] - 1 && youPos.x <= b.rect[0] + b.rect[2] + 1 && youPos.y >= b.rect[1] - 1 && youPos.y <= b.rect[1] + b.rect[3] + 1);
+        // which block you are in comes from the route itself (the corridor you are walking), not the map outline
+        const zb = youPos.zone !== undefined ? (youPos.zone && B.blocks.find((b) => b.id === youPos.zone && b.indoor)) : undefined;
+        const ib = zb !== undefined ? zb : B.blocks.find((b) => b.indoor && youPos.x >= b.rect[0] - 1 && youPos.x <= b.rect[0] + b.rect[2] + 1 && youPos.y >= b.rect[1] - 1 && youPos.y <= b.rect[1] + b.rect[3] + 1);
         if (!ib) { state.outside = true; state.focusBlock = null; state.focusPoint = [youPos.x, youPos.y]; refreshView(true); return; }
       }
       if (B.blocks && youPos) {
-        const bk = B.blocks.find((b) => youPos.x >= b.rect[0] - 1 && youPos.x <= b.rect[0] + b.rect[2] + 1 && youPos.y >= b.rect[1] - 1 && youPos.y <= b.rect[1] + b.rect[3] + 1);
+        const bk = (youPos.zone && B.blocks.find((b) => b.id === youPos.zone)) || B.blocks.find((b) => youPos.x >= b.rect[0] - 1 && youPos.x <= b.rect[0] + b.rect[2] + 1 && youPos.y >= b.rect[1] - 1 && youPos.y <= b.rect[1] + b.rect[3] + 1);
         if (bk) state.focusBlock = bk.id;
         state.focusPoint = [youPos.x, youPos.y];
         refreshView(true); return;

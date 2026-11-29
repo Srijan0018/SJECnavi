@@ -63,18 +63,20 @@
     return { P, segs, stops, stepDist, stepStage, total: d, startFi: P[0].fi };
   }
 
+  // the block a route point belongs to (null = outdoors on the campus paths)
+  const blockOfN = (n) => (n.zone && n.zone !== 'walkway' ? n.zone : (n.kind !== 'corridor' && n.ref && n.ref.block) || null);
   function positionAt(d, stage) {
     const segs = route.segs.filter((s) => s.stage === stage);
     if (!segs.length) {
       // standing at a lift/stairs with no walking on this floor
       const stop = route.stops[stage - 1] || route.stops[stage];
       const n = stop ? route.P[stage === 0 ? stop.startIdx : stop.endIdx] : route.P[0];
-      return { fi: n.fi, x: n.x, y: n.y, floor: n.floor };
+      return { fi: n.fi, x: n.x, y: n.y, floor: n.floor, zone: blockOfN(n) };
     }
     let s = segs[0];
     for (const sg of segs) { if (d >= sg.d0 - 1e-6) s = sg; }
     const t = Math.max(0, Math.min(1, (d - s.d0) / s.len));
-    return { fi: s.a.fi, floor: s.a.floor, x: s.a.x + (s.b.x - s.a.x) * t, y: s.a.y + (s.b.y - s.a.y) * t };
+    return { fi: s.a.fi, floor: s.a.floor, x: s.a.x + (s.b.x - s.a.x) * t, y: s.a.y + (s.b.y - s.a.y) * t, zone: t < 0.5 ? blockOfN(s.a) || blockOfN(s.b) : blockOfN(s.b) || blockOfN(s.a) };
   }
 
   // ---------- tracking state ----------

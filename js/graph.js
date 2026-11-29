@@ -141,7 +141,34 @@ window.NavGraph = (function () {
     if (!D.has(to)) return null;
     const path = [];
     for (let c = to; c !== undefined; c = prev.get(c)) path.unshift(g.nodes.get(c));
-    return { path, cost: D.get(to) };
+    return { path: g.obstacles ? smooth(path, g) : path, cost: D.get(to) };
+  }
+
+  // Outdoors, straighten the walk: where the path zig-zags round corner points but a straight line between two
+  // of its points is clear of every building (and stays on campus), walk straight. Only short wiggles are cut
+  // (the straight line is at most 60 m and the path it replaces at most 1.6 times as long), never real detours.
+  const cross = (p1, p2, q1, q2) => { const d = (a, b, c) => (c.x - a.x) * (b.y - a.y) - (c.y - a.y) * (b.x - a.x); const d1 = d(q1, q2, p1), d2 = d(q1, q2, p2), d3 = d(p1, p2, q1), d4 = d(p1, p2, q2); return ((d1 > 0) !== (d2 > 0)) && ((d3 > 0) !== (d4 > 0)); };
+  const inPoly = (x, y, poly) => { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [xi, yi] = poly[i], [xj, yj] = poly[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c; } return c; };
+  function clearLine(a, b, g) {
+    for (let k = 1; k < 10; k++) { const t = k / 10, x = a.x + (b.x - a.x) * t, y = a.y + (b.y - a.y) * t; if (g.boundary && !inPoly(x, y, g.boundary)) return false; if (g.obstacles.some((o) => inPoly(x, y, o))) return false; }
+    return !g.obstacles.some((o) => o.some((p, i) => { const q = o[(i + 1) % o.length]; return cross(a, b, { x: p[0], y: p[1] }, { x: q[0], y: q[1] }); }));
+  }
+  function smooth(path, g) {
+    const isOut = (n) => n && n.floor === 'G' && n.kind === 'corridor' && n.zone === 'walkway';
+    const cum = [0]; for (let i = 1; i < path.length; i++) cum.push(cum[i - 1] + (path[i].floor === path[i - 1].floor ? Math.hypot(path[i].x - path[i - 1].x, path[i].y - path[i - 1].y) : 0));
+    const out = [path[0]]; let i = 0;
+    while (i < path.length - 1) {
+      let next = i + 1;
+      if (isOut(path[i])) {
+        for (let k = i + 2; k < Math.min(path.length, i + 40) && isOut(path[k]); k++) {
+          const d = Math.hypot(path[k].x - path[i].x, path[k].y - path[i].y);
+          if (d > 60) break;
+          if (cum[k] - cum[i] <= d * 1.6 + 0.5 && clearLine(path[i], path[k], g)) next = k;
+        }
+      }
+      out.push(path[next]); i = next;
+    }
+    return out;
   }
 
   // Turn a path into human directions.
