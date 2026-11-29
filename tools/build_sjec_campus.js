@@ -43,7 +43,7 @@ function linkToRoad(pt) {
 
 // ---------- blocks ----------
 const blocks = [];
-const SHORT = { 'bldg-ab1': 'AB-I', 'bldg-ab2': 'AB-II', 'bldg-ab3': 'AB-III', 'bldg-ab4': 'AB-IV', 'bldg-admin': 'Admin Block', 'bldg-chapel': 'St Pio Chapel', 'bldg-gents-hostel': 'Boys Hostel', 'bldg-girls-hostel': 'Girls Hostel', 'bldg-canteen': 'Food Court', 'bldg-canteen-main': 'Canteen', 'bldg-stationery': 'Stationery', 'bldg-bank': 'Canara Bank', 'bldg-canara-bank': 'Canara Bank', 'bldg-mech-complex': 'Mechanical Dept', 'bldg-mech-workshop': 'Workshops', 'bldg-civil-south': 'Civil Labs', 'bldg-bethania': 'Bethania House', 'bldg-guesthouse': 'Guest House', 'bldg-parking-pavilion': 'Parking Pavilion', 'bldg-scholars-a': 'Staff Residence A', 'bldg-scholars-b': 'Staff Residence B', 'bldg-substation': 'Substation', 'bldg-depot': 'Maintenance Depot' };
+const SHORT = { 'bldg-ab1': 'AB-I', 'bldg-ab2': 'AB-II', 'bldg-ab3': 'AB-III', 'bldg-ab4': 'AB-IV', 'bldg-admin': 'Admin Block', 'bldg-chapel': 'St Pio Chapel', 'bldg-gents-hostel': 'Boys Hostel', 'bldg-girls-hostel': 'Girls Hostel', 'bldg-canteen': 'Food Court', 'bldg-canteen-main': 'Canteen', 'bldg-stationery': 'Stationery', 'bldg-bank': 'ATM', 'bldg-pnb': 'Punjab National Bank', 'bldg-canara-bank': 'Canara Bank', 'bldg-mech-complex': 'Mechanical Dept', 'bldg-mech-workshop': 'Workshops', 'bldg-civil-south': 'Civil Labs', 'bldg-bethania': 'Bethania House', 'bldg-guesthouse': 'Guest House', 'bldg-parking-pavilion': 'Parking Pavilion', 'bldg-scholars-a': 'Staff Residence A', 'bldg-scholars-b': 'Staff Residence B', 'bldg-substation': 'Substation', 'bldg-depot': 'Maintenance Depot' };
 const idOf = (bid) => bid.replace('bldg-', '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 const floorsG = { G: [], 1: [], 2: [], 3: [], 4: [], 5: [], 6: [], 7: [] };
 const corrBy = { G: [], 1: [], 2: [], 3: [], 4: [], 5: [], 6: [], 7: [] };
@@ -235,7 +235,7 @@ const EXTRA_PATHS = [
   // canteen (by the old gate) -> past the workshops -> the road up to the roundabout
   [[-201.9, 27.03], [-188, 30], [-160, 38], [-133, 42]],
   // stationery shop -> round the canteen's west corner -> canteen door
-  [[-225, 35], [-201.9, 27.03]],
+  [[-221, 43], [-225, 35], [-201.9, 27.03]],
 ];
 EXTRA_PATHS.forEach((pl) => { for (let i = 1; i < pl.length; i++) walk.push({ a: P(pl[i - 1]), b: P(pl[i]), zone: 'walkway' }); });
 const noded = nodeNetwork(walk, 6);
