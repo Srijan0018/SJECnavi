@@ -117,7 +117,7 @@ bnd = Polygon(Tr(boundary['geometry'])); out['boundary'] = [list(c) for c in bnd
 
 # ---- trees: dense tropical canopy like the aerial photos, inside and around the campus ----
 rng = random.Random(42)
-area = bnd.buffer(70)
+area = bnd.buffer(260)   # the forest carries on past the campus wall and fades into the haze
 free = area.difference(unary_union(blocked))
 minx, miny, maxx, maxy = area.bounds
 S = 6.5
@@ -129,11 +129,12 @@ while y < maxy:
         pt = Point(px, py)
         if free.contains(pt):
             inside = bnd.contains(pt)
-            keep = rng.random() < (0.62 if inside else 0.9)
+            far = 0 if inside else bnd.exterior.distance(pt)
+            keep = rng.random() < (0.62 if inside else 0.9 if far < 70 else max(0.18, 0.75 - far / 400))
             if keep:
                 s = round(rng.uniform(0.75, 1.35) * (1.15 if not inside else 1.0), 2)
                 if inside and rng.random() < 0.16: out['palms'].append([round(px, 1), round(py, 1), s])
-                else: out['trees'].append([round(px, 1), round(py, 1), s, rng.randint(0, 3)])
+                else: out['trees'].append([round(px, 1), round(py, 1), s, rng.randint(0, 3)] + ([1] if far > 90 else []))   # 5th value 1 = distant: simpler crown
         x += S
     y += S * 0.88
 allpts = [p for b in out['buildings'] for p in b['poly']] + out['boundary']

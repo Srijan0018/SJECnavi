@@ -80,13 +80,13 @@ window.NavGraph = (function () {
 
       // create corridor nodes (merged by position) and chain them
       const key = (p) => `${F.code}:${p.x.toFixed(2)},${p.y.toFixed(2)}`;
-      const cnode = (p, zone) => nodes.get(key(p)) || addNode({ id: key(p), floor: F.code, fi, x: +p.x.toFixed(2), y: +p.y.toFixed(2), kind: 'corridor', zone: zone === 'open' ? 'walkway' : (zone || null) });   // open-ground cuts count as campus paths
+      const cnode = (p, zone) => nodes.get(key(p)) || addNode({ id: key(p), floor: F.code, fi, x: +p.x.toFixed(2), y: +p.y.toFixed(2), kind: 'corridor', zone: zone === 'open' || zone === 'outer' ? 'walkway' : (zone || null) });   // open-ground cuts count as campus paths
       cuts.forEach((list, ci) => {
         list.sort((a, b) => a.t - b.t);
         for (let i = 1; i < list.length; i++) {
           const a = cnode(list[i - 1], SEGS[ci].zone), b = cnode(list[i], SEGS[ci].zone);
           // straight cuts across open ground cost a little more than a made path, so paths win when they are about as short
-          if (a.id !== b.id) link(a.id, b.id, dist(a, b) * (SEGS[ci].zone === 'open' ? 1.03 : 1), 'walk');
+          if (a.id !== b.id) link(a.id, b.id, dist(a, b) * (SEGS[ci].zone === 'open' ? 1.03 : SEGS[ci].zone === 'outer' ? 2.5 : 1), 'walk');
         }
       });
       attachTo.forEach(([id, ci, p]) => {

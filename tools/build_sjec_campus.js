@@ -228,6 +228,12 @@ function nodeNetwork(segs, snap) {
   }
   return { links: extra.length, splits };
 }
+// footpaths people use that are not on the map (checked with people on campus)
+const EXTRA_PATHS = [
+  // canteen (by the old gate) -> past the workshops -> the road up to the roundabout
+  [[-201.9, 27.03], [-188, 30], [-160, 38], [-133, 42]],
+];
+EXTRA_PATHS.forEach((pl) => { for (let i = 1; i < pl.length; i++) walk.push({ a: P(pl[i - 1]), b: P(pl[i]), zone: 'walkway' }); });
 const noded = nodeNetwork(walk, 6);
 let joins = 0;
 for (let guard = 0; guard < 60; guard++) {
@@ -278,6 +284,18 @@ let shortcuts = 0;
       added.add(id); walk.push({ a: P(a), b: P(pos.get(kb)), zone: 'open' }); shortcuts++; n++;
     }
   });
+}
+// roads outside the campus wall (the highway and the lane along it) are a last resort: walking there costs extra,
+// so routes stay inside the campus whenever there is a way through
+{
+  const distTo = (pt, poly) => { let d = Infinity; for (let i = 0; i < poly.length; i++) { const q = proj(pt, poly[i], poly[(i + 1) % poly.length]); d = Math.min(d, Math.hypot(q.x - pt[0], q.y - pt[1])); } return d; };
+  let outer = 0;
+  walk.forEach((sg) => {
+    if (sg.zone !== 'walkway') return;
+    const m = [(sg.a[0] + sg.b[0]) / 2, (sg.a[1] + sg.b[1]) / 2];
+    if (!inside(m, OD.boundary) && distTo(m, OD.boundary) > 4) { sg.zone = 'outer'; outer++; }
+  });
+  console.log(`${outer} path pieces outside the campus wall`);
 }
 corrBy.G.push(...walk);
 

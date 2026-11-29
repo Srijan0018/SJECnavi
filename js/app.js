@@ -381,7 +381,7 @@
       OUT = window.Outdoor.build(OD, { CX, CY, drawHost: true, blockOf });
       shell.add(OUT.group);
       renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false;
-      scene.userData.fog = new THREE.Fog(new THREE.Color(0xd6dee3), 380, 1500);   // same haze as the sky's horizon
+      scene.userData.fog = new THREE.Fog(new THREE.Color(0xd3dbe0), 300, 1350);   // same haze as the sky's horizon
       // image-based light from the sky dome: soft, directional fill and faint reflections on glass, like real daylight
       try {
         const pm = new THREE.PMREMGenerator(renderer), es = new THREE.Scene(), sk = OUT.sky.clone();

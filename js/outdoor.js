@@ -175,7 +175,7 @@
     // ---- terrain ----
     const [bx0, by0, bx1, by1] = D.bounds;
     const ccx = (bx0 + bx1) / 2, ccy = (by0 + by1) / 2, R = Math.max(bx1 - bx0, by1 - by0) * 0.85;
-    const land = new T.Mesh(planarUV(new T.CircleGeometry(R + 260, 64).rotateX(-Math.PI / 2)), mat(0xb8b8a8, 'grass'));
+    const land = new T.Mesh(planarUV(new T.CircleGeometry(R + 1600, 64).rotateX(-Math.PI / 2)), mat(0x9a9886, 'grass'));
     land.position.set(ccx - CX, -0.6, -(ccy - CY)); land.userData.ground = true; group.add(land);
     flatPoly(D.boundary, 0xd9d6c4, -0.35, {}, 'grass');          // campus grounds: patchy lawn and laterite earth
 
@@ -321,12 +321,12 @@
     // ---- trees: broadleaf canopy (mango, teak, rain trees) and coconut palms ----
     // A crown is a few lumpy, smooth-shaded leaf clusters, darker underneath (self-shadow), so it reads as foliage, not a gem.
     const hash = (x, y, z) => { const v = Math.sin(x * 12.9898 + y * 78.233 + z * 37.719) * 43758.5453; return v - Math.floor(v); };
-    function crownGeometry(seed) {
-      const lobes = seed % 3 === 0 ? [[0, 0, 0, 1], [0.6, -0.2, 0.2, 0.62], [-0.5, -0.1, -0.35, 0.66], [0.1, 0.35, -0.5, 0.55], [-0.2, -0.25, 0.6, 0.5]]
+    function crownGeometry(seed, simple) {
+      const lobes = simple ? [[0, 0, 0, 1], [0.35, 0.25, -0.3, 0.62]] : seed % 3 === 0 ? [[0, 0, 0, 1], [0.6, -0.2, 0.2, 0.62], [-0.5, -0.1, -0.35, 0.66], [0.1, 0.35, -0.5, 0.55], [-0.2, -0.25, 0.6, 0.5]]
         : seed % 3 === 1 ? [[0, 0, 0, 0.9], [0.7, 0.05, 0.1, 0.7], [-0.7, 0, -0.1, 0.72], [0, 0.2, 0.7, 0.6]]
         : [[0, 0, 0, 1], [0.55, -0.12, 0.25, 0.72], [-0.45, -0.05, -0.4, 0.7]];
       const parts = lobes.map(([lx, ly, lz, lr], li) => {
-        const g = new T.IcosahedronGeometry(lr, li === 0 ? 1 : 0); const p = g.attributes.position, n = g.attributes.normal;
+        const g = new T.IcosahedronGeometry(lr, li <= 1 && !simple ? 1 : li === 0 ? 1 : 0); const p = g.attributes.position, n = g.attributes.normal;
         const col = new Float32Array(p.count * 3);
         for (let i = 0; i < p.count; i++) {
           const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
@@ -334,8 +334,8 @@
           const nx = x / lr, ny = y / lr, nz = z / lr;
           p.setXYZ(i, lx + x * k, (ly + y * k) * 0.8, lz + z * k);
           n.setXYZ(i, nx, ny, nz);
-          const sh = 0.4 + 0.6 * Math.pow(ny * 0.5 + 0.5, 1.3);                // darker under the crown
-          const sp = 0.9 + hash(i, li, seed) * 0.2;                  // leafy speckle
+          const sh = 0.32 + 0.68 * Math.pow(ny * 0.5 + 0.5, 1.4);   // deep shade inside and under the crown                // darker under the crown
+          const sp = 0.72 + hash(Math.round(x * 50), Math.round(z * 50) + li, seed + 3) * 0.42;   // leaf clumps catching light / in shadow
           col[i * 3] = col[i * 3 + 1] = col[i * 3 + 2] = sh * sp;
         }
         g.setAttribute('color', new T.BufferAttribute(col, 3));
@@ -343,20 +343,20 @@
       });
       return mergeGeos(parts);
     }
-    const greens = [0x334426, 0x3f5029, 0x4b5a2e, 0x2c3b22, 0x56602f, 0x5f6634, 0x3a4a2c].map((c) => new T.Color(c));
+    const greens = [0x2f3d24, 0x3a4827, 0x46522c, 0x283521, 0x4e5530, 0x585a34, 0x354428, 0x4a4a2e, 0x3e4a33].map((c) => new T.Color(c));   // dull, dusty tropical greens with a few olive / tired crowns
     if (D.trees.length) {
-      const variants = [crownGeometry(1), crownGeometry(6), crownGeometry(8)];
+      const variants = [crownGeometry(1), crownGeometry(6), crownGeometry(8), crownGeometry(2, true)];
       const leafMat = new T.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.9, flatShading: false });
       const barkMat = mat(0x4c3b2f, 'concrete');
       variants.forEach((crownGeo, vi) => {
-        const list = D.trees.filter((_, i) => i % 3 === vi); if (!list.length) return;
+        const list = vi === 3 ? D.trees.filter((t) => t[4]) : D.trees.filter((t, i) => !t[4] && i % 3 === vi); if (!list.length) return;
         const crowns = new T.InstancedMesh(crownGeo, leafMat, list.length);
         const trunks = new T.InstancedMesh(new T.CylinderGeometry(0.16, 0.3, 1, 7), barkMat, list.length);
         const dm = new T.Object3D(), c = new T.Color();
         list.forEach(([x, y, s, k], i) => {
           const j = hash(x, y, 3), sz = s * (0.7 + hash(y, x, 11) * 0.7), r = 3.3 * sz, h = 3.2 * sz * (0.8 + hash(x, 13, y) * 0.5);
           dm.position.copy(V(x, y, h + r * 0.55)); dm.rotation.set(0, j * 6.28, 0); dm.scale.set(r * (0.9 + j * 0.25), r * (0.85 + hash(y, x, 5) * 0.3), r * (0.9 + hash(x, 2, y) * 0.25)); dm.updateMatrix(); crowns.setMatrixAt(i, dm.matrix);
-          c.copy(greens[(k + Math.floor(j * 7)) % 7]).offsetHSL((j - 0.5) * 0.04, (hash(y, 1, x) - 0.5) * 0.12, (hash(x, y, 9) - 0.5) * 0.08); crowns.setColorAt(i, c);
+          c.copy(greens[(k + Math.floor(j * 9)) % 9]).offsetHSL((j - 0.5) * 0.04, (hash(y, 1, x) - 0.5) * 0.12, (hash(x, y, 9) - 0.5) * 0.08); crowns.setColorAt(i, c);
           dm.position.copy(V(x, y, h / 2 + 0.3)); dm.rotation.set(0, 0, 0); dm.scale.set(sz, h + 0.6, sz); dm.updateMatrix(); trunks.setMatrixAt(i, dm.matrix);
         });
         crowns.userData.tree = true; trunks.userData.tree = true; group.add(trunks, crowns);
@@ -411,7 +411,7 @@
     sky.position.copy(V(ccx, ccy, 0)); sky.renderOrder = -10; sky.userData.sky = true; sky.frustumCulled = false; group.add(sky);
 
     // ---- light: warm low sun from the south-west, soft shadows rendered once ----
-    const key = new T.DirectionalLight(0xfff0dc, 1.35);
+    const key = new T.DirectionalLight(0xfff0dc, 1.2);
     const mid = V(ccx, ccy, 0);
     key.position.copy(mid.clone().add(new T.Vector3(-160, 260, 180))); key.target.position.copy(mid);
     key.castShadow = true; key.shadow.mapSize.set(4096, 4096); key.shadow.bias = -0.0008; key.shadow.normalBias = 0.6;
