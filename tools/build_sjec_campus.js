@@ -66,9 +66,9 @@ const BADGE = { AB1: 'I', AB2: 'II', ADMIN: 'A' };
 const extraConn = [];
 Object.values(PLANS).forEach((pb) => {
   const xsb = pb.outline.map((p) => p[0]), ysb = pb.outline.map((p) => p[1]);
-  const floorNames = {}, floorShort = {};
-  pb.floors.forEach((F) => { floorNames[F.code] = F.label; floorShort[F.code] = { 'Lower Ground Floor': 'LG', 'Upper Ground Floor': 'UG', 'Mezzanine': 'M', 'Ground Floor': 'G', 'First Floor': '1', 'Second Floor': '2', 'Third Floor': '3', 'Fourth Floor': '4', 'Fifth Floor': '5' }[F.label] || F.code; });
-  blocks.push({ id: pb.id, name: pb.name, short: pb.short, badge: BADGE[pb.id], osm: pb.osm, indoor: true, floors: pb.floors.map((F) => F.code), floorNames, floorShort,
+  const floorNames = {}, floorShort = {}, floorOutlines = {};
+  pb.floors.forEach((F) => { if (F.outline) floorOutlines[F.code] = F.outline.map(P); floorNames[F.code] = F.label; floorShort[F.code] = { 'Lower Ground Floor': 'LG', 'Upper Ground Floor': 'UG', 'Mezzanine': 'M', 'Ground Floor': 'G', 'First Floor': '1', 'Second Floor': '2', 'Third Floor': '3', 'Fourth Floor': '4', 'Fifth Floor': '5' }[F.label] || F.code; });
+  blocks.push({ id: pb.id, name: pb.name, short: pb.short, badge: BADGE[pb.id], osm: pb.osm, indoor: true, floors: pb.floors.map((F) => F.code), floorNames, floorShort, floorOutlines,
     rect: [Math.min(...xsb), Math.min(...ysb), Math.max(...xsb) - Math.min(...xsb), Math.max(...ysb) - Math.min(...ysb)], outline: pb.outline.map(P) });
   pb.floors.forEach((F) => {
     const used = new Set();

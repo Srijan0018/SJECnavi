@@ -6,7 +6,7 @@ from shapely.geometry import Polygon, LineString, Point, MultiPolygon
 from shapely.ops import unary_union
 from shapely import affinity
 
-import os, re as _re
+import os
 HERE = os.path.dirname(os.path.abspath(__file__))
 _src = open(os.path.join(HERE, '..', '..', 'data', 'sjec_outdoor.js'), encoding='utf8').read()
 OD = json.loads(_src[_src.index('{'):_src.rindex('}') + 1])
@@ -131,8 +131,22 @@ def dims_fallback(bid, B, F, out, base=True):
 
 # ---- emit
 out = {}
+from manual import MANUAL
+from shapely.geometry import box as _box
+def floor_outline(rr, segs):
+    parts = [_box(r['rect'][0], r['rect'][1], r['rect'][0] + r['rect'][2], r['rect'][1] + r['rect'][3]) for r in rr]
+    parts += [LineString(sg).buffer(1.25, cap_style=2) for sg in segs if LineString(sg).length > 0.1]
+    u = unary_union(parts).buffer(0.6, join_style=2).buffer(-0.35, join_style=2)
+    if u.geom_type == 'MultiPolygon': u = max(u.geoms, key=lambda g: g.area)
+    u = u.simplify(0.25)
+    return [[round(x, 2), round(y, 2)] for x, y in list(u.exterior.coords)[:-1]]
+
 for bid, B in BUILDINGS.items():
     Tb = T[bid]; fl = []
+    M = MANUAL.get(bid)
+    if M:
+        B = dict(B); B['conn'] = M['conn']; B['entrances'] = M['entrances']
+        B['floors'] = [dict(F, corr=M['floors'][F['code']][1], rooms=M['floors'][F['code']][0]) for F in B['floors'] if F['code'] in M['floors']]
     for F in B['floors']:
         corr = B['std_corr'] if F['corr'] == 'STD' else F['corr']
         segs = [[apply(Tb, a), apply(Tb, b)] for a, b in corr]
@@ -165,7 +179,11 @@ for bid, B in BUILDINGS.items():
         for r in rr:
             if names[r['name']] > 1 and not any(ch.isdigit() for ch in r['name']):
                 cnt[r['name']] = cnt.get(r['name'], 0) + 1; r['name'] = f"{r['name']} {cnt[r['name']]}"
-        fl.append({'code': F['code'], 'label': F['label'], 'rooms': rr, 'corridors': segs})
+        cr = []
+        for c in B['conn']:
+            if F['code'] in c['floors'] and not c['id'].endswith('-ENT'):
+                at = apply(Tb, c['at']); cr.append({'rect': [at[0] - 2.5, at[1] - 2.5, 5, 5]})
+        fl.append({'code': F['code'], 'label': F['label'], 'rooms': rr, 'corridors': segs, 'outline': floor_outline(rr + cr, segs)})
     conns = []
     for c in B['conn']:
         at = apply(Tb, c['at']); door = apply(Tb, c['door'])

@@ -121,7 +121,7 @@
     B.floors.forEach((F, fi) => {
       const grp = new THREE.Group(); grp.userData.fi = fi; floorGroups.push(grp); scene.add(grp);
       // slab: one per building outline on this floor (campus) or the single outline
-      const outlines = B.blocks ? B.blocks.filter((bk) => bk.floors.indexOf(F.code) >= 0).map((bk) => [bk.outline, bk.id]) : [[B.outline, undefined]];
+      const outlines = B.blocks ? B.blocks.filter((bk) => bk.floors.indexOf(F.code) >= 0).map((bk) => [(bk.floorOutlines && bk.floorOutlines[F.code]) || bk.outline, bk.id]) : [[B.outline, undefined]];
       outlines.forEach(([ol, bid]) => {
         const shape = new THREE.Shape(ol.map(([x, y]) => new THREE.Vector2(x - CX, y - CY)));
         const slab = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: 0.25, bevelEnabled: false }), mat(B.blocks && window.Interior && B.interior !== false ? 0xe8dfd1 : slabColor, 1, fi, 'slab', bid));
@@ -375,7 +375,14 @@
       OUT = window.Outdoor.build(OD, { CX, CY, drawHost: true, blockOf });
       shell.add(OUT.group);
       renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false;
-      scene.userData.fog = new THREE.Fog(new THREE.Color(css('--paper') || '#eef1f3'), 520, 1300);
+      scene.userData.fog = new THREE.Fog(new THREE.Color(0xd6dee3), 380, 1500);   // same haze as the sky's horizon
+      // image-based light from the sky dome: soft, directional fill and faint reflections on glass, like real daylight
+      try {
+        const pm = new THREE.PMREMGenerator(renderer), es = new THREE.Scene(), sk = OUT.sky.clone();
+        sk.position.set(0, 0, 0); es.add(sk);
+        const ground = new THREE.Mesh(new THREE.CircleGeometry(1600, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x5c5a40 })); ground.position.y = -2; es.add(ground);
+        scene.userData.env = pm.fromScene(es, 0.04).texture; pm.dispose();
+      } catch (e) { scene.userData.env = null; }
       renderer.shadowMap.needsUpdate = true;
       return;
     }
@@ -682,7 +689,7 @@
     if (state.outside && CAMPUS_OD) {
       const goBlock = (bk) => {
         if (bk.indoor) { state.focusBlock = bk.id; state.focusPoint = null; state.outside = false; state.all = false; state.floor = 'G'; refreshView(true); return; }
-        const ent = byId.get(`${bk.id}-ENT`); if (ent) { toBox.set(ent); compute(); }
+        const ent = byId.get(`${bk.id}-ENT`); if (ent) showPlaceCard(ent, bk);
       };
       const pills = [];
       B.blocks.forEach((bk) => {
@@ -696,7 +703,7 @@
         const d = document.createElement('div');
         d.className = 'lbl pill' + (pl.small ? ' small' : '') + (pl.bk && pl.bk.indoor ? ' blockpill' : ' tappill');
         d.innerHTML = pl.html;
-        d.onclick = (e) => { e.stopPropagation(); if (pl.bk) goBlock(pl.bk); else if (pl.room) { const p = byId.get(pl.room); if (p) { toBox.set(p); compute(); } } };
+        d.onclick = (e) => { e.stopPropagation(); if (pl.bk) goBlock(pl.bk); else if (pl.room) { const p = byId.get(pl.room); if (p) showPlaceCard(p); } };
         labelsEl.appendChild(d);
         labelNodes.push({ el: d, prio: pl.prio, must: pl.prio >= 100, v: () => new THREE.Vector3(pl.x - CX, pl.z, -(pl.y - CY)) });
       });
@@ -820,6 +827,13 @@
     if (renderer.shadowMap.enabled && state.outside) renderer.shadowMap.needsUpdate = true;
     if (B.blocks) { hemi.intensity = state.outside ? 0.58 : 0.85; sun.intensity = state.outside ? 0.08 : 0.55; }
     if (OD) { hemi.intensity = state.outside ? 0.55 : 0.85; sun.intensity = state.outside ? 0.12 : 0.55; scene.fog = state.outside ? scene.userData.fog : null; }
+    if (CAMPUS_OD) {
+      // outdoors: filmic tone mapping, blue sky light from above and warm bounce from the laterite ground
+      renderer.toneMapping = state.outside ? THREE.ACESFilmicToneMapping : THREE.NoToneMapping; renderer.toneMappingExposure = 0.9;
+      scene.environment = state.outside && scene.userData.env ? scene.userData.env : null;
+      hemi.color.set(state.outside ? 0xc4d8ee : 0xffffff); hemi.groundColor.set(state.outside ? 0x6a5640 : 0x8899aa); hemi.intensity = state.outside ? (scene.environment ? 0.22 : 0.62) : 0.85;
+      if (OUT && OUT.sky) OUT.sky.visible = !!state.outside;
+    }
     mapEl.classList.toggle('is-outside', !!(state.outside && B.blocks));
     $('floorcap').textContent = state.outside ? (BR.caption || 'SJEC Academic Block 3') : (fbn ? fbn.short + ' · ' : '') + (state.all ? 'All floors' : floorLabel(state.floor));
     buildBlockBar();
@@ -1080,11 +1094,30 @@
   }
   window.addEventListener('hashchange', () => { const u = readUrl(); if (u.from) fromBox.set(u.from); if (u.to) toBox.set(u.to); compute(); });
 
+  // ---------- place card: a building without floors or an outdoor place (hostels, guest house, amphitheatre...) ----------
+  let cardPlace = null;
+  function qrUrl(p) { const base = ($('qrBase') && $('qrBase').value.trim()) || defaultBase; return `${base}${base.includes('?') ? '&' : '?'}from=${encodeURIComponent(urlId(p.id))}`; }
+  function showPlaceCard(p, bk) {
+    cardPlace = p;
+    const nm = bk ? (bk.short || bk.name) : p.name.replace(/ entrance$/, '');
+    $('pcName').textContent = nm;
+    $('pcSub').textContent = bk && bk.name && bk.name !== nm ? bk.name : (bk ? 'Building' : 'Outdoor place') + ' on campus';
+    const q = $('pcQr'); q.innerHTML = '<div class="code"></div><span>Scan at this place to start directions from here.<br><code></code></span>';
+    q.querySelector('code').textContent = `?from=${urlId(p.id)}`;
+    if (window.QRCode) new QRCode(q.querySelector('.code'), { text: qrUrl(p), width: 184, height: 184, correctLevel: QRCode.CorrectLevel.M });
+    $('placeCard').hidden = false;
+  }
+  const hideCard = () => { $('placeCard').hidden = true; cardPlace = null; };
+  $('pcClose').onclick = hideCard;
+  $('pcTo').onclick = () => { if (cardPlace) { toBox.set(cardPlace); hideCard(); compute(); } };
+  $('pcFrom').onclick = () => { if (cardPlace) { state.autoStart = false; fromBox.set(cardPlace); hideCard(); compute(); } };
+  $('pcPrint').onclick = () => { if (!cardPlace) return; const id = cardPlace.id; hideCard(); $('sheet').hidden = false; renderQR(id); setTimeout(() => window.print(), 400); };
+
   // ---------- QR sheet ----------
   const qrFloor = $('qrFloor');
   if (B.blocks) {
     const add = (v, t) => { const o = document.createElement('option'); o.value = v; o.textContent = t; qrFloor.appendChild(o); };
-    add('campus', 'Campus: every building, gate & outdoor place');
+    add('campus', 'Campus: hostels, guest house, amphitheatre, gate & every building');
     B.blocks.filter((bk) => bk.indoor).forEach((bk) => bk.floors.forEach((c) => add(`${bk.id}|${c}`, `${bk.short} · ${floorLabel(c, bk.id)}`)));
   } else B.floors.forEach((F) => { const o = document.createElement('option'); o.value = F.code; o.textContent = floorLabel(F.code); qrFloor.appendChild(o); });
   const defaultBase = (() => {
@@ -1094,14 +1127,14 @@
     return BR.qrBase || 'https://athithijain21.github.io/HospiNavi/';
   })();
   $('qrBase').value = defaultBase;
-  function renderQR() {
+  function renderQR(onlyId) {
     const grid = $('qrGrid'); grid.innerHTML = '';
     const base = $('qrBase').value.trim() || defaultBase;
     const v = qrFloor.value, [vb, vc] = v.split('|');
     const pick = !B.blocks ? (p) => p.floor === v
       : v === 'campus' ? (p) => p.landmark && p.floor === 'G' && !p.id.includes('@')
       : (p) => p.floor === vc && p.block === vb;
-    places.filter((p) => pick(p) && !p.id.includes('~')).sort((x, y) => v === 'campus' ? (x.block ? 0 : 1) - (y.block ? 0 : 1) || x.name.localeCompare(y.name) : 0).forEach((p) => {
+    places.filter((p) => (typeof onlyId === 'string' ? p.id === onlyId : pick(p)) && !p.id.includes('~')).sort((x, y) => v === 'campus' ? (x.block ? 0 : 1) - (y.block ? 0 : 1) || x.name.localeCompare(y.name) : 0).forEach((p) => {
       const url = `${base}${base.includes('?') ? '&' : '?'}from=${encodeURIComponent(urlId(p.id))}`;
       const card = document.createElement('div'); card.className = 'qr';
       card.innerHTML = '<div class="code"></div><b></b><span></span>';
@@ -1118,8 +1151,9 @@
     $('sheet').hidden = false; renderQR();
   };
   $('sheetClose').onclick = () => { $('sheet').hidden = true; };
+  $('qrPrint').onclick = () => window.print();
   $('sheet').onclick = (e) => { if (e.target.id === 'sheet') $('sheet').hidden = true; };
-  qrFloor.onchange = renderQR; $('qrBase').onchange = renderQR;
+  qrFloor.onchange = () => renderQR(); $('qrBase').onchange = () => renderQR();
 
   const unverified = places.filter((p) => p.verify && !p.id.includes('@') && !p.id.includes('~')).length;
   const nRooms = places.filter((p) => !p.id.includes('~') && !p.landmark).length;
@@ -1139,7 +1173,7 @@
       const bk = hit && B.blocks.find((b) => b.id === hit.object.userData.block);
       if (bk) {
         if (bk.indoor) { state.focusBlock = bk.id; state.focusPoint = null; state.outside = false; state.all = false; state.floor = 'G'; refreshView(true); }
-        else { const ent = byId.get(`${bk.id}-ENT`); if (ent) { toBox.set(ent); compute(); } }
+        else { const ent = byId.get(`${bk.id}-ENT`); if (ent) showPlaceCard(ent, bk); }
       }
       return;
     }
