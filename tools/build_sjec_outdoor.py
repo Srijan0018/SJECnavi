@@ -128,6 +128,13 @@ for f in grounds:
     if poly[0] == poly[-1]: poly = poly[:-1]
     out['grounds'].append({'id': p['id'], 'type': p['type'], 'color': p['color'], 'poly': poly})
     if p['type'] not in ('manicured_lawn',): blocked.append(Polygon(poly).buffer(1.5))
+# Student Square is the paved court between the Admin Block, the chapel and AB-II (the big paving by the
+# basketball court keeps its shape but is just the courts' surround)
+for g in out['grounds']:
+    if g['id'] == 'plaza-student-square': g['id'] = 'plaza-courts'
+SQ = [(-47.0, 57.0), (-31.0, 57.0), (-27.0, 79.0), (-46.0, 80.0)]
+out['grounds'].append({'id': 'plaza-student-square', 'type': 'plaza_pavement', 'color': '#ded8ce', 'poly': [list(p) for p in SQ]})
+blocked.append(Polygon(SQ).buffer(1.0))
 WIDTH = {'primary': 8, 'secondary': 7, 'tertiary': 7, 'residential': 6.5, 'unclassified': 6, 'service': 4.5, 'footway': 2.4, 'pedestrian': 4, 'path': 2, 'steps': 2.4, 'track': 3}
 CLIP = None
 _tr = next((g for g in grounds if g['properties']['type'] == 'running_track'), None)
