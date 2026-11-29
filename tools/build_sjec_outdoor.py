@@ -77,14 +77,6 @@ out['buildings'].append({'id': 'bldg-main-gate', 'name': 'Main Entrance Gate', '
                          'roof': 'flat', 'wall': '#a8ae7c', 'roofColor': '#852b1b', 'poly': [[round(x, 2), round(y, 2)] for x, y in kiosk],
                          'gate': {'at': list(GATE_AT), 'dir': [ux, uy]}})
 blocked.append(Point(*GATE_AT).buffer(14))
-# Canara Bank, Vamanjoor branch: across the highway, opposite the main gate (address "Sneha Bazar, opp. St Joseph
-# Engineering College"). Parents pay admission fees / take demand drafts here.
-BK_AT = (-221.0, 168.0); hx, hy = 0.49, 0.87                 # along the highway
-bx, by = 15.0 / 2, 9.0 / 2
-out['buildings'].append({'id': 'bldg-canara-bank', 'name': 'Canara Bank, Vamanjoor', 'short': 'BANK', 'cat': 'amenity', 'levels': 2, 'h': 7.5,
-                         'roof': 'flat', 'wall': '#d8d2c0', 'roofColor': '#852b1b', 'offcampus': True,
-                         'poly': [[round(BK_AT[0] + hx * u - hy * v, 2), round(BK_AT[1] + hy * u + hx * v, 2)] for u, v in ((-bx, -by), (bx, -by), (bx, by), (-bx, by))]})
-blocked.append(Point(*BK_AT).buffer(13))
 # stationery / xerox shop just west of the canteen, by the lane
 ST_AT = (-237.0, 52.0); cx, cy = 8.0 / 2, 5.5 / 2
 ang = math.atan2(51 - 38, -215 - -222)            # lined up with the canteen's long side
@@ -108,10 +100,18 @@ _nx, _ny = -_uy, _ux                                              # normal to th
 if (_nx * (GATE_AT[0] - _hp[0]) + _ny * (GATE_AT[1] - _hp[1])) > 0: _nx, _ny = -_nx, -_ny   # ... pointing away from the campus
 BANK_AT = (_hp[0] + _nx * 19, _hp[1] + _ny * 19)
 _bw, _bd = 16.0 / 2, 10.0 / 2
-out['buildings'].append({'id': 'bldg-bank', 'name': 'ATM', 'short': 'ATM', 'cat': 'amenity', 'levels': 2, 'h': 8.0,
+out['buildings'].append({'id': 'bldg-hotel', 'name': 'Hotel', 'short': 'HOTEL', 'cat': 'amenity', 'levels': 2, 'h': 8.0,
                          'roof': 'flat', 'wall': '#d8cfb6', 'roofColor': '#852b1b',
                          'poly': [[round(BANK_AT[0] + _ux * a + _nx * b, 2), round(BANK_AT[1] + _uy * a + _ny * b, 2)] for a, b in ((-_bw, -_bd), (_bw, -_bd), (_bw, _bd), (-_bw, _bd))]})
 blocked.append(Point(*BANK_AT).buffer(16))
+# Canara Bank (with ATM), next to the hotel, a little further up the highway
+CAN_AT = (BANK_AT[0] - _ux * 21, BANK_AT[1] - _uy * 21)          # _u points down the highway (south-west); go the other way
+_cw, _cd = 13.0 / 2, 9.0 / 2
+out['buildings'].append({'id': 'bldg-canara', 'name': 'Canara Bank & ATM', 'short': 'BANK', 'cat': 'amenity', 'levels': 2, 'h': 7.5,
+                         'roof': 'flat', 'wall': '#e3dccb', 'roofColor': '#852b1b',
+                         'poly': [[round(CAN_AT[0] + _ux * a + _nx * b, 2), round(CAN_AT[1] + _uy * a + _ny * b, 2)] for a, b in ((-_cw, -_cd), (_cw, -_cd), (_cw, _cd), (-_cw, _cd))]})
+blocked.append(Point(*CAN_AT).buffer(14))
+print('canara bank at', [round(v, 1) for v in CAN_AT])
 print('bank at', [round(v, 1) for v in BANK_AT])
 for f in roofs:
     p = f['properties']; poly = Tr(f['geometry'])

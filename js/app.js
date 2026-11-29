@@ -23,7 +23,7 @@
   const slug = (s) => s.toLowerCase().replace(/\(.*?\)/g, '').replace(/\bentrance\b/, '').replace(/['’.]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
   const aliasOf = {}, byAlias = {};
   B.floors.forEach((F) => F.rooms.forEach((r) => { [r.name, r.no].forEach((n) => { if (/^\d[0-9UM]\d{2}$/.test(n || '') && !byAlias[n.toLowerCase()]) byAlias[n.toLowerCase()] = r.id; }); if (!r.landmark) return; const s = slug(r.name); if (s && !byAlias[s]) { byAlias[s] = r.id; aliasOf[r.id] = s; } }));
-  [['bank', 'CANARABANK-ENT'], ['ab-iii', 'G-LOBBY'], ['ab3', 'G-LOBBY'], ['amphitheatre', 'G-JOSARENA'], ['josarena', 'G-JOSARENA'], ['gate', 'G-MAINGATE'], ['ground', 'G-GROUND'], ['statue', 'G-STATUE']].forEach(([s, id]) => { if (!byAlias[s]) byAlias[s] = id; });
+  [['bank', 'PNB-ENT'], ['atm', 'CANARA-ENT'], ['ab-iii', 'G-LOBBY'], ['ab3', 'G-LOBBY'], ['amphitheatre', 'G-JOSARENA'], ['josarena', 'G-JOSARENA'], ['gate', 'G-MAINGATE'], ['ground', 'G-GROUND'], ['statue', 'G-STATUE']].forEach(([s, id]) => { if (!byAlias[s]) byAlias[s] = id; });
   urlAlias = (id) => aliasOf[id] || null;
   const fromUrlId = (s) => byAlias[String(s).toLowerCase()] || byAlias[slug(String(s))] || s.replace('-at-', '@');
   const curFocus = () => { try { return state.focusBlock; } catch (e) { return null; } };
