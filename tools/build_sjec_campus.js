@@ -43,7 +43,7 @@ function linkToRoad(pt) {
 
 // ---------- blocks ----------
 const blocks = [];
-const SHORT = { 'bldg-ab1': 'AB-I', 'bldg-ab2': 'AB-II', 'bldg-ab3': 'AB-III', 'bldg-ab4': 'AB-IV', 'bldg-admin': 'Admin Block', 'bldg-chapel': 'St Pio Chapel', 'bldg-gents-hostel': 'Boys Hostel', 'bldg-girls-hostel': 'Girls Hostel', 'bldg-canteen': 'Canteen', 'bldg-mech-complex': 'Mechanical Dept', 'bldg-mech-workshop': 'Workshops', 'bldg-civil-south': 'Civil Labs', 'bldg-bethania': 'Bethania House', 'bldg-guesthouse': 'Guest House', 'bldg-parking-pavilion': 'Parking Pavilion', 'bldg-scholars-a': 'Staff Residence A', 'bldg-scholars-b': 'Staff Residence B', 'bldg-substation': 'Substation', 'bldg-depot': 'Maintenance Depot' };
+const SHORT = { 'bldg-ab1': 'AB-I', 'bldg-ab2': 'AB-II', 'bldg-ab3': 'AB-III', 'bldg-ab4': 'AB-IV', 'bldg-admin': 'Admin Block', 'bldg-chapel': 'St Pio Chapel', 'bldg-gents-hostel': 'Boys Hostel', 'bldg-girls-hostel': 'Girls Hostel', 'bldg-canteen': 'Food Court', 'bldg-canteen-main': 'Canteen', 'bldg-mech-complex': 'Mechanical Dept', 'bldg-mech-workshop': 'Workshops', 'bldg-civil-south': 'Civil Labs', 'bldg-bethania': 'Bethania House', 'bldg-guesthouse': 'Guest House', 'bldg-parking-pavilion': 'Parking Pavilion', 'bldg-scholars-a': 'Staff Residence A', 'bldg-scholars-b': 'Staff Residence B', 'bldg-substation': 'Substation', 'bldg-depot': 'Maintenance Depot' };
 const idOf = (bid) => bid.replace('bldg-', '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 const floorsG = { G: [], 1: [], 2: [], 3: [], 4: [], 5: [], 6: [], 7: [] };
 const corrBy = { G: [], 1: [], 2: [], 3: [], 4: [], 5: [], 6: [], 7: [] };
@@ -140,7 +140,7 @@ OD.buildings.forEach((b) => {
 // outdoor places anyone can start from or walk to
 const gate = OD.buildings.find((b) => b.id === 'bldg-main-gate');
 const outdoor = [];
-if (gate) outdoor.push({ id: 'G-MAINGATE', name: 'Main Gate', type: 'gate', at: centroid(gate.poly) });
+if (gate) outdoor.push({ id: 'G-MAINGATE', name: 'Main Gate', type: 'gate', at: gate.gate ? gate.gate.at : centroid(gate.poly) });
 const gr = (t) => OD.grounds.find((g) => g.type === t || g.id === t);
 const pitch = gr('football_pitch'); if (pitch) outdoor.push({ id: 'G-GROUND', name: 'Sports Ground', type: 'outdoor', at: centroid(pitch.poly) });
 const bb = gr('basketball_court'); if (bb) outdoor.push({ id: 'G-BASKETBALL', name: 'Basketball Court', type: 'outdoor', at: centroid(bb.poly) });

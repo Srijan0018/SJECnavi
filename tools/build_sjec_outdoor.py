@@ -62,6 +62,21 @@ for f in buildings:
     out['buildings'].append({'id': p['id'], 'name': p['name'], 'short': p['short_code'], 'cat': p['category'], 'levels': p['levels'], 'h': p['height'],
                              'roof': p['roof_shape'], 'wall': p['wall_color'], 'roofColor': p['roof_color'], 'poly': poly})
     blocked.append(Polygon(poly).buffer(3))
+# ---- corrections from people who know the campus ----
+# The OSM "gatehouse" outline is really the canteen by the old entrance; the main gate stands where the
+# campus access road meets the Mangaluru-Moodabidri highway (north-west corner).
+for b in out['buildings']:
+    if b['id'] == 'bldg-main-gate':
+        b.update({'id': 'bldg-canteen-main', 'name': 'Canteen', 'short': 'CANTEEN', 'cat': 'amenity', 'levels': 1, 'h': 5.5, 'roof': 'gabled', 'wall': '#c9b98f', 'roofColor': '#852b1b'})
+    elif b['id'] == 'bldg-canteen':
+        b.update({'short': 'FOODCOURT'})
+GATE_AT, GATE_DIR = (-197.0, 156.0), (-0.86, 0.51)       # centre on the highway edge; direction of the access road there
+ux, uy = GATE_DIR; nx, ny = -uy, ux
+kiosk = [(GATE_AT[0] + ux * a + nx * c, GATE_AT[1] + uy * a + ny * c) for a, c in ((-2, -10.5), (2, -10.5), (2, -6.5), (-2, -6.5))]
+out['buildings'].append({'id': 'bldg-main-gate', 'name': 'Main Entrance Gate', 'short': 'GATE-1', 'cat': 'administrative', 'levels': 1, 'h': 4.0,
+                         'roof': 'flat', 'wall': '#a8ae7c', 'roofColor': '#852b1b', 'poly': [[round(x, 2), round(y, 2)] for x, y in kiosk],
+                         'gate': {'at': list(GATE_AT), 'dir': [ux, uy]}})
+blocked.append(Point(*GATE_AT).buffer(14))
 for f in roofs:
     p = f['properties']; poly = Tr(f['geometry'])
     if poly[0] == poly[-1]: poly = poly[:-1]

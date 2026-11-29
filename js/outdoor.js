@@ -298,8 +298,10 @@
       }
       if (b.id === 'bldg-main-gate') {
         // the four tall sage pylons at the highway entrance
-        const [gx, gy] = centroid(b.poly);
-        [-9, -6.5, 6.5, 9].forEach((d) => { const pyl = new T.Mesh(new T.BoxGeometry(0.9, 9, 0.9), new T.MeshLambertMaterial({ color: 0xa8ae7c })); pyl.position.copy(V(gx + d, gy - 6, 4.5)); group.add(pyl); });
+        // four tall pylons across the road, with a beam and name board over the entrance
+        const G = b.gate || { at: centroid(b.poly), dir: [1, 0] }, [ux, uy] = G.dir, nx = -uy, ny = ux, gm = mat(0xa39f7c, 'plaster');
+        [-9, -6.5, 6.5, 9].forEach((d) => { const pyl = new T.Mesh(new T.BoxGeometry(0.9, 9, 0.9), gm); pyl.position.copy(V(G.at[0] + nx * d, G.at[1] + ny * d, 4.5)); pyl.rotation.y = Math.atan2(uy, ux); group.add(pyl); });
+        const beam = new T.Mesh(new T.BoxGeometry(0.8, 1.1, 19.5), gm); beam.position.copy(V(G.at[0], G.at[1], 8.6)); beam.rotation.y = Math.atan2(uy, ux); group.add(beam);
       }
       const top = isFlat ? H + 1 : H + 3;
       labels.push({ id: b.id, name: b.name, short: b.short, cat: b.cat, x: centroid(b.poly)[0], y: centroid(b.poly)[1], z: top + (b.id === 'bldg-chapel' ? 14 : 2) });
