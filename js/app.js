@@ -23,7 +23,7 @@
   const slug = (s) => s.toLowerCase().replace(/\(.*?\)/g, '').replace(/\bentrance\b/, '').replace(/['’.]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
   const aliasOf = {}, byAlias = {};
   B.floors.forEach((F) => F.rooms.forEach((r) => { [r.name, r.no].forEach((n) => { if (/^\d[0-9UM]\d{2}$/.test(n || '') && !byAlias[n.toLowerCase()]) byAlias[n.toLowerCase()] = r.id; }); if (!r.landmark) return; const s = slug(r.name); if (s && !byAlias[s]) { byAlias[s] = r.id; aliasOf[r.id] = s; } }));
-  [['ab-iii', 'G-LOBBY'], ['ab3', 'G-LOBBY'], ['amphitheatre', 'G-JOSARENA'], ['josarena', 'G-JOSARENA'], ['gate', 'G-MAINGATE'], ['ground', 'G-GROUND'], ['statue', 'G-STATUE']].forEach(([s, id]) => { if (!byAlias[s]) byAlias[s] = id; });
+  [['bank', 'CANARABANK-ENT'], ['ab-iii', 'G-LOBBY'], ['ab3', 'G-LOBBY'], ['amphitheatre', 'G-JOSARENA'], ['josarena', 'G-JOSARENA'], ['gate', 'G-MAINGATE'], ['ground', 'G-GROUND'], ['statue', 'G-STATUE']].forEach(([s, id]) => { if (!byAlias[s]) byAlias[s] = id; });
   urlAlias = (id) => aliasOf[id] || null;
   const fromUrlId = (s) => byAlias[String(s).toLowerCase()] || byAlias[slug(String(s))] || s.replace('-at-', '@');
   const curFocus = () => { try { return state.focusBlock; } catch (e) { return null; } };
@@ -502,17 +502,78 @@
     const big = state.outside && CAMPUS_OD ? (state.focusPoint ? 2.2 : 4.2) : 1;   // thicker line when seen from far above
     const P = state.res.path.filter((n, i, a) => i === 0 || Math.hypot(n.x - a[i - 1].x, n.y - a[i - 1].y) > 0.01 || n.fi !== a[i - 1].fi);
     const green = new THREE.Color(css('--exit') || '#138a4a');
-    const pts = P.map((n) => V(n.x, n.y, n.fi, 0.9));
+    const groundRoute = CAMPUS_OD && state.outside;   // outdoors the route is painted on the ground, like a path, not a pipe in the air
+    const pts = P.map((n) => V(n.x, n.y, n.fi, groundRoute ? 0.32 : 0.9));
     const inside = CAMPUS_OD && !state.outside && !state.all && state.focusBlock;
+    if (groundRoute) {
+      const w = state.focusPoint ? 1.9 : 3.6, flat = [];
+      for (let i = 1; i < pts.length; i++) if (pts[i - 1].distanceTo(pts[i]) > 0.01) flat.push([pts[i - 1], pts[i]]);
+      const strip = (yUp, opts) => {
+        const pos = [];
+        flat.forEach(([a, b]) => {
+          const d = new THREE.Vector3().subVectors(b, a); d.y = 0; d.normalize();
+          const nx = -d.z * w / 2, nz = d.x * w / 2;
+          const A1 = [a.x + nx, a.y + yUp, a.z + nz], A2 = [a.x - nx, a.y + yUp, a.z - nz], B1 = [b.x + nx, b.y + yUp, b.z + nz], B2 = [b.x - nx, b.y + yUp, b.z - nz];
+          pos.push(...A1, ...B1, ...A2, ...A2, ...B1, ...B2);
+          for (let k = 0; k < 12; k++) {   // round joint
+            const t0 = k / 12 * Math.PI * 2, t1 = (k + 1) / 12 * Math.PI * 2;
+            pos.push(b.x, b.y + yUp, b.z, b.x + Math.cos(t1) * w / 2, b.y + yUp, b.z + Math.sin(t1) * w / 2, b.x + Math.cos(t0) * w / 2, b.y + yUp, b.z + Math.sin(t0) * w / 2);
+          }
+        });
+        const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+        const m = new THREE.MeshBasicMaterial(Object.assign({ color: green, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -40 }, opts));
+        const mesh = new THREE.Mesh(geo, m); routeGroup.add(mesh); return mesh;
+      };
+      strip(0, { transparent: true, opacity: 0.92, depthWrite: false }).renderOrder = 4;            // on the ground, hidden behind trees and buildings like a real path
+      if (!state.focusPoint) strip(0.02, { transparent: true, opacity: 0.28, depthTest: false, depthWrite: false }).renderOrder = 5;   // seen from high up: a faint trace through the canopy
+    }
     const inBlk = (n) => (n.zone && n.zone === state.focusBlock) || (n.ref && n.ref.block === state.focusBlock);
+    // outdoors: the route is painted on the ground like a path marking (it follows lawns, courts and plazas),
+    // hidden where trees and buildings stand in front of it, with a faint see-through copy so it is never lost
+    if (state.outside && CAMPUS_OD && OUT && OUT.groundZ) {
+      const W = state.focusPoint ? 1.8 : 4.5;
+      const flat = [];
+      P.forEach((n, i) => {
+        if (n.floor !== 'G') return;
+        const prev = flat[flat.length - 1];
+        if (prev && prev.brk !== (i - 1)) flat.push(null);   // a gap where the route went upstairs
+        if (prev) {
+          const L = Math.hypot(n.x - prev.x, n.y - prev.y), k = Math.max(1, Math.ceil(L / 2));
+          for (let s = 1; s < k; s++) { const x = prev.x + (n.x - prev.x) * s / k, y = prev.y + (n.y - prev.y) * s / k; flat.push({ x, y, brk: i - 1 }); }
+        }
+        flat.push({ x: n.x, y: n.y, brk: i });
+      });
+      const runs = []; let run = [];
+      flat.forEach((p) => { if (!p) { if (run.length > 1) runs.push(run); run = []; } else run.push(p); });
+      if (run.length > 1) runs.push(run);
+      const mkMat = (op, depth) => new THREE.MeshBasicMaterial({ color: green, transparent: op < 1, opacity: op, depthTest: depth, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
+      const solid = mkMat(0.95, true), ghost = mkMat(0.28, false);
+      runs.forEach((R) => {
+        const pos = [], idx = [];
+        R.forEach((p, i) => {
+          const a = R[Math.max(0, i - 1)], b = R[Math.min(R.length - 1, i + 1)];
+          let dx = b.x - a.x, dy = b.y - a.y; const L = Math.hypot(dx, dy) || 1; dx /= L; dy /= L;
+          const nx = -dy * W / 2, ny = dx * W / 2, z = OUT.groundZ(p.x, p.y) + 0.12;
+          pos.push(p.x + nx - CX, z, -(p.y + ny - CY), p.x - nx - CX, z, -(p.y - ny - CY));
+          if (i) { const k = i * 2; idx.push(k - 2, k - 1, k, k - 1, k + 1, k); }
+        });
+        const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx);
+        const m1 = new THREE.Mesh(geo, ghost); m1.renderOrder = 4; routeGroup.add(m1);
+        const m2 = new THREE.Mesh(geo, solid); m2.renderOrder = 5; routeGroup.add(m2);
+        // round joints at the bends
+        R.forEach((p, i) => { if (i === 0 || i === R.length - 1) return; const u = R[i - 1], v = R[i + 1], c = ((p.x - u.x) * (v.x - p.x) + (p.y - u.y) * (v.y - p.y)) / ((Math.hypot(p.x - u.x, p.y - u.y) * Math.hypot(v.x - p.x, v.y - p.y)) || 1); if (c > 0.97) return; const d = new THREE.Mesh(new THREE.CircleGeometry(W / 2, 16).rotateX(-Math.PI / 2), solid); d.position.set(p.x - CX, OUT.groundZ(p.x, p.y) + 0.12, -(p.y - CY)); d.renderOrder = 5; routeGroup.add(d); });
+      });
+    }
     // per-segment tubes, coloured faint when off the focused floor
     for (let i = 1; i < pts.length; i++) {
+      if (state.outside && CAMPUS_OD && OUT && OUT.groundZ && P[i - 1].floor === 'G' && P[i].floor === 'G') continue;   // painted on the ground above
       const a = pts[i - 1], b = pts[i];
       if (a.distanceTo(b) < 0.01) continue;
       const fiA = P[i - 1].fi, fiB = P[i].fi;
       const onFocus = state.all || (fiA === fidx(state.floor) && fiB === fiA) || (fiA !== fiB && (fiA === fidx(state.floor) || fiB === fidx(state.floor)));
       if (!onFocus && fiA === fiB) continue; // other floors' walking legs would clutter this floor
       if (inside && !inBlk(P[i - 1]) && !inBlk(P[i])) continue;   // the outdoor walk belongs to the campus view, not the floor plan
+      if (groundRoute && P[i - 1].floor === 'G' && P[i].floor === 'G') continue;   // already painted on the ground
       const geo = new THREE.TubeGeometry(new THREE.LineCurve3(a, b), 1, (onFocus ? 0.38 : 0.2) * big, 8, false);
       const m = new THREE.MeshBasicMaterial({ color: green, transparent: !onFocus, opacity: onFocus ? 1 : 0.35, depthTest: onFocus && big === 1 });   // outdoors the route shows through trees
       const mesh = new THREE.Mesh(geo, m); mesh.renderOrder = 5; routeGroup.add(mesh);

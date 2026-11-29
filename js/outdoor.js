@@ -420,7 +420,10 @@
     group.userData.key = key;
     group.traverse((o) => { if ((o.isMesh || o.isInstancedMesh) && !o.userData.sky) { o.receiveShadow = true; o.castShadow = !o.userData.ground; } });
 
-    return { group, labels, pickables, center: [ccx, ccy], radius: R, sky };
+    // height of the ground surface at a point (lawns, courts and plazas are laid in thin raised layers)
+    const inP = (x, y, poly) => { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [xi, yi] = poly[i], [xj, yj] = poly[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c; } return c; };
+    const groundZ = (x, y) => { let z = 0.06; D.grounds.forEach((g2) => { if (/amphitheatre|monument/.test(g2.type)) return; if (inP(x, y, g2.poly)) z = Math.max(z, 0.12 + (order[g2.type] ?? 1) * 0.22); }); return z; };
+    return { group, labels, pickables, center: [ccx, ccy], radius: R, sky, groundZ };
   }
 
   window.Outdoor = { build };
