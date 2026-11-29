@@ -77,6 +77,14 @@ out['buildings'].append({'id': 'bldg-main-gate', 'name': 'Main Entrance Gate', '
                          'roof': 'flat', 'wall': '#a8ae7c', 'roofColor': '#852b1b', 'poly': [[round(x, 2), round(y, 2)] for x, y in kiosk],
                          'gate': {'at': list(GATE_AT), 'dir': [ux, uy]}})
 blocked.append(Point(*GATE_AT).buffer(14))
+# stationery / xerox shop just west of the canteen, by the lane
+ST_AT = (-234.0, 47.5); cx, cy = 8.0 / 2, 5.5 / 2
+ang = math.atan2(51 - 38, -215 - -222)            # lined up with the canteen's long side
+ca, sa = math.cos(ang), math.sin(ang)
+out['buildings'].append({'id': 'bldg-stationery', 'name': 'Stationery & Xerox Shop', 'short': 'STATIONERY', 'cat': 'amenity', 'levels': 1, 'h': 4.0,
+                         'roof': 'gabled', 'wall': '#c9b98f', 'roofColor': '#852b1b',
+                         'poly': [[round(ST_AT[0] + x * ca - y * sa, 2), round(ST_AT[1] + x * sa + y * ca, 2)] for x, y in ((-cx, -cy), (cx, -cy), (cx, cy), (-cx, cy))]})
+blocked.append(Point(*ST_AT).buffer(13))
 for f in roofs:
     p = f['properties']; poly = Tr(f['geometry'])
     if poly[0] == poly[-1]: poly = poly[:-1]

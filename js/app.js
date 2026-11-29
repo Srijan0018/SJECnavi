@@ -1116,9 +1116,10 @@
   function qrUrl(p) { const base = ($('qrBase') && $('qrBase').value.trim()) || defaultBase; return `${base}${base.includes('?') ? '&' : '?'}from=${encodeURIComponent(urlId(p.id))}`; }
   function showPlaceCard(p, bk) {
     cardPlace = p;
-    const nm = bk ? (bk.short || bk.name) : p.name.replace(/ entrance$/, '');
+    const room = !bk && p.block && blockById(p.block) && blockById(p.block).indoor && !p.landmark;
+    const nm = bk ? (bk.short || bk.name) : room ? `${p.no ? p.no + ' · ' : ''}${/^\d[0-9UM]\d{2}$/.test(p.name) ? 'Room ' + p.name : p.name}` : p.name.replace(/ entrance$/, '');
     $('pcName').textContent = nm;
-    $('pcSub').textContent = bk && bk.name && bk.name !== nm ? bk.name : (bk ? 'Building' : 'Outdoor place') + ' on campus';
+    $('pcSub').textContent = room ? `${blockById(p.block).name} · ${floorLabel(p.floor, p.block)}` : bk && bk.name && bk.name !== nm ? bk.name : (bk ? 'Building' : 'Outdoor place') + ' on campus';
     const q = $('pcQr'); q.innerHTML = '<div class="code"></div><span>Scan at this place to start directions from here.<br><code></code></span>';
     q.querySelector('code').textContent = `?from=${urlId(p.id)}`;
     if (window.QRCode) new QRCode(q.querySelector('.code'), { text: qrUrl(p), width: 184, height: 184, correctLevel: QRCode.CorrectLevel.M });
@@ -1223,6 +1224,7 @@
     if (!hit) return;
     const p = byId.get(hit.object.userData.placeId);
     if (!p) return;
+    if (B.blocks && CAMPUS_OD) { showPlaceCard(p); return; }   // tap a room: choose "Go here" or "I'm here"
     if (!state.from) fromBox.set(p); else toBox.set(p);
     compute();
   });

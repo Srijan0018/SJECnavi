@@ -43,7 +43,7 @@ function linkToRoad(pt) {
 
 // ---------- blocks ----------
 const blocks = [];
-const SHORT = { 'bldg-ab1': 'AB-I', 'bldg-ab2': 'AB-II', 'bldg-ab3': 'AB-III', 'bldg-ab4': 'AB-IV', 'bldg-admin': 'Admin Block', 'bldg-chapel': 'St Pio Chapel', 'bldg-gents-hostel': 'Boys Hostel', 'bldg-girls-hostel': 'Girls Hostel', 'bldg-canteen': 'Food Court', 'bldg-canteen-main': 'Canteen', 'bldg-mech-complex': 'Mechanical Dept', 'bldg-mech-workshop': 'Workshops', 'bldg-civil-south': 'Civil Labs', 'bldg-bethania': 'Bethania House', 'bldg-guesthouse': 'Guest House', 'bldg-parking-pavilion': 'Parking Pavilion', 'bldg-scholars-a': 'Staff Residence A', 'bldg-scholars-b': 'Staff Residence B', 'bldg-substation': 'Substation', 'bldg-depot': 'Maintenance Depot' };
+const SHORT = { 'bldg-ab1': 'AB-I', 'bldg-ab2': 'AB-II', 'bldg-ab3': 'AB-III', 'bldg-ab4': 'AB-IV', 'bldg-admin': 'Admin Block', 'bldg-chapel': 'St Pio Chapel', 'bldg-gents-hostel': 'Boys Hostel', 'bldg-girls-hostel': 'Girls Hostel', 'bldg-canteen': 'Food Court', 'bldg-canteen-main': 'Canteen', 'bldg-stationery': 'Stationery', 'bldg-mech-complex': 'Mechanical Dept', 'bldg-mech-workshop': 'Workshops', 'bldg-civil-south': 'Civil Labs', 'bldg-bethania': 'Bethania House', 'bldg-guesthouse': 'Guest House', 'bldg-parking-pavilion': 'Parking Pavilion', 'bldg-scholars-a': 'Staff Residence A', 'bldg-scholars-b': 'Staff Residence B', 'bldg-substation': 'Substation', 'bldg-depot': 'Maintenance Depot' };
 const idOf = (bid) => bid.replace('bldg-', '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 const floorsG = { G: [], 1: [], 2: [], 3: [], 4: [], 5: [], 6: [], 7: [] };
 const corrBy = { G: [], 1: [], 2: [], 3: [], 4: [], 5: [], 6: [], 7: [] };
@@ -116,13 +116,14 @@ Object.values(PLANS).forEach((pb) => {
 OD.buildings.forEach((b) => {
   if (b.id === 'bldg-ab3' || b.id === 'bldg-main-gate' || Object.values(PLANS).some((pb) => pb.osm === b.id)) return;
   const id = idOf(b.id), poly = b.poly;
-  // the point of the outline closest to a road
+  // the point of the outline closest to a road (or, for a few buildings, closest to the path people really use)
+  const TOWARD = { 'bldg-stationery': [-225, 35] };
   let best = null;
   for (let i = 0; i < poly.length; i++) {
     const a = poly[i], c = poly[(i + 1) % poly.length];
     for (let t = 0.1; t <= 0.9; t += 0.1) {
       const p = [a[0] + (c[0] - a[0]) * t, a[1] + (c[1] - a[1]) * t];
-      const n = nearestOnRoads(p);
+      const n = TOWARD[b.id] ? { d: Math.hypot(p[0] - TOWARD[b.id][0], p[1] - TOWARD[b.id][1]) } : nearestOnRoads(p);
       if (!best || n.d < best.d) best = { d: n.d, p, edge: [a, c] };
     }
   }
@@ -134,7 +135,7 @@ OD.buildings.forEach((b) => {
   const xsb = poly.map((p) => p[0]), ysb = poly.map((p) => p[1]);
   blocks.push({ id, name: b.name, short: SHORT[b.id] || b.short, osm: b.id, indoor: false, floors: ['G'], rect: [Math.min(...xsb), Math.min(...ysb), Math.max(...xsb) - Math.min(...xsb), Math.max(...ysb) - Math.min(...ysb)], outline: poly.map(P) });
   floorsG.G.push({ id: `${id}-ENT`, name: `${SHORT[b.id] || b.name} entrance`, type: 'lobby', block: id, rect: [r2(ctr[0] - 1.5), r2(ctr[1] - 1.5), 3, 3], door, landmark: true });
-  linkToRoad(door);
+  if (TOWARD[b.id]) walk.push({ a: door, b: P(TOWARD[b.id]), zone: 'walkway' }); else linkToRoad(door);
 });
 
 // outdoor places anyone can start from or walk to
@@ -232,6 +233,8 @@ function nodeNetwork(segs, snap) {
 const EXTRA_PATHS = [
   // canteen (by the old gate) -> past the workshops -> the road up to the roundabout
   [[-201.9, 27.03], [-188, 30], [-160, 38], [-133, 42]],
+  // stationery shop -> round the canteen's west corner -> canteen door
+  [[-225, 35], [-201.9, 27.03]],
 ];
 EXTRA_PATHS.forEach((pl) => { for (let i = 1; i < pl.length; i++) walk.push({ a: P(pl[i - 1]), b: P(pl[i]), zone: 'walkway' }); });
 const noded = nodeNetwork(walk, 6);
