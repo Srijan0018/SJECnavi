@@ -10,6 +10,13 @@ web server (GitHub Pages works). Pick a start and destination, or tap a building
   the drawings (`verify: true`), so check them on site and fix them in `tools/sjec_plans.json`.
 - Walking: the green dot follows your steps outdoors over the campus, and inside floor by floor.
 
+Voice
+- "Ask by voice" in English, ಕನ್ನಡ, हिन्दी, മലയാളം or ತುಳು (same engine as HospiNavi): say a place ("where is the
+  library?", "ಕ್ಯಾಂಟೀನ್ ಎಲ್ಲಿದೆ", "लाइब्रेरी कहाँ है") or a room ("room 3702", "physics lab"); the route appears and
+  the answer is spoken. Or type in any language. Campus words are in data/sjec_voice.js.
+- While walking, the 🔈 button next to "AR view" reads each direction out loud.
+- Links can use room numbers: ?to=3702
+
 Routing
 - Shortest path with Dijkstra's algorithm over one graph of every corridor, stair, lift and campus path
   (checked against a brute-force search: identical results). Map paths that cross are joined at the crossing,
