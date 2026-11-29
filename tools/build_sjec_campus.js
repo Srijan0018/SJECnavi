@@ -118,7 +118,7 @@ OD.buildings.forEach((b) => {
   if (b.id === 'bldg-ab3' || b.id === 'bldg-main-gate' || Object.values(PLANS).some((pb) => pb.osm === b.id)) return;
   const id = idOf(b.id), poly = b.poly;
   // the point of the outline closest to a road (or, for a few buildings, closest to the path people really use)
-  const TOWARD = { 'bldg-stationery': [-221, 43], 'bldg-pnb': [-225, 35], 'bldg-hotel': gateDoor, 'bldg-canara': gateDoor };   // hotel and bank: cross the highway straight to the gate
+  const TOWARD = { 'bldg-stationery': [-225, 35], 'bldg-pnb': [-226, 49], 'bldg-hotel': gateDoor, 'bldg-canara': gateDoor };   // hotel and bank: cross the highway straight to the gate
   let best = null;
   for (let i = 0; i < poly.length; i++) {
     const a = poly[i], c = poly[(i + 1) % poly.length];
@@ -234,8 +234,8 @@ function nodeNetwork(segs, snap) {
 const EXTRA_PATHS = [
   // canteen (by the old gate) -> past the workshops -> the road up to the roundabout
   [[-201.9, 27.03], [-188, 30], [-160, 38], [-133, 42]],
-  // stationery shop -> round the canteen's west corner -> canteen door
-  [[-221, 43], [-225, 35], [-201.9, 27.03]],
+  // bank -> past the stationery shop -> round the canteen's west corner -> canteen door
+  [[-226, 49], [-221, 43], [-225, 35], [-201.9, 27.03]],
 ];
 EXTRA_PATHS.forEach((pl) => { for (let i = 1; i < pl.length; i++) walk.push({ a: P(pl[i - 1]), b: P(pl[i]), zone: 'walkway' }); });
 const noded = nodeNetwork(walk, 6);

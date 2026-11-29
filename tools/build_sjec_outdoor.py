@@ -78,15 +78,15 @@ out['buildings'].append({'id': 'bldg-main-gate', 'name': 'Main Entrance Gate', '
                          'gate': {'at': list(GATE_AT), 'dir': [ux, uy]}})
 blocked.append(Point(*GATE_AT).buffer(14))
 # stationery / xerox shop just west of the canteen, by the lane
-ST_AT = (-237.0, 52.0); cx, cy = 8.0 / 2, 5.5 / 2
+ST_AT = (-228.0, 41.0); cx, cy = 8.0 / 2, 5.5 / 2
 ang = math.atan2(51 - 38, -215 - -222)            # lined up with the canteen's long side
 ca, sa = math.cos(ang), math.sin(ang)
 out['buildings'].append({'id': 'bldg-stationery', 'name': 'Stationery & Xerox Shop', 'short': 'STATIONERY', 'cat': 'amenity', 'levels': 1, 'h': 4.0,
                          'roof': 'gabled', 'wall': '#c9b98f', 'roofColor': '#852b1b',
                          'poly': [[round(ST_AT[0] + x * ca - y * sa, 2), round(ST_AT[1] + x * sa + y * ca, 2)] for x, y in ((-cx, -cy), (cx, -cy), (cx, cy), (-cx, cy))]})
 blocked.append(Point(*ST_AT).buffer(13))
-# Punjab National Bank (St Joseph Engg College branch): between the stationery shop and the lane
-PNB_AT = (-228.0, 41.0); _pw, _pd = 9.0 / 2, 5.5 / 2
+# Punjab National Bank (St Joseph Engg College branch): next along from the stationery shop (canteen, stationery, bank)
+PNB_AT = (-237.0, 52.0); _pw, _pd = 9.0 / 2, 5.5 / 2
 out['buildings'].append({'id': 'bldg-pnb', 'name': 'Punjab National Bank', 'short': 'PNB', 'cat': 'amenity', 'levels': 1, 'h': 4.5,
                          'roof': 'gabled', 'wall': '#d8cfb6', 'roofColor': '#852b1b',
                          'poly': [[round(PNB_AT[0] + x * ca - y * sa, 2), round(PNB_AT[1] + x * sa + y * ca, 2)] for x, y in ((-_pw, -_pd), (_pw, -_pd), (_pw, _pd), (-_pw, _pd))]})
