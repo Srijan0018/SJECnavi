@@ -1,0 +1,7 @@
+/node_modules/
+/sjec-navigator-main/node_modules/
+/sjec-navigator-main/dist/
+/sjec-navigator-main/.env
+/sjec-navigator-main/.env.*
+!/sjec-navigator-main/.env.example
+__pycache__/

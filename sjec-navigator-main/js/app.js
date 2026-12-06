@@ -166,10 +166,12 @@
           path.rotation.y = Math.atan2(b[1] - a[1], b[0] - a[0]); grp.add(path);
         });
       }
-      // detailed interiors (walls, glass, furniture) for campus data
+      // detailed cutaway interiors and provisional furnishings for campus data
       if (window.Interior && B.blocks && B.interior !== false) {
-        const ilineMat = (color, f, block) => { const m = new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.9 }); mats.push({ m, base: 0.9, fi: f, kind: 'iline', block: block === undefined ? '*' : block }); return m; };
-        window.Interior.buildFloor({ B, F, fi, grp, mat, lineMat: ilineMat, CX, CY, typeColor });
+        window.Interior.buildFloor({
+          B, F, fi, grp, mat, CX, CY, typeColor,
+          registerMaterial: (m, floor, kind, block) => { mats.push({ m, base: 1, fi: floor, kind, block }); },
+        });
         return;
       }
       // rooms as low blocks
@@ -573,7 +575,6 @@
         const mesh = new THREE.Mesh(geo, m); routeGroup.add(mesh); return mesh;
       };
       strip(0, { transparent: true, opacity: 0.92, depthWrite: false }).renderOrder = 4;            // on the ground, hidden behind trees and buildings like a real path
-      if (!state.focusPoint) strip(0.02, { transparent: true, opacity: 0.28, depthTest: false, depthWrite: false }).renderOrder = 5;   // seen from high up: a faint trace through the canopy
     }
     const inBlk = (n) => (n.zone && n.zone === state.focusBlock) || (n.ref && n.ref.block === state.focusBlock);
     // outdoors: the route is painted on the ground like a path marking (it follows lawns, courts and plazas),
@@ -595,7 +596,7 @@
       flat.forEach((p) => { if (!p) { if (run.length > 1) runs.push(run); run = []; } else run.push(p); });
       if (run.length > 1) runs.push(run);
       const mkMat = (op, depth) => new THREE.MeshBasicMaterial({ color: routeColor, transparent: op < 1, opacity: op, depthTest: depth, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
-      const solid = mkMat(0.95, true), ghost = mkMat(0.28, false);
+      const solid = mkMat(0.95, true);
       runs.forEach((R) => {
         const pos = [], idx = [];
         R.forEach((p, i) => {
@@ -606,7 +607,6 @@
           if (i) { const k = i * 2; idx.push(k - 2, k - 1, k, k - 1, k + 1, k); }
         });
         const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx);
-        const m1 = new THREE.Mesh(geo, ghost); m1.renderOrder = 4; routeGroup.add(m1);
         const m2 = new THREE.Mesh(geo, solid); m2.renderOrder = 5; routeGroup.add(m2);
         // round joints at the bends
         R.forEach((p, i) => { if (i === 0 || i === R.length - 1) return; const u = R[i - 1], v = R[i + 1], c = ((p.x - u.x) * (v.x - p.x) + (p.y - u.y) * (v.y - p.y)) / ((Math.hypot(p.x - u.x, p.y - u.y) * Math.hypot(v.x - p.x, v.y - p.y)) || 1); if (c > 0.97) return; const d = new THREE.Mesh(new THREE.CircleGeometry(W / 2, 16).rotateX(-Math.PI / 2), solid); d.position.set(p.x - CX, OUT.groundZ(p.x, p.y) + 0.12, -(p.y - CY)); d.renderOrder = 5; routeGroup.add(d); });
@@ -673,7 +673,7 @@
       // Static directional arrows keep the remaining route legible without a moving green preview dot.
       const count = total < 0.5 ? 0 : Math.max(2, Math.round(total / 18));
       const arrowGeo = new THREE.ConeGeometry(0.55, 1.4, 12); arrowGeo.rotateX(Math.PI / 2);
-      const arrowMat = new THREE.MeshBasicMaterial({ color: 0xffffff, depthTest: false });
+      const arrowMat = new THREE.MeshBasicMaterial({ color: 0xffffff, depthTest: !(state.outside && CAMPUS_OD) });
       for (let k = 0; k < count; k++) {
         const arrow = new THREE.Mesh(arrowGeo, arrowMat);
         arrow.renderOrder = 7;
@@ -1054,6 +1054,7 @@
   }
 
   function refreshView(animate) {
+    updateCampusMarkerDepth();
     applyFloorVisibility(); drawRoute(); buildLabels(); buildRail(); frame(animate);
     requestRender();
   }
@@ -1320,6 +1321,7 @@
     history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
     compute({ updateUrl: false });
   }
+  function cancelNavigation() { clearNavigation(false); }
   $('cancelRoute').onclick = () => clearNavigation(false);
   $('homeBtn').onclick = () => clearNavigation(true);
   $('noStairs').onchange = () => { if ($('noStairs').checked) $('noLifts').checked = false; compute(); };
@@ -1457,9 +1459,16 @@
     ray.setFromCamera(mouse, camera);
     const f = fidx(state.floor);
     const targets = state.all ? floorGroups.flatMap((gp) => gp.children) : floorGroups[f].children;
-    const hit = ray.intersectObjects(targets.filter((o) => o.isMesh && o.userData.placeId && o.material.visible), false)[0];
+    const hit = ray.intersectObjects(targets, true).find(({ object }) => {
+      if (!object.material || !object.material.visible) return false;
+      let owner = object;
+      while (owner && !owner.userData.placeId) owner = owner.parent;
+      return !!owner;
+    });
     if (!hit) return;
-    const p = byId.get(hit.object.userData.placeId);
+    let owner = hit.object;
+    while (owner && !owner.userData.placeId) owner = owner.parent;
+    const p = owner && byId.get(owner.userData.placeId);
     if (!p) return;
     if (B.blocks && CAMPUS_OD) { showPlaceCard(p); return; }   // tap a room: choose "Go here" or "I'm here"
     if (!state.from) fromBox.set(p); else toBox.set(p);
@@ -1497,6 +1506,19 @@
     requestRender();
   }
   const you = new THREE.Group(); you.visible = false; scene.add(you);
+  function updateCampusMarkerDepth() {
+    const depthTest = !!(CAMPUS_OD && state.outside);
+    [gpsDot, you].forEach((group) => group.traverse((object) => {
+      if (!object.material) return;
+      const materials = Array.isArray(object.material) ? object.material : [object.material];
+      materials.forEach((material) => {
+        if (material.depthTest !== depthTest) {
+          material.depthTest = depthTest;
+          material.needsUpdate = true;
+        }
+      });
+    }));
+  }
   const indicatorGroups = Object.fromEntries(['arrow', 'male', 'female'].map((type) => {
     const group = new THREE.Group();
     group.name = `navigation-indicator-${type}`;
@@ -1572,6 +1594,7 @@
       character.renderOrder = 1002;
       indicatorGroups[type].add(character);
       indicatorSprites[type] = character;
+      updateCampusMarkerDepth();
       indicatorStatus[type] = 'loaded';
       updateIndicatorPicker();
       if (preferredIndicator === type) setNavigationIndicator(type);
@@ -1743,6 +1766,7 @@
     },
     // used by js/tracking.js
     closeDrawer() { if (isPhone()) openDrawer(false); },
+    cancelNavigation,
     setCameraView,
     getRoute() { return { res: state.res, steps: state.steps, from: state.from, to: state.to }; },
     onRoute(cb) { routeListeners.push(cb); },

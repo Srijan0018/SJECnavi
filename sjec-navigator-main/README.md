@@ -3,10 +3,20 @@
 Indoor + outdoor navigation for St Joseph Engineering College. Open `index.html` through any
 web server (GitHub Pages works). Pick a start and destination, or tap a building on the 3D campus.
 
+- The start screen links to Faculty Finder, Food Ordering, AI Companion, Campus Hub, and the campus map.
+  The map remains the existing navigation app. Food Ordering contains the user-provided College Canteen and
+  Lassi Corner menu with prices marked estimated, a cart, and a Supabase/Razorpay checkout path that stays
+  disabled until exact outlet prices are confirmed. Faculty Finder uses the public SJEC directory snapshot
+  and can switch to Supabase when configured; it lists teaching staff first and links to official profiles
+  and Google searches for additional public details. AI and official campus feeds still need their own providers.
 - Outdoor map geometry is derived from OpenStreetMap roads and paths; pedestrian access and inferred entrances
   have not been comprehensively field-verified.
 - Inside: Academic Block I (LG, UG, 1, 2), Administrative Block (LG, UG, 1), Academic Block II (G, Mezzanine, 1 to 5)
   and Academic Block III (G to 7). The other buildings have their entrance for now.
+- Academic Block III room partitions and labels are laid out per floor from the supplied architectural and
+  fire-escape plan photos in `data/block3.js`; floor 5 had no supplied plan, so its rooms remain explicitly
+  provisional and marked for confirmation. Room coordinates align to the existing campus-map grid and are
+  illustrative rather than a measured survey.
 - Rooms in AB-I, AB-II and the Admin Block were traced from the architect's drawings; names are as written on
   the drawings (`verify: true`), so check them on site and fix them in `tools/sjec_plans.json`.
 - Walking: the red directional arrow is the first-use default. "Choose Navigation Icon" also offers the
@@ -52,6 +62,59 @@ Files
 - `tools/sjec_plans.json` AB-I, AB-II and Admin floors in campus metres (rooms, corridors, stairs, lifts)
 - `tools/plans/`          scripts that traced those floors from the PDF drawings (`config.py` holds the hand-drawn corridors)
 - `js/outdoor.js`         draws the campus; `js/app.js` map + UI; `js/graph.js` routing; `js/tracking.js` steps
+- `js/portal.js`          campus services home and feature screens
+- `data/food-menu.js`     user-provided estimated canteen and Lassi Corner menu
+- `assets/food/photos/`   locally bundled Wikimedia Commons food photographs
+- `data/food-photo-credits.js` photo artists, source pages, and license details
+- `data/staff-directory.json` dated public staff snapshot from official SJEC department pages
+
+Food menu and staff directory
+- The menu has 47 user-provided items/groups. Every listed amount (including ranges) is an estimate, not an
+  outlet-confirmed price. The UI will not treat an estimate as a payable amount. Each product card includes
+  a locally bundled representative food photograph; grouped variants may share the closest representative
+  photo. The ordering screen includes photo credits and license links and does not depend on remote image hosts.
+- The staff snapshot contains names, designations, departments, and official source/profile links only. It
+  is generated from the official [faculty pages](https://sjec.ac.in/faculty-details), department staff cards,
+  and the [administrative/support staff list](https://sjec.ac.in/administrative-supportive-staff); it does
+  not collect personal phone numbers or biographies. Records reflect the website at `retrieved_at` and are
+  not a guarantee of current employment or a complete HR roster.
+- Refresh the snapshot and SQL seed from the app directory with `npm run import:staff` then
+  `npm run build:supabase-seed`. Review the generated records before applying `supabase/seed.sql`.
+
+Supabase and Razorpay setup
+- The static site can run without Supabase, using the dated local staff snapshot and estimated menu preview.
+  For a shared directory and persistent orders, create a Supabase project and copy `.env.example` to `.env`;
+  set only `VITE_SUPABASE_URL` and the public anon/publishable key there. Never put the service-role key or
+  Razorpay secret in the client or a committed file.
+- Apply `supabase/migrations/202612060001_initial_schema.sql` with the Supabase CLI (`supabase db push`),
+  then run `supabase/seed.sql` in the project SQL editor. The schema allows public read-only access to the
+  staff directory and menu; order/payment tables are server-only. Public order creation is rate-limited.
+- Deploy `create-razorpay-order`, `verify-razorpay-payment`, and `razorpay-webhook` as Supabase Edge
+  Functions. Configure `ALLOWED_ORIGINS` (exact site origins), `ORDER_RATE_LIMIT_SECRET`,
+  `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, and `RAZORPAY_WEBHOOK_SECRET` as Supabase function secrets.
+  Point the Razorpay webhook at
+  `https://<project-ref>.supabase.co/functions/v1/razorpay-webhook` and enable `payment.captured` and
+  `order.paid` events. Use Razorpay test credentials until live setup is approved.
+- Checkout is intentionally disabled in the seed. An authorized outlet operator must replace every
+  estimate with a confirmed integer `price_paise`, set `price_estimated = false`, approve each single
+  orderable entry with `checkout_eligible = true`, and enable `checkout_settings.checkout_enabled` only
+  after all prices are confirmed. Split bundled variants into separate menu entries unless the outlet
+  confirms they share one price. The Edge Function independently rejects estimated, unapproved,
+  unavailable, mixed-outlet, or client-priced orders. Orders are retained in Supabase for authorized outlet
+  operators; payment keys and order data are not stored in Git.
+- `js/interior-floor.js`  plan-bounded, instanced provisional interiors for classrooms, offices, halls, labs, libraries, toilets, and stores
+
+Indoor interior rollout (provisional)
+- Room identity, dimensions, and doors remain sourced from `data/block3.js` and `tools/sjec_plans.json`;
+  available names and categories are not a verified furniture or equipment inventory.
+- Indoor floors render warm tiled surfaces, trimmed cutaway walls, door openings, and more detailed
+  category-based provisional furnishings. Classrooms and halls have seating, teaching displays and lecterns;
+  offices have workstations, guest seating, books and plants; labs have generic equipment and monitors;
+  libraries have stocked shelves and reading tables. Instanced props remain batched per floor and block.
+- No surveyed furniture inventory, room-specific workstation counts, window layouts, or lab equipment is
+  available. Laboratory equipment and capacities are intentionally generic rather than asserted as verified.
+  Rooms use the existing cutaway floor-map view; walk-in room-scale navigation and measured doors/windows
+  remain future work.
 
 Rebuild after changing data:  `python tools/build_sjec_outdoor.py`  then  `npm run build:campus-data`
 (the first needs `pip install shapely`).

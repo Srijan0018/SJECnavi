@@ -303,7 +303,7 @@ Object.keys(floorsG).forEach((code) => {
     const num = (r) => { const m = r.name.match(/(\d+)\s*$/); return m ? parseInt(m[1], 10) : 999; };
     const order = (a, b) => num(a) - num(b) || a.rect[0] - b.rect[0] || b.rect[1] - a.rect[1];
     const rooms = list.filter((r) => r.type === 'classroom').sort(order), labs = list.filter((r) => r.type === 'lab').sort(order);
-    rooms.concat(labs).forEach((rm, i) => {
+    rooms.concat(labs).filter((rm) => !rm.name.startsWith('Provisional ')).forEach((rm, i) => {
       const no = `${BLOCK_NO[bid]}${fl}${String(i + 1).padStart(2, '0')}`;
       if (rm.type === 'classroom') { rm.alt = rm.name; rm.name = no; rm.no = ''; }
       else { rm.no = no; rm.alt = no; }

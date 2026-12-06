@@ -56,6 +56,11 @@ print(f'AB-III fit: rotate {ANG:.1f} deg, overlap IoU {IOU:.2f}, footprint area 
 
 out = {'host': 'bldg-ab3', 'buildings': [], 'roofs': [], 'grounds': [], 'roads': [], 'marks': [], 'boundary': [], 'trees': [], 'palms': []}
 blocked = []
+SPORTS_GROUND_SHIFT = (10.0, -35.0)  # move the track and pitch into the marked open area
+def shift_sports(poly):
+    dx, dy = SPORTS_GROUND_SHIFT
+    return [(round(x + dx, 2), round(y + dy, 2)) for x, y in poly]
+
 for f in buildings:
     p = f['properties']; poly = Tr(f['geometry'])
     if poly[0] == poly[-1]: poly = poly[:-1]
@@ -113,10 +118,24 @@ out['buildings'].append({'id': 'bldg-canara', 'name': 'Canara Bank & ATM', 'shor
 blocked.append(Point(*CAN_AT).buffer(14))
 print('canara bank at', [round(v, 1) for v in CAN_AT])
 print('bank at', [round(v, 1) for v in BANK_AT])
+ab3_footprint = Polygon(next(b['poly'] for b in out['buildings'] if b['id'] == 'bldg-ab3'))
 for f in roofs:
     p = f['properties']; poly = Tr(f['geometry'])
     if poly[0] == poly[-1]: poly = poly[:-1]
-    out['roofs'].append({'b': p['building_id'], 'base': p['base_height'], 'h': p['height'], 'color': p['roof_color'], 'name': p['name'], 'poly': poly})
+    roof = Polygon(poly)
+    if p['building_id'] == 'bldg-ab3':
+        roof = roof.intersection(ab3_footprint)
+        if roof.is_empty:
+            raise ValueError('AB-III rooftop solar geometry does not overlap its building footprint')
+        roof_parts = [roof] if roof.geom_type == 'Polygon' else list(roof.geoms)
+        roof_parts = [part for part in roof_parts if part.geom_type == 'Polygon' and part.area > 0.001]
+        if not roof_parts:
+            raise ValueError('AB-III rooftop solar geometry has no polygonal area after clipping')
+    else:
+        roof_parts = [roof]
+    for part in roof_parts:
+        part_poly = [[round(x, 2), round(y, 2)] for x, y in list(part.exterior.coords)[:-1]]
+        out['roofs'].append({'b': p['building_id'], 'base': p['base_height'], 'h': p['height'], 'color': p['roof_color'], 'name': p['name'], 'poly': part_poly})
 # Josarena amphitheatre: the OSM outline is misplaced, so it is drawn from parameters instead,
 # at the spot north of AB-IV and east of the guest house (checked against campus photos).
 AMPHI = {'x': 46.0, 'y': 164.0, 'r': 25.0, 'stageDir': 225.0}
@@ -126,8 +145,9 @@ for f in grounds:
     p = f['properties']; poly = Tr(f['geometry'])
     if p['id'].startswith('josarena'): continue
     if poly[0] == poly[-1]: poly = poly[:-1]
+    if p['type'] in ('running_track', 'football_pitch'): poly = shift_sports(poly)
     out['grounds'].append({'id': p['id'], 'type': p['type'], 'color': p['color'], 'poly': poly})
-    if p['type'] not in ('manicured_lawn',): blocked.append(Polygon(poly).buffer(1.5))
+    if p['type'] not in ('manicured_lawn',): blocked.append(Polygon(poly).buffer(5 if p['type'] == 'running_track' else 1.5))
 # Student Square is the paved court between the Admin Block, the chapel and AB-II (the big paving by the
 # basketball court keeps its shape but is just the courts' surround)
 for g in out['grounds']:
@@ -138,7 +158,7 @@ blocked.append(Polygon(SQ).buffer(1.0))
 WIDTH = {'primary': 8, 'secondary': 7, 'tertiary': 7, 'residential': 6.5, 'unclassified': 6, 'service': 4.5, 'footway': 2.4, 'pedestrian': 4, 'path': 2, 'steps': 2.4, 'track': 3}
 CLIP = None
 _tr = next((g for g in grounds if g['properties']['type'] == 'running_track'), None)
-TRACK = Polygon(Tr(_tr['geometry'])) if _tr else None
+TRACK = unary_union([Polygon(poly) for poly in (Tr(_tr['geometry']), shift_sports(Tr(_tr['geometry'])))]) if _tr else None
 for f in roads:
     p = f['properties']; pts = Tl(f['geometry'])
     if CLIP is None: CLIP = Polygon(Tr(boundary['geometry'])).buffer(70)
@@ -155,7 +175,9 @@ for f in roads:
     out['roads'].append({'name': p['name'], 'kind': p['highway'], 'ped': bool(p.get('is_pedestrian')), 'w': w, 'pts': pts})
     blocked.append(LineString(pts).buffer(w / 2 + 2))
 for f in marks:
-    p = f['properties']; out['marks'].append({'color': p['color'], 'w': p['width'], 'pts': Tl(f['geometry'])})
+    p = f['properties']; pts = Tl(f['geometry'])
+    if p['id'].startswith(('track-', 'pitch-')): pts = shift_sports(pts)
+    out['marks'].append({'color': p['color'], 'w': p['width'], 'pts': pts})
 bnd = Polygon(Tr(boundary['geometry'])); out['boundary'] = [list(c) for c in bnd.exterior.coords][:-1]
 
 # ---- trees: dense tropical canopy like the aerial photos, inside and around the campus ----

@@ -277,9 +277,9 @@
       // roof
       const parts = roofParts[b.id];
       if (parts && !isFlat) {
-        parts.forEach((r, i) => { const convex = r.poly.length <= 6; hipRoof(r.poly, r.base, r.h + (r.h - r.base) * (convex ? 0.6 : 0.2), terracotta(r.color, bk), convex ? 0.45 : 0.82, i === 0 ? 0.9 : 0.4); });
+        parts.forEach((r, i) => { const convex = r.poly.length <= 6; hipRoof(r.poly, r.base, r.h, terracotta(r.color, bk), convex ? 0.45 : 0.82, i === 0 ? 0.9 : 0.4); });
         // cover any part of the footprint not under a roof part with a low slab
-        prism(b.poly, bodyTop - 0.05, bodyTop + 0.35, wall.clone().offsetHSL(0, 0, -0.06), 'concrete');
+        prism(b.poly, bodyTop - 0.05, bodyTop, wall.clone().offsetHSL(0, 0, -0.06), 'concrete');
       } else if (!isFlat) {
         const metal = b.roof === 'gabled_metal' || b.roof === 'sloped';
         const convex = b.poly.length <= 6;

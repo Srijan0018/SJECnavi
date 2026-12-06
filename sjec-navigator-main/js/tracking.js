@@ -80,12 +80,12 @@
   }
 
   // ---------- tracking state ----------
-  const T = { on: false, d: 0, stage: 0, steps: 0, holding: null, arrived: false, gotSensor: false, wake: null };
+  const T = { on: false, d: 0, stage: 0, steps: 0, holding: null, arrived: false, gotSensor: false, gps: false, wake: null };
 
   function reset() {
     const r = NAV.getRoute();
     route = buildRoute(r.res, r.steps);
-    T.d = 0; T.stage = 0; T.steps = 0; T.holding = null; T.arrived = false;
+    T.d = 0; T.stage = 0; T.steps = 0; T.holding = null; T.arrived = false; T.gps = false;
     $('walkBtn').hidden = !route;
     if (T.on && !route) stop();
     if (!T.on) NAV.showYou(null);
@@ -334,6 +334,14 @@
     update(false);
   }
 
+  function onGpsError(error) {
+    if (!T.on) return;
+    const message = error && error.code === 1
+      ? 'Location permission denied — step tracking will continue.'
+      : 'GPS unavailable — step tracking will continue.';
+    $('wkSensor').textContent = message;
+  }
+
   async function start() {
     if (!route) return;
     // iPhone: permission must be asked inside the tap
@@ -356,7 +364,7 @@
     $('walk').hidden = false; $('walkBtn').hidden = true; $('walkChip').hidden = false;
     if (NAV.closeDrawer) NAV.closeDrawer();
     $('wkSensor').textContent = 'Waiting for motion sensor…';
-    T.gotSensor = false; det.base = null; det.armed = true; det.n = 0; det.t0 = 0; det.hz = 0;
+    T.gotSensor = false; T.gps = false; det.base = null; det.armed = true; det.n = 0; det.t0 = 0; det.hz = 0;
     $('wkSim').hidden = true;
     setTimeout(() => {
       if (T.on && !T.gotSensor) { if (!T.gps) $('wkSensor').textContent = 'No motion sensor found. Use "+1 step" to test.'; $('wkSim').hidden = false; }
@@ -364,8 +372,13 @@
     NAV.setFollow(true);
     reset();
     update(true);
-    if (navigator.geolocation && NAV.geoToLocal && NAV.data.geo) {
-      try { gpsWatch = navigator.geolocation.watchPosition(onGps, () => {}, { enableHighAccuracy: true, maximumAge: 2000, timeout: 15000 }); } catch (e) { gpsWatch = null; }
+    if (navigator.geolocation && NAV.geoToLocal && NAV.data.geo && window.isSecureContext) {
+      try { gpsWatch = navigator.geolocation.watchPosition(onGps, onGpsError, { enableHighAccuracy: true, maximumAge: 1000, timeout: 15000 }); }
+      catch (e) { gpsWatch = null; onGpsError(e); }
+    } else if (!window.isSecureContext) {
+      $('wkSensor').textContent = 'GPS needs a secure connection — step tracking will continue.';
+    } else {
+      $('wkSensor').textContent = 'GPS is unavailable here — step tracking will continue.';
     }
   }
 
@@ -390,10 +403,10 @@
   }
 
   $('walkBtn').onclick = start;
-  $('wkStop').onclick = stop;
+  $('wkStop').onclick = NAV.cancelNavigation;
   $('wkFloor').onclick = passStop;
   $('wcFloor').onclick = passStop;
-  $('wcStop').onclick = stop;
+  $('wcStop').onclick = NAV.cancelNavigation;
   $('wkSim').onclick = () => addSteps(1);
   $('wkDir').onclick = toggleDir;
   $('wcDir').onclick = toggleDir;

@@ -1,8 +1,9 @@
 /*
  * Academic Block III – map data
  * ------------------------------------------------------------
- * Traced from the architect's floor plans (Saldanha & Associates)
- * and the 6th-floor fire escape plan.
+ * Room layouts are based on the supplied architectural and fire-escape
+ * plan photos. Coordinates align them to the existing campus-map grid;
+ * they are illustrative, not a measured survey.
  *
  * Units: metres. x runs west -> east, y runs south -> north.
  * Origin (0,0) = south-west corner of the lobby / classroom wing.
@@ -11,8 +12,8 @@
  *  - Change a room's name:      edit `name`
  *  - Add the real room number:  fill `no` (e.g. '3602'); it becomes searchable
  *  - Add a room:                copy a line in that floor's `rooms` list
- *  - `verify: true` means the name came from the architect's drawing and
- *    may not match what the room is used for today. Check on site.
+ *  - `verify: true` means the plan label may not match the room's current use.
+ *  - Fifth-floor rooms are provisional because no fifth-floor plan was supplied.
  */
 
 window.BLOCK3 = (function () {
@@ -66,70 +67,136 @@ window.BLOCK3 = (function () {
     const w = (G.xE - G.xW) / n, out = [];
     for (let i = 0; i < n; i++) {
       const x0 = G.xW + i * w;
-      out.push(Object.assign({ type: 'classroom', rect: r(x0, x0 + w, 0, G.bandS[1]), door: [x0 + 1.4, G.bandS[1]] }, mk(i + 1)));
+      out.push(Object.assign({
+        type: 'classroom',
+        rect: r(x0, x0 + w, 0, G.bandS[1]),
+        door: [x0 + w / 2, G.bandS[1]],
+      }, mk(i + 1)));
     }
     return out;
   };
 
-  const halls = (f, west, east) => [
-    Object.assign({ id: `${f}-HW`, type: 'hall', rect: r(G.hallW[0], G.hallW[1], G.mid[0], G.mid[1]), door: [28.6, G.mid[0]] }, west),
-    Object.assign({ id: `${f}-HE`, type: 'lab', rect: r(G.hallE[0], G.hallE[1], G.mid[0], G.mid[1]), door: [35.0, G.mid[0]] }, east),
+  const room = (id, name, type, x0, x1, y0, y1, edge = 'south', verify = true) => {
+    const rect = r(x0, x1, y0, y1);
+    const door = edge === 'north' ? [(x0 + x1) / 2, y1]
+      : edge === 'east' ? [x1, (y0 + y1) / 2]
+        : edge === 'west' ? [x0, (y0 + y1) / 2]
+          : [(x0 + x1) / 2, y0];
+    return { id, name, type, rect, door, ...(verify ? { verify: true } : {}) };
+  };
+  const southBand = (f, count, makeName) => band(f, count, (index) => ({
+    id: `${f}-C${index}`,
+    name: makeName(index),
+    verify: true,
+  }));
+  const upperWing = (f, westName, eastName, westType = 'office', eastType = 'office') => [
+    room(`${f}-NW`, westName, westType, G.roomNW[0], G.roomNW[1], G.north[0], G.north[1], 'east'),
+    room(`${f}-NE`, eastName, eastType, G.roomNE[0], G.roomNE[1], G.north[0], G.north[1], 'west'),
   ];
-  const northRooms = (f, nw, ne) => [
-    Object.assign({ id: `${f}-NW`, type: 'office', rect: r(G.roomNW[0], G.roomNW[1], G.north[0], G.north[1]), door: [G.roomNW[1], 32.3] }, nw),
-    Object.assign({ id: `${f}-NE`, type: 'office', rect: r(G.roomNE[0], G.roomNE[1], G.north[0], G.north[1]), door: [G.roomNE[0], 32.3] }, ne),
-  ];
+  const fixedRooms = (f) => fixed(f);
+  const midWest = (f, index, name, type) => room(
+    `${f}-W${index}`, name, type,
+    index === 1 ? G.hallW[0] : G.roomNW[0],
+    index === 1 ? G.roomNW[0] : G.hallW[1],
+    G.mid[0], G.mid[1], 'south',
+  );
+  const midEast = (f, index, name, type) => room(
+    `${f}-E${index}`, name, type,
+    index === 1 ? G.roomNE[0] : 43.28,
+    index === 1 ? 43.28 : G.hallE[1],
+    G.mid[0], G.mid[1], 'south',
+  );
   const pad = (n) => String(n).padStart(2, '0');
-
-  // ---- Floors -------------------------------------------------------
   const floors = [
     {
       code: 'G', label: 'Ground', rooms: [
-        ...northRooms('G', { name: 'HOD Room' }, { name: 'Staff Room' }),
-        ...halls('G', { name: 'Physics Lab 01', type: 'lab' }, { name: 'Physics Lab 02' }),
-        ...band('G', 5, (i) => ({ id: `G-C${i}`, name: `1st Year Classroom ${pad(i)}` })),
-        ...fixed('G'),
+        ...upperWing('G', 'HOD Room', 'Staff Room'),
+        midWest('G', 1, 'Physics Lab 01', 'lab'),
+        midEast('G', 1, 'Physics Lab 02', 'lab'),
+        ...southBand('G', 5, (n) => `1st Year Classroom ${pad(n)}`),
+        ...fixedRooms('G'),
       ],
     },
     {
       code: '1', label: 'First', rooms: [
-        ...northRooms('1', { name: 'Maths HOD' }, { name: 'Maths Staff Room' }),
-        ...halls('1', { name: 'Seminar Hall' }, { name: 'CAD Lab' }),
-        ...band('1', 5, (i) => ({ id: `1-C${i}`, name: `1st Year Classroom ${pad(i + 5)}` })),
-        ...fixed('1'),
+        ...upperWing('1', 'Maths HOD', 'Maths Staff Room'),
+        midWest('1', 1, 'Class Room', 'classroom'),
+        midWest('1', 2, 'Faculty Amenities', 'office'),
+        midEast('1', 1, 'Sophia Chamber', 'office'),
+        midEast('1', 2, 'Physics Research Center', 'lab'),
+        ...southBand('1', 5, (n) => `1st Year Classroom ${pad(n)}`),
+        ...fixedRooms('1'),
       ],
     },
     {
       code: '2', label: 'Second', rooms: [
-        { id: '2-LIB', name: 'Library', type: 'library', rect: r(G.hallW[0], G.hallE[1], G.mid[0], G.mid[1]), extra: [r(G.roomNW[0], G.roomNE[1], G.north[0], G.north[1])], door: [31.69, G.mid[0]] },
-        { id: '2-CCC', name: 'Central Computer Center', type: 'lab', rect: r(G.xW, G.xE, 0, G.bandS[1]), door: [27.0, G.bandS[1]] },
-        ...fixed('2'),
+        ...upperWing('2', 'Physics HOD & Staff Room', 'Physics Research Center', 'office', 'lab'),
+        midWest('2', 1, 'Physics Lab', 'lab'),
+        midEast('2', 1, 'Maths Lab', 'lab'),
+        midEast('2', 2, 'Mathematics Faculty Cabin', 'office'),
+        ...southBand('2', 5, (n) => `1st Year Classroom ${pad(n + 5)}`),
+        ...fixedRooms('2'),
       ],
     },
     {
       code: '3', label: 'Third', rooms: [
-        ...northRooms('3', { name: 'MBA HOD' }, { name: 'MBA Staff Room' }),
-        ...halls('3', { name: 'MBA Seminar Hall' }, { name: 'MBA Lab' }),
-        ...band('3', 5, (i) => ({ id: `3-C${i}`, name: `MBA Classroom ${pad(i)}` })),
-        ...fixed('3'),
+        ...upperWing('3', 'Mechanical HOD', 'Mechanical Staff Room'),
+        midWest('3', 1, 'Computer Aided Manufacturing Lab', 'lab'),
+        midWest('3', 2, 'Project Lab', 'lab'),
+        midEast('3', 1, 'CAD Lab', 'lab'),
+        ...southBand('3', 5, (n) => `Mechanical Classroom ${pad(n)}`),
+        ...fixedRooms('3'),
       ],
     },
-    ...['4', '5', '7'].map((f) => ({
-      code: f, label: { 4: 'Fourth', 5: 'Fifth', 7: 'Seventh' }[f], rooms: [
-        ...northRooms(f, { name: 'HOD Room', verify: true }, { name: 'Staff Room', verify: true }),
-        ...halls(f, { name: 'Seminar Hall (West)', verify: true }, { name: 'Seminar Hall (East)', type: 'hall', verify: true }),
-        ...band(f, 6, (i) => ({ id: `${f}-T${i}`, name: `Tutorial Room ${i}`, verify: true })),
-        ...fixed(f),
+    {
+      code: '4', label: 'Fourth', rooms: [
+        ...upperWing('4', 'Mechanical Staff Room', 'Mechanical Staff Room'),
+        midWest('4', 1, 'Computer Integrated Manufacturing Lab', 'lab'),
+        midWest('4', 2, 'Mechanical Measurements & Metrology Lab', 'lab'),
+        midEast('4', 1, 'Design Lab', 'lab'),
+        midEast('4', 2, 'Mechanical Staff Room', 'office'),
+        room('4-C1', 'Industrial Automation & PLC Lab', 'lab', G.xW, 12.48, 0, G.bandS[1], 'north'),
+        room('4-C2', 'Lecture Hall 01', 'hall', 12.48, 22.8, 0, G.bandS[1], 'north'),
+        room('4-C3', 'Lecture Hall 02', 'hall', 22.8, G.cc[0], 0, G.bandS[1], 'north'),
+        room('4-C4', 'Research Center', 'lab', G.cc[1], 43.28, 0, G.bandS[1], 'north'),
+        room('4-C5', 'Heat Transfer Lab', 'lab', 43.28, G.xE, 0, G.bandS[1], 'north'),
+        ...fixedRooms('4'),
       ],
-    })),
+    },
+    {
+      code: '5', label: 'Fifth', rooms: [
+        ...upperWing('5', 'Provisional HOD Room', 'Provisional Staff Room'),
+        room('5-W1', 'Provisional Seminar Hall', 'hall', G.hallW[0], G.hallW[1], G.mid[0], G.mid[1]),
+        room('5-E1', 'Provisional Laboratory', 'lab', G.hallE[0], G.hallE[1], G.mid[0], G.mid[1]),
+        ...southBand('5', 6, (n) => `Provisional Tutorial Room ${pad(n)}`),
+        ...fixedRooms('5').map((item) => ({ ...item, verify: true })),
+      ],
+    },
     {
       code: '6', label: 'Sixth', rooms: [
-        ...northRooms('6', { name: 'CSE Staff Room (North-west)' }, { name: 'CSE Staff Room (North-east)' }),
-        { id: '6-HW', name: 'Webinar Hall', type: 'hall', rect: r(G.hallW[0], G.hallW[1], G.mid[0], G.mid[1]), door: [28.6, G.mid[0]] },
-        { id: '6-CISCO', name: 'Cisco Center of Excellence', type: 'lab', rect: r(G.hallE[0], 43.4, G.mid[0], G.mid[1]), door: [35.0, G.mid[0]] },
-        { id: '6-IOT', name: 'Internet of Things Lab', type: 'lab', rect: r(43.4, G.hallE[1], G.mid[0], G.mid[1]), door: [45.0, G.mid[0]] },
-        ...band('6', 6, (i) => ({ id: `6-T${i}`, name: `Tutorial Room ${i}` })),
-        ...fixed('6'),
+        ...upperWing('6', 'ICBS HOD Office', 'ICBS HOD Staff Room'),
+        room('6-HW', 'Webinar Hall', 'hall', G.hallW[0], G.hallW[1], G.mid[0], G.mid[1], 'south'),
+        midEast('6', 1, 'DBA Lab', 'lab'),
+        midEast('6', 2, 'Artificial Intelligence Lab', 'lab'),
+        ...southBand('6', 6, (n) => `Tutorial Room ${pad(n)}`),
+        ...fixedRooms('6'),
+      ],
+    },
+    {
+      code: '7', label: 'Seventh', rooms: [
+        room('7-DEAN', 'MBA Dean', 'office', G.roomNW[0], G.roomNW[1], G.north[0], 28.5, 'east'),
+        room('7-MEETING', 'Meeting Room', 'hall', G.roomNW[0], G.roomNW[1], 28.5, G.north[1], 'east'),
+        room('7-HR', 'HR Faculty Room', 'office', G.roomNE[0], 43.28, G.north[0], G.north[1], 'west'),
+        room('7-RESEARCH', 'Research Lab', 'lab', G.hallW[0], G.roomNW[0], G.mid[0], G.mid[1], 'south'),
+        room('7-COMPUTER', 'Computer Lab', 'lab', G.roomNW[0], G.hallW[1], G.mid[0], G.mid[1], 'south'),
+        room('7-SPORTS', 'Sports Hall', 'hall', G.hallE[0], G.hallE[1], G.mid[0], G.mid[1], 'south'),
+        room('7-C1', 'Tutorial Room 01', 'classroom', G.xW, 10.75, 0, G.bandS[1], 'north'),
+        room('7-C2', 'Faculty Cabin 01', 'office', 10.75, 19.36, 0, G.bandS[1], 'north'),
+        room('7-C3', 'Faculty Cabin 02', 'office', 19.36, 28.0, 0, G.bandS[1], 'north'),
+        room('7-C4', 'Tutorial Room 02', 'classroom', 28.0, 37.0, 0, G.bandS[1], 'north'),
+        room('7-C5', 'Tutorial Room 03', 'classroom', 37.0, 45.0, 0, G.bandS[1], 'north'),
+        room('7-C6', 'Tutorial Room 04', 'classroom', 45.0, G.xE, 0, G.bandS[1], 'north'),
+        ...fixedRooms('7'),
       ],
     },
   ];

@@ -179,6 +179,7 @@ li[data-icon="lift"] .ico, li[data-icon="stairs"] .ico { background: var(--ink);
 .panel.walking .route-form { display: none; }
 .panel.walking .summary { display: flex; align-items: center; padding-block: 8px 0; }
 .panel.walking .summary > .big, .panel.walking .summary > .meta, .panel.walking .summary .walkbtn { display: none; }
+.panel.walking .cancel-btn { display: none; }
 .panel-head { display: flex; align-items: start; justify-content: space-between; gap: 8px; }
 .drawer-close, .drawer-btn { display: none; }
 .topbar { position: absolute; left: max(16px, env(safe-area-inset-left, 0px)); top: 12px; display: flex; gap: 8px; align-items: center; z-index: 2; }
@@ -499,11 +500,133 @@ li[data-icon="end"] .ico { background: linear-gradient(135deg, #347fe8, #218eb8)
 @media (prefers-reduced-motion: reduce) {
   .quick-items button, .btn, .swap, .v-langs button { transition: none; }
 }
+.map-entry {
+  position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; overflow: auto;
+  padding: max(24px, env(safe-area-inset-top, 0px)) 20px max(24px, env(safe-area-inset-bottom, 0px));
+  background: radial-gradient(ellipse at 50% 35%, rgba(52, 127, 232, .16), transparent 55%), #080e1a;
+}
+.map-entry-card { width: min(420px, 100%); display: grid; justify-items: center; gap: 14px; text-align: center; }
+.map-entry-logo { width: 76px; height: 76px; border-radius: 18px; background: #fff; box-shadow: 0 0 0 1px rgba(107, 178, 255, .28), 0 8px 26px rgba(33, 127, 219, .22); }
+.map-entry-eyebrow { color: #9db1cd; font: 500 10px var(--f-mono); letter-spacing: .14em; text-transform: uppercase; }
+.map-entry-title { margin: -8px 0 0; font: 800 25px var(--f-display); letter-spacing: -.04em; }
+.map-entry-copy { max-width: 330px; margin: 0 0 8px; color: var(--ink-2); line-height: 1.55; }
+.map-entry-button { width: 100%; min-height: 52px; border-radius: 12px; font-weight: 700; }
+.map-entry-status { min-height: 20px; margin: 0; color: var(--ink-2); font-size: 13px; }
+.portal-home, .portal-view { margin: auto; display: grid; gap: 18px; }
+.portal-home { width: min(520px, 100%); }
+.portal-brand { display: grid; justify-items: center; gap: 9px; text-align: center; }
+.portal-brand .map-entry-logo { width: 62px; height: 62px; border-radius: 15px; }
+.portal-brand .map-entry-title { margin: 0; font-size: 24px; }
+.portal-tagline { margin: 0; color: var(--ink-2); font-size: 13px; }
+.portal-features { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.portal-feature {
+  min-height: 88px; display: grid; align-content: center; justify-items: start; gap: 5px;
+  padding: 14px; border: 1px solid var(--rule); border-radius: 13px; background: rgba(255,255,255,.045);
+  color: var(--ink); text-align: left; transition: border-color .18s ease, background .18s ease, transform .18s ease;
+}
+.portal-feature:hover { border-color: rgba(91,174,255,.55); background: rgba(72,143,226,.12); transform: translateY(-1px); }
+.portal-feature b { font-size: 14px; }
+.portal-feature span { color: var(--ink-2); font-size: 11px; line-height: 1.4; }
+.portal-map-action { display: grid; gap: 6px; }
+.portal-map-action .map-entry-button { margin-top: 2px; }
+.portal-view { width: min(1040px, 100%); align-content: start; max-height: 100%; overflow: auto; padding: 4px; }
+.portal-view-head { display: grid; gap: 8px; }
+.portal-view-head h2 { margin: 0; font: 800 24px var(--f-display); }
+.portal-view-head p { margin: 0; color: var(--ink-2); line-height: 1.5; }
+.portal-back { justify-self: start; }
+.portal-form { display: grid; gap: 10px; }
+.portal-form input, .portal-form select, .portal-form textarea {
+  width: 100%; min-height: 44px; padding: 10px 12px; border: 1px solid var(--rule); border-radius: 10px;
+  background: rgba(20,33,54,.96); color: var(--ink);
+}
+.portal-form textarea { min-height: 88px; resize: vertical; }
+.portal-empty { margin: 0; padding: 14px; border: 1px solid var(--rule); border-radius: 12px; background: rgba(255,255,255,.035); color: var(--ink-2); line-height: 1.5; }
+.portal-outlets, .portal-suggestions, .portal-tabs { display: flex; flex-wrap: wrap; gap: 8px; }
+.portal-outlets button[aria-pressed="true"], .portal-tabs button[aria-pressed="true"] { border-color: rgba(91,174,255,.65); background: rgba(63,142,240,.2); color: #e8f3ff; }
+.portal-tabs button { padding: 8px 10px; }
+.portal-screen-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.portal-menu { display: grid; gap: 16px; }
+.portal-menu-section, .portal-cart { display: grid; gap: 12px; padding: 14px; border: 1px solid var(--rule); border-radius: 14px; background: rgba(255,255,255,.035); }
+.portal-menu-section h3, .portal-cart h3 { margin: 0; font-size: 15px; }
+.portal-menu-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
+.portal-menu-item { min-width: 0; display: grid; grid-template-rows: 156px 1fr auto; gap: 11px; overflow: hidden; border: 1px solid rgba(144,171,210,.16); border-radius: 12px; background: linear-gradient(160deg, rgba(255,255,255,.065), rgba(255,255,255,.025)); transition: transform .18s ease, border-color .18s ease, box-shadow .18s ease; }
+.portal-menu-item:hover { transform: translateY(-2px); border-color: rgba(91,174,255,.45); box-shadow: 0 10px 24px rgba(0,0,0,.2); }
+.portal-product-image { display: block; width: 100%; height: 156px; object-fit: cover; background: rgba(255,255,255,.06); }
+.portal-menu-description { display: grid; align-content: start; gap: 8px; min-width: 0; padding: 0 12px; }
+.portal-menu-description b { min-height: 2.8em; font-size: 13px; line-height: 1.4; }
+.portal-price-row { display: flex; align-items: center; gap: 7px; }
+.portal-menu-price { color: var(--ink); font-size: 14px; font-weight: 750; }
+.portal-estimated-badge { padding: 2px 7px; border: 1px solid rgba(255,193,96,.28); border-radius: 999px; background: rgba(255,193,96,.09); color: #ffd28b; font-size: 10px; font-weight: 700; }
+.portal-menu-item .portal-add-button { width: calc(100% - 24px); margin: 0 12px 12px; justify-self: center; font-weight: 700; }
+.portal-food-credits { padding: 11px 13px; border: 1px solid var(--rule); border-radius: 11px; background: rgba(255,255,255,.025); color: var(--ink-2); font-size: 11px; }
+.portal-food-credits summary { color: var(--ink); cursor: pointer; font-weight: 650; }
+.portal-food-credit-list { display: grid; gap: 6px; max-height: 230px; overflow: auto; margin: 10px 0 0; padding-left: 18px; }
+.portal-food-credit-list a { color: #8bc6ff; }
+.portal-cart-item { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 9px; border-top: 1px solid var(--rule); }
+.portal-cart-items { display: grid; gap: 8px; }
+.portal-cart-item span { font-size: 12px; line-height: 1.4; }
+.portal-cart-quantity { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.portal-cart-quantity button { min-width: 32px; min-height: 32px; padding: 4px 8px; }
+.portal-cart > .portal-empty { padding: 10px; font-size: 12px; }
+.portal-cart button:disabled { opacity: .55; cursor: not-allowed; }
+.portal-staff-controls { display: grid; gap: 8px; }
+.portal-staff-controls input, .portal-filter { width: 100%; min-height: 44px; padding: 10px 12px; border: 1px solid var(--rule); border-radius: 10px; background: rgba(20,33,54,.96); color: var(--ink); }
+.portal-result-count { margin: 0; color: var(--ink-2); font-size: 12px; }
+.portal-staff-results { display: grid; gap: 8px; }
+.portal-staff-card { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px; border: 1px solid var(--rule); border-radius: 11px; background: rgba(255,255,255,.025); }
+.portal-staff-details { display: grid; gap: 3px; min-width: 0; }
+.portal-staff-details b { font-size: 13px; }
+.portal-staff-details span { color: var(--ink-2); font-size: 12px; line-height: 1.4; }
+.portal-staff-links { display: flex; flex-wrap: wrap; justify-content: end; gap: 8px; flex-shrink: 0; }
+.portal-staff-links a { color: #8bc6ff; font-size: 11px; }
+@media (max-width: 520px) {
+  .portal-menu-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .portal-menu-item { grid-template-rows: 118px 1fr auto; gap: 9px; }
+  .portal-product-image { height: 118px; }
+  .portal-menu-description { gap: 6px; padding-inline: 9px; }
+  .portal-menu-description b { min-height: 4em; font-size: 12px; }
+  .portal-menu-item .portal-add-button { width: calc(100% - 18px); margin: 0 9px 9px; padding-inline: 8px; }
+}
+@media (max-width: 350px) {
+  .portal-menu-grid { grid-template-columns: 1fr; }
+}
+@media (prefers-reduced-motion: reduce) { .map-entry * { transition: none !important; } }
 </style>
 </head>
 <body>
 
-<div class="app" id="app">
+<main class="map-entry" id="mapEntry">
+  <section class="portal-home" id="portalHome" aria-labelledby="mapEntryTitle">
+    <header class="portal-brand">
+      <img class="map-entry-logo" src="./assets/sjec-logo.jpg" alt="St Joseph Engineering College logo" width="76" height="76">
+      <span class="map-entry-eyebrow">St Joseph Engineering College</span>
+      <h1 class="map-entry-title" id="mapEntryTitle">SJEC Campus Navigator</h1>
+      <p class="portal-tagline">Your Campus. Your Guide. Everything Connected.</p>
+    </header>
+    <nav class="portal-features" aria-label="Campus services">
+      <button class="portal-feature" type="button" data-portal-view="faculty">
+        <b>Faculty Finder</b><span>Find verified faculty and cabin details</span>
+      </button>
+      <button class="portal-feature" type="button" data-portal-view="food">
+        <b>Food Ordering</b><span>Browse campus food outlets</span>
+      </button>
+      <button class="portal-feature" type="button" data-portal-view="assistant">
+        <b>AI Companion</b><span>Get help with campus questions</span>
+      </button>
+      <button class="portal-feature" type="button" data-portal-view="hub">
+        <b>Campus Hub</b><span>Events, notices and student services</span>
+      </button>
+    </nav>
+    <section class="portal-map-action" aria-label="Campus navigation">
+      <p class="map-entry-copy">Explore buildings, rooms and campus destinations in the existing 3D map.</p>
+      <button class="btn primary map-entry-button" id="openCampusMap" type="button">College Map Navigation</button>
+    </section>
+    <p class="map-entry-status" id="mapEntryStatus" role="status" aria-live="polite"></p>
+  </section>
+  <section class="portal-view" id="portalView" hidden aria-live="polite"></section>
+</main>
+
+<div class="app" id="app" hidden>
   <aside class="panel" id="panel">
     <div class="panel-head">
       <div class="brand-lockup">
@@ -547,7 +670,7 @@ li[data-icon="end"] .ico { background: linear-gradient(135deg, #347fe8, #218eb8)
     <div class="walk" id="walk" hidden aria-live="polite">
       <div class="walk-top">
         <span class="walk-head" id="wkHead">In 8 m</span>
-        <span class="walk-btns"><button class="btn primary" id="wkAR" title="See the route through your camera">AR view</button><button class="btn" id="wkStop">Stop</button></span>
+        <span class="walk-btns"><button class="btn primary" id="wkAR" title="See the route through your camera">AR view</button><button class="btn" id="wkStop">Cancel Navigation</button></span>
       </div>
       <p class="walk-text" id="wkText"></p>
       <button class="btn primary walk-floor" id="wkFloor" hidden>I'm on floor 6</button>
@@ -580,7 +703,7 @@ li[data-icon="end"] .ico { background: linear-gradient(135deg, #347fe8, #218eb8)
         <span>Home</span>
       </button>
       <button class="btn cancel-btn" id="cancelRoute" type="button" hidden>Cancel Navigation</button>
-      <button class="btn primary walkbtn" id="walkBtn" type="button" hidden>Start walking</button>
+      <button class="btn primary walkbtn" id="walkBtn" type="button" hidden>Start Navigation</button>
     </div>
     <div class="steps-wrap">
       <ol class="steps" id="steps"></ol>
@@ -620,7 +743,7 @@ li[data-icon="end"] .ico { background: linear-gradient(135deg, #347fe8, #218eb8)
         <button class="btn primary" id="wcFloor" hidden>I'm on floor 3</button>
         <button class="btn" id="wcIndicatorOpen" type="button" aria-label="Choose Navigation Icon">Icon</button>
         <button class="btn dirbtn" id="wcDir" aria-label="Change walking direction">▲ Forward</button>
-        <button class="btn" id="wcStop">Stop</button>
+        <button class="btn" id="wcStop">Cancel Navigation</button>
       </div>
     </div>
     <nav class="rail" id="rail" aria-label="Floors"></nav>
@@ -688,6 +811,7 @@ window.addEventListener('error', function (e) {
 });
 </script>
 <script type="module" src="js/bootstrap.js"></script>
+<script type="module" src="js/portal.js"></script>
 <script>
 document.getElementById('quickDestinations').addEventListener('click', function (event) {
   var button = event.target.closest('button[data-destination]');

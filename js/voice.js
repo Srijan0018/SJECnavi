@@ -47,11 +47,11 @@
   API = API.replace(/\/+$/, '');
 
   const UI = {
-    en: { ask: 'Ask by voice', listening: 'Listening… speak now', thinking: 'Finding it…', said: 'You said', nosupport: 'Voice is not supported in this browser. Type in "Where to?" instead (any language works).', denied: 'Microphone blocked. Allow it in the browser, or type in "Where to?".', hint: 'e.g. "Where is the library?" or "Room 3702"', type: 'Or type in any language…', mean: 'Did you mean', reply: '{name} is {floor}. Follow the green line on the map.' },
-    kn: { ask: 'ಧ್ವನಿಯಲ್ಲಿ ಕೇಳಿ', listening: 'ಕೇಳುತ್ತಿದೆ… ಮಾತನಾಡಿ', thinking: 'ಹುಡುಕುತ್ತಿದೆ…', said: 'ನೀವು ಹೇಳಿದ್ದು', nosupport: 'ಈ ಬ್ರೌಸರ್‌ನಲ್ಲಿ ಧ್ವನಿ ಲಭ್ಯವಿಲ್ಲ. ಕೆಳಗೆ ಟೈಪ್ ಮಾಡಿ.', denied: 'ಮೈಕ್ ಅನುಮತಿ ಇಲ್ಲ. ಬ್ರೌಸರ್‌ನಲ್ಲಿ ಅನುಮತಿಸಿ ಅಥವಾ ಟೈಪ್ ಮಾಡಿ.', hint: 'ಉದಾ: "ಲೈಬ್ರರಿ ಎಲ್ಲಿದೆ?" ಅಥವಾ "ರೂಮ್ 3702"', type: 'ಅಥವಾ ಇಲ್ಲಿ ಟೈಪ್ ಮಾಡಿ…', mean: 'ನೀವು ಇದನ್ನು ಹೇಳಿದಿರಾ', reply: '{name} {floor}ಯಲ್ಲಿದೆ. ನಕ್ಷೆಯಲ್ಲಿನ ಹಸಿರು ಗೆರೆಯನ್ನು ಅನುಸರಿಸಿ.' },
-    hi: { ask: 'बोलकर पूछें', listening: 'सुन रहा है… बोलिए', thinking: 'ढूंढ रहा है…', said: 'आपने कहा', nosupport: 'इस ब्राउज़र में आवाज़ उपलब्ध नहीं है। नीचे लिखें।', denied: 'माइक की अनुमति नहीं है। ब्राउज़र में अनुमति दें या लिखें।', hint: 'जैसे: "लाइब्रेरी कहाँ है?" या "रूम 3702"', type: 'या यहाँ लिखें…', mean: 'क्या आपका मतलब था', reply: '{name} {floor} पर है। नक्शे पर हरी लाइन का पालन करें।' },
-    ml: { ask: 'ശബ്ദത്തിൽ ചോദിക്കുക', listening: 'കേൾക്കുന്നു… സംസാരിക്കുക', thinking: 'കണ്ടെത്തുന്നു…', said: 'നിങ്ങൾ പറഞ്ഞത്', nosupport: 'ഈ ബ്രൗസറിൽ ശബ്ദം ലഭ്യമല്ല. താഴെ ടൈപ്പ് ചെയ്യുക.', denied: 'മൈക്ക് അനുമതിയില്ല. ബ്രൗസറിൽ അനുവദിക്കുക അല്ലെങ്കിൽ ടൈപ്പ് ചെയ്യുക.', hint: 'ഉദാ: "ലൈബ്രറി എവിടെയാണ്?" അല്ലെങ്കിൽ "റൂം 3702"', type: 'അല്ലെങ്കിൽ ഇവിടെ ടൈപ്പ് ചെയ്യുക…', mean: 'ഇതാണോ ഉദ്ദേശിച്ചത്', reply: '{name} {floor}യിലാണ്. മാപ്പിലെ പച്ച വര പിന്തുടരുക.' },
-    tcy: { ask: 'ಪಾತೆರ್ದ್ ಕೇನುಲೆ', listening: 'ಕೇನೊಂದುಂಡು… ಪಾತೆರ್ಲೆ', thinking: 'ನಾಡೊಂದುಂಡು…', said: 'ಈರ್ ಪಂಡಿನವು', nosupport: 'ಈ ಬ್ರೌಸರ್‌ಡ್ ಪಾತೆರ ತಿಕ್ಕುಜಿ. ತಿರ್ತ್ ಟೈಪ್ ಮಲ್ಪುಲೆ.', denied: 'ಮೈಕ್ ಅನುಮತಿ ಇಜ್ಜಿ. ಬ್ರೌಸರ್‌ಡ್ ಅನುಮತಿ ಕೊರ್ಲೆ.', hint: 'ಉದಾ: "ಲೈಬ್ರರಿ ಓಲು ಉಂಡು?" ಅತ್ತಂಡ "ರೂಮ್ 3702"', type: 'ಅತ್ತಂಡ ಮುಲ್ಪ ಟೈಪ್ ಮಲ್ಪುಲೆ…', mean: 'ಈರ್ ಇಂದೇ ಪಂಡಿನವಾ', reply: '{name} {floor}ಡ್ ಉಂಡು. ಮ್ಯಾಪ್‌ದ ಪಚ್ಚೆ ಗೆರೆನ್ ತೂದು ಪೋಲೆ.' },
+    en: { ask: 'Ask by voice', listening: 'Listening… speak now', thinking: 'Finding it…', said: 'You said', nosupport: 'Voice is not supported in this browser. Type in "Where to?" instead (any language works).', denied: 'Microphone blocked. Allow it in the browser, or type in "Where to?".', hint: 'e.g. "Where is the library?", "Room 3702" or "College timings"', type: 'Or type in any language…', mean: 'Did you mean', mapbtn: 'Show on map', reply: '{name} is {floor}. Follow the green line on the map.' },
+    kn: { ask: 'ಧ್ವನಿಯಲ್ಲಿ ಕೇಳಿ', listening: 'ಕೇಳುತ್ತಿದೆ… ಮಾತನಾಡಿ', thinking: 'ಹುಡುಕುತ್ತಿದೆ…', said: 'ನೀವು ಹೇಳಿದ್ದು', nosupport: 'ಈ ಬ್ರೌಸರ್‌ನಲ್ಲಿ ಧ್ವನಿ ಲಭ್ಯವಿಲ್ಲ. ಕೆಳಗೆ ಟೈಪ್ ಮಾಡಿ.', denied: 'ಮೈಕ್ ಅನುಮತಿ ಇಲ್ಲ. ಬ್ರೌಸರ್‌ನಲ್ಲಿ ಅನುಮತಿಸಿ ಅಥವಾ ಟೈಪ್ ಮಾಡಿ.', hint: 'ಉದಾ: "ಲೈಬ್ರರಿ ಎಲ್ಲಿದೆ?", "ರೂಮ್ 3702" ಅಥವಾ "ಕಾಲೇಜು ಸಮಯ"', type: 'ಅಥವಾ ಇಲ್ಲಿ ಟೈಪ್ ಮಾಡಿ…', mean: 'ನೀವು ಇದನ್ನು ಹೇಳಿದಿರಾ', mapbtn: 'ನಕ್ಷೆಯಲ್ಲಿ ತೋರಿಸಿ', reply: '{name} {floor}ಯಲ್ಲಿದೆ. ನಕ್ಷೆಯಲ್ಲಿನ ಹಸಿರು ಗೆರೆಯನ್ನು ಅನುಸರಿಸಿ.' },
+    hi: { ask: 'बोलकर पूछें', listening: 'सुन रहा है… बोलिए', thinking: 'ढूंढ रहा है…', said: 'आपने कहा', nosupport: 'इस ब्राउज़र में आवाज़ उपलब्ध नहीं है। नीचे लिखें।', denied: 'माइक की अनुमति नहीं है। ब्राउज़र में अनुमति दें या लिखें।', hint: 'जैसे: "लाइब्रेरी कहाँ है?", "रूम 3702" या "कॉलेज का समय"', type: 'या यहाँ लिखें…', mean: 'क्या आपका मतलब था', mapbtn: 'नक्शे पर दिखाएं', reply: '{name} {floor} पर है। नक्शे पर हरी लाइन का पालन करें।' },
+    ml: { ask: 'ശബ്ദത്തിൽ ചോദിക്കുക', listening: 'കേൾക്കുന്നു… സംസാരിക്കുക', thinking: 'കണ്ടെത്തുന്നു…', said: 'നിങ്ങൾ പറഞ്ഞത്', nosupport: 'ഈ ബ്രൗസറിൽ ശബ്ദം ലഭ്യമല്ല. താഴെ ടൈപ്പ് ചെയ്യുക.', denied: 'മൈക്ക് അനുമതിയില്ല. ബ്രൗസറിൽ അനുവദിക്കുക അല്ലെങ്കിൽ ടൈപ്പ് ചെയ്യുക.', hint: 'ഉദാ: "ലൈബ്രറി എവിടെയാണ്?", "റൂം 3702" അല്ലെങ്കിൽ "കോളേജ് സമയം"', type: 'അല്ലെങ്കിൽ ഇവിടെ ടൈപ്പ് ചെയ്യുക…', mean: 'ഇതാണോ ഉദ്ദേശിച്ചത്', mapbtn: 'മാപ്പിൽ കാണിക്കുക', reply: '{name} {floor}യിലാണ്. മാപ്പിലെ പച്ച വര പിന്തുടരുക.' },
+    tcy: { ask: 'ಪಾತೆರ್ದ್ ಕೇನುಲೆ', listening: 'ಕೇನೊಂದುಂಡು… ಪಾತೆರ್ಲೆ', thinking: 'ನಾಡೊಂದುಂಡು…', said: 'ಈರ್ ಪಂಡಿನವು', nosupport: 'ಈ ಬ್ರೌಸರ್‌ಡ್ ಪಾತೆರ ತಿಕ್ಕುಜಿ. ತಿರ್ತ್ ಟೈಪ್ ಮಲ್ಪುಲೆ.', denied: 'ಮೈಕ್ ಅನುಮತಿ ಇಜ್ಜಿ. ಬ್ರೌಸರ್‌ಡ್ ಅನುಮತಿ ಕೊರ್ಲೆ.', hint: 'ಉದಾ: "ಲೈಬ್ರರಿ ಓಲು ಉಂಡು?", "ರೂಮ್ 3702" ಅತ್ತಂಡ "ಕಾಲೇಜ್ ಸಮಯ"', type: 'ಅತ್ತಂಡ ಮುಲ್ಪ ಟೈಪ್ ಮಲ್ಪುಲೆ…', mean: 'ಈರ್ ಇಂದೇ ಪಂಡಿನವಾ', mapbtn: 'ಮ್ಯಾಪ್‌ಡ್ ತೂಲೆ', reply: '{name} {floor}ಡ್ ಉಂಡು. ಮ್ಯಾಪ್‌ದ ಪಚ್ಚೆ ಗೆರೆನ್ ತೂದು ಪೋಲೆ.' },
   };
 
   // campus replies name the block too
@@ -144,6 +144,18 @@
     });
   });
 
+  const INFO = SV.info || {};
+  const INFO_INDEX = [];
+  Object.entries(INFO).forEach(([id, entry]) => {
+    const seen = new Set();
+    Object.entries(entry.keywords || {}).forEach(([lang, words]) => {
+      words.forEach((w) => {
+        const k = norm(w);
+        if (k && !seen.has(k + '|' + lang)) { seen.add(k + '|' + lang); INFO_INDEX.push({ kw: k, toks: k.split(' '), id, lang }); }
+      });
+    });
+  });
+
   function score(kw, kt, toks) {
     const n = kt.length; let best = 0;
     for (let i = 0; i + n <= toks.length; i++) {
@@ -159,21 +171,31 @@
     return best;
   }
 
-  function match(text, lang) {
+  function rankIndex(index, text, lang) {
     const toks = norm(text).split(' ').filter(Boolean);
-    if (!toks.length) return { best: null, alternatives: [] };
+    if (!toks.length) return [];
     const per = new Map();
-    INDEX.forEach(({ kw, toks: kt, id, lang: kl }) => {
+    index.forEach(({ kw, toks: kt, id, lang: kl }) => {
       let s = score(kw, kt, toks);
       if (s < MIN_SCORE - 10) return;
       if (kl === lang) s += 3;
       const cur = per.get(id);
       if (!cur || s > cur.score || (s === cur.score && kw.length > cur.kw.length)) per.set(id, { id, score: s, kw });
     });
-    const ranked = [...per.values()].sort((a, b) => b.score - a.score || b.kw.length - a.kw.length);
+    return [...per.values()].sort((a, b) => b.score - a.score || b.kw.length - a.kw.length);
+  }
+
+  function match(text, lang) {
+    const ranked = rankIndex(INDEX, text, lang);
     const best = ranked[0] && ranked[0].score >= MIN_SCORE ? ranked[0] : null;
     const alternatives = best && best.score >= 100 ? [] : ranked.filter((m) => m.score >= MIN_SCORE - 6 && (!best || m.id !== best.id)).slice(0, 3).map((m) => m.id);
     return { best, alternatives };
+  }
+
+  function matchInfo(text, lang) {
+    const ranked = rankIndex(INFO_INDEX, text, lang);
+    const best = ranked[0] && ranked[0].score >= MIN_SCORE ? ranked[0] : null;
+    return { best };
   }
 
   // ------------------------------------------------------------------ department -> room on the map
@@ -265,6 +287,22 @@
     } finally { clearTimeout(timer); }
   }
 
+  function answerInfo(infoId, heard) {
+    const t = UI[lang];
+    const entry = INFO[infoId];
+    const text = (entry && entry.answers && (entry.answers[lang] || entry.answers.en)) || '';
+    let html = heard ? `<div class="v-heard">${t.said}: “${esc(heard)}”</div>` : '';
+    html += `<div class="v-reply">${esc(text)}</div>`;
+    if (entry && entry.dept && B.departments[entry.dept]) {
+      html += `<div class="v-alts"><button type="button" data-d="${entry.dept}">${esc(t.mapbtn)}: ${esc(deptName(entry.dept, lang))}</button></div>`;
+    }
+    out(html, 'ok');
+    box.querySelectorAll('.v-alts button').forEach((b) => b.onclick = () => go(b.dataset.d, '', [], null));
+    speak(text, lang);
+  }
+
+  const INFO_HINT = /\b(timing|timings|hours|open|close|about|what|who|when|courses|programs|branches|degrees|naac|nba|autonomous|vtu|aicte|address|phone|email|website|contact|admission|admissions|kcet|comedk|pgcet|kmat|gate|bus|transport|placement|placements|recruiters|facilities|history|established|founded|books|collection|delnet|motto|vision|mission|diocese|tiara|joshiana|fest|fests|club|clubs|ieee|csi|iste|nss|idea|nain|iic|innovation|startup|scholarship|scholarships|gym|gymnasium|medical|dispensary|doctor|hospital)\b|ಸಮಯ|ಬಗ್ಗೆ|ಕೋರ್ಸ್|ವಿಳಾಸ|ಫೆಸ್ಟ್|ಕ್ಲಬ್|समय|बारे|कोर्स|पता|फेस्ट|क्लब|സമയം|കുറിച്ച്|കോഴ്സ്/i;
+
   async function handleText(text, fromServer) {
     if (fromServer) {
       const d = fromServer.destination;
@@ -279,6 +317,10 @@
     // a room number or a room's own name wins over the general words ("physics lab" -> that lab, not any lab)
     const num = digitsOf(text).toUpperCase().match(/(\d[0-9UM]\d{2})/);
     const m = match(text, lang);
+    const info = matchInfo(text, lang);
+    if (!num && info.best && (!m.best || info.best.score > m.best.score || (INFO_HINT.test(text) && info.best.score >= 88))) {
+      return answerInfo(info.best.id, text);
+    }
     let direct = findRoom(text);
     if (direct && !num && m.best && m.best.score >= 100 && !((direct._hits || 0) > m.best.kw.split(' ').length)) direct = null;   // "library" -> nearest library; "physics lab" -> that lab
     if (direct) return go(null, text, [], null, direct);
@@ -349,5 +391,5 @@
   }
 
   render();
-  window.HospiVoice = { match, nearestRoom, replyText, setLang: (l) => { lang = l; render(); }, ask: (text) => handleText(text, null), api: () => API };
+  window.HospiVoice = { match, matchInfo, nearestRoom, replyText, setLang: (l) => { lang = l; render(); }, ask: (text) => handleText(text, null), api: () => API };
 })();

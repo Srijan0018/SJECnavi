@@ -4,7 +4,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
+    "test": "npm --prefix ./sjec-navigator-main run test",
     "start": "npm --prefix ./sjec-navigator-main run dev",
     "dev": "npm --prefix ./sjec-navigator-main run dev",
     "build": "npm --prefix ./sjec-navigator-main run build",
