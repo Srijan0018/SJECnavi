@@ -1,4 +1,5 @@
 const base = import.meta.env.BASE_URL;
+const loadedScripts = new Map();
 const classicScripts = [
   'vendor/three.min.js',
   'vendor/OrbitControls.js',
@@ -9,47 +10,137 @@ const classicScripts = [
   'js/graph.js?v=37',
   'js/outdoor.js?v=35',
   'js/interior-floor.js?v=2',
-  'js/app.js?v=53',
+  'js/app.js?v=55',
   'js/tracking.js?v=35',
   'js/ar.js?v=33',
   'js/voice.js?v=34',
 ];
 
 function loadClassicScript(path) {
-  return new Promise((resolve, reject) => {
+  if (loadedScripts.has(path)) return loadedScripts.get(path);
+  const promise = new Promise((resolve, reject) => {
     const script = document.createElement('script');
     script.src = `${base}${path}`;
     script.async = false;
     script.onload = resolve;
     script.onerror = () => reject(new Error(`Unable to load ${path}`));
     document.head.appendChild(script);
+  }).catch((error) => {
+    loadedScripts.delete(path);
+    throw error;
   });
+  loadedScripts.set(path, promise);
+  return promise;
 }
 
 async function loadApplication() {
   for (const path of classicScripts) await loadClassicScript(path);
 }
 
+const app = document.getElementById('app');
+const entry = document.getElementById('mapEntry');
+const preview = document.getElementById('mapPreviewViewport');
+const previewStatus = document.getElementById('portalMapStatus');
+const appPlaceholder = document.createComment('Campus map app position');
+app.parentNode.insertBefore(appPlaceholder, app);
+
+function mountAppPreview() {
+  app.hidden = false;
+  app.classList.add('map-preview-mode');
+  preview.appendChild(app);
+}
+
+function restoreAppPosition() {
+  app.classList.remove('map-preview-mode');
+  app.removeAttribute('aria-hidden');
+  app.removeAttribute('inert');
+  app.hidden = true;
+  appPlaceholder.parentNode.insertBefore(app, appPlaceholder);
+}
+
+let applicationPromise;
+let previewRoute = { from: null, to: null };
+function ensureApplication() {
+  if (!applicationPromise) {
+    applicationPromise = loadApplication().catch((error) => {
+      applicationPromise = null;
+      throw error;
+    });
+  }
+  return applicationPromise;
+}
+
+function prepareMapPreview() {
+  const route = window.BlockNav.getState();
+  previewRoute = {
+    from: route.from ? route.from.id : null,
+    to: route.to ? route.to.id : null,
+  };
+  document.getElementById('homeBtn').click();
+  return new Promise((resolve) => setTimeout(resolve, 700))
+    .then(() => window.BlockNav.showCampusPreview())
+    .then(() => new Promise((resolve) => setTimeout(resolve, 700)));
+}
+
+mountAppPreview();
+previewStatus.textContent = 'Loading the interactive campus map…';
+let previewPromise;
+function ensurePreview() {
+  if (!previewPromise) {
+    previewPromise = ensureApplication()
+      .then(prepareMapPreview)
+      .catch((error) => {
+        previewPromise = null;
+        throw error;
+      });
+  }
+  return previewPromise;
+}
+
+ensurePreview()
+  .then(() => {
+    previewStatus.textContent = '';
+  })
+  .catch((error) => {
+    console.error('Unable to load the campus map preview:', error);
+    restoreAppPosition();
+    previewStatus.textContent = 'The interactive map preview could not be loaded.';
+  });
+
 let loading = false;
 document.getElementById('openCampusMap').addEventListener('click', async (event) => {
   if (loading) return;
   loading = true;
   const button = event.currentTarget;
-  const entry = document.getElementById('mapEntry');
-  const app = document.getElementById('app');
   const status = document.getElementById('mapEntryStatus');
   button.disabled = true;
-  button.textContent = 'Opening campus map…';
+  button.textContent = 'Opening College Map…';
   status.textContent = '';
-  app.hidden = false;
 
   try {
-    await loadApplication();
+    if (app.hidden) mountAppPreview();
+    await ensurePreview();
+    app.classList.remove('map-preview-mode');
+    app.removeAttribute('aria-hidden');
+    app.removeAttribute('inert');
+    appPlaceholder.parentNode.insertBefore(app, appPlaceholder);
     entry.hidden = true;
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    window.BlockNav.setCameraView('front');
+    document.getElementById('homeBtn').click();
+    if (previewRoute.from) window.BlockNav.setStart(previewRoute.from);
+    if (previewRoute.to) window.BlockNav.setDestination(previewRoute.to);
     if (matchMedia('(max-width: 760px)').matches) document.getElementById('drawerBtn').click();
+    appPlaceholder.remove();
   } catch (error) {
     console.error(error);
-    app.hidden = true;
-    status.textContent = `Unable to open the campus map: ${error.message}. Reload the page to try again.`;
+    entry.hidden = false;
+    status.textContent = `Unable to open the campus map: ${error.message}. Check your connection and try again.`;
+    previewStatus.textContent = 'The interactive map preview could not be loaded.';
+    restoreAppPosition();
+    button.disabled = false;
+    button.textContent = 'Open College Map';
+  } finally {
+    loading = false;
   }
 });

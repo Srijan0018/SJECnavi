@@ -502,7 +502,7 @@ li[data-icon="end"] .ico { background: linear-gradient(135deg, #347fe8, #218eb8)
 }
 .map-entry {
   position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; overflow: auto;
-  padding: max(24px, env(safe-area-inset-top, 0px)) 20px max(24px, env(safe-area-inset-bottom, 0px));
+  padding: max(20px, env(safe-area-inset-top, 0px)) 16px max(20px, env(safe-area-inset-bottom, 0px));
   background: radial-gradient(ellipse at 50% 35%, rgba(52, 127, 232, .16), transparent 55%), #080e1a;
 }
 .map-entry-card { width: min(420px, 100%); display: grid; justify-items: center; gap: 14px; text-align: center; }
@@ -513,22 +513,71 @@ li[data-icon="end"] .ico { background: linear-gradient(135deg, #347fe8, #218eb8)
 .map-entry-button { width: 100%; min-height: 52px; border-radius: 12px; font-weight: 700; }
 .map-entry-status { min-height: 20px; margin: 0; color: var(--ink-2); font-size: 13px; }
 .portal-home, .portal-view { margin: auto; display: grid; gap: 18px; }
-.portal-home { width: min(520px, 100%); }
-.portal-brand { display: grid; justify-items: center; gap: 9px; text-align: center; }
-.portal-brand .map-entry-logo { width: 62px; height: 62px; border-radius: 15px; }
-.portal-brand .map-entry-title { margin: 0; font-size: 24px; }
-.portal-tagline { margin: 0; color: var(--ink-2); font-size: 13px; }
-.portal-features { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-.portal-feature {
-  min-height: 88px; display: grid; align-content: center; justify-items: start; gap: 5px;
-  padding: 14px; border: 1px solid var(--rule); border-radius: 13px; background: rgba(255,255,255,.045);
-  color: var(--ink); text-align: left; transition: border-color .18s ease, background .18s ease, transform .18s ease;
+.portal-home {
+  width: min(430px, 100%); min-height: min(650px, calc(100vh - 40px)); align-content: center;
+  gap: 16px; padding: 24px; border: 1px solid rgba(137, 171, 224, .2); border-radius: 26px;
+  background: linear-gradient(165deg, rgba(17, 28, 48, .98), rgba(9, 15, 27, .99)); box-shadow: 0 24px 70px rgba(0, 0, 0, .38);
 }
-.portal-feature:hover { border-color: rgba(91,174,255,.55); background: rgba(72,143,226,.12); transform: translateY(-1px); }
+.portal-brand { display: flex; align-items: center; gap: 11px; text-align: left; }
+.portal-brand .map-entry-logo { width: 42px; height: 42px; border-radius: 12px; box-shadow: 0 0 0 1px rgba(107, 178, 255, .28), 0 5px 16px rgba(33, 127, 219, .18); }
+.portal-brand .map-entry-eyebrow { color: #88a6cc; }
+.portal-brand-copy { min-width: 0; display: grid; gap: 3px; }
+.portal-brand .map-entry-eyebrow { font-size: 9px; }
+.portal-brand .map-entry-title { margin: 0; color: #f0f6ff; font-size: 17px; letter-spacing: -.025em; }
+.portal-map-preview {
+  position: relative; height: 190px; overflow: hidden; border: 1px solid rgba(137, 171, 224, .24);
+  border-radius: 16px; background: #0c1729; box-shadow: inset 0 1px rgba(255,255,255,.04);
+}
+.portal-map-viewport { position: absolute; inset: 0; overflow: hidden; }
+.portal-map-caption {
+  position: absolute; left: 10px; bottom: 10px; z-index: 4; display: grid; gap: 3px;
+  padding: 7px 10px; border: 1px solid rgba(145,178,226,.2); border-radius: 9px;
+  background: rgba(8, 15, 27, .84); color: #e8f1ff; box-shadow: 0 5px 14px rgba(0,0,0,.24); pointer-events: none;
+}
+.portal-map-caption span { color: #8ebeff; font: 500 9px var(--f-mono); letter-spacing: .1em; }
+.portal-map-caption b { font-size: 11px; }
+.portal-map-hint {
+  position: absolute; top: 9px; right: 9px; z-index: 4; padding: 6px 9px;
+  border: 1px solid rgba(145,178,226,.2); border-radius: 999px;
+  background: rgba(8, 15, 27, .78); color: #c4d8f1; font-size: 10px; pointer-events: none;
+}
+.portal-map-status {
+  position: absolute; inset: 0; z-index: 5; display: grid; place-items: center; margin: 0; padding: 16px;
+  color: #9db1cd; font-size: 12px; text-align: center; background: rgba(8, 15, 27, .72);
+}
+.portal-map-status:empty { display: none; }
+.app.map-preview-mode {
+  position: absolute; inset: 0; width: 100%; height: 100%; min-width: 0; min-height: 0;
+  grid-template-columns: minmax(0, 1fr); grid-template-rows: 1fr; overflow: hidden;
+  border-radius: inherit; user-select: none;
+}
+.app.map-preview-mode > .panel,
+.app.map-preview-mode > .backdrop { display: none !important; }
+.app.map-preview-mode > .map { grid-column: 1; grid-row: 1; width: 100%; height: 100%; }
+.app.map-preview-mode .labels,
+.app.map-preview-mode .topbar,
+.app.map-preview-mode .blockbar,
+.app.map-preview-mode .rail,
+.app.map-preview-mode .camera-controls,
+.app.map-preview-mode .legend,
+.app.map-preview-mode .placecard,
+.app.map-preview-mode .outside-hint,
+.app.map-preview-mode .walkchip,
+.app.map-preview-mode .maperr { display: none !important; }
+.portal-features { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.portal-feature {
+  min-height: 84px; display: grid; align-content: center; justify-items: start; gap: 5px;
+  padding: 12px; border: 1px solid rgba(144, 171, 210, .16); border-radius: 13px;
+  background: linear-gradient(145deg, rgba(255, 255, 255, .07), rgba(255, 255, 255, .025));
+  color: #e8f1ff; text-align: left; transition: border-color .18s ease, background .18s ease, transform .18s ease, box-shadow .18s ease;
+}
+.portal-feature:hover { border-color: rgba(91, 174, 255, .58); background: rgba(49, 118, 206, .2); transform: translateY(-2px); box-shadow: 0 8px 18px rgba(36, 119, 213, .14); }
 .portal-feature b { font-size: 14px; }
-.portal-feature span { color: var(--ink-2); font-size: 11px; line-height: 1.4; }
-.portal-map-action { display: grid; gap: 6px; }
-.portal-map-action .map-entry-button { margin-top: 2px; }
+.portal-feature span { color: #9db1cd; font-size: 11px; line-height: 1.4; }
+.portal-map-action { display: grid; }
+.portal-home .map-entry-button { min-height: 48px; border-radius: 13px; border-color: #438fef; background: linear-gradient(135deg, #3986ed, #2765c5); box-shadow: 0 8px 18px rgba(35, 108, 222, .24); }
+.portal-home .map-entry-button:hover { background: linear-gradient(135deg, #4b9bff, #3477dc); }
+.portal-home .map-entry-status { color: #9db1cd; }
 .portal-view { width: min(1040px, 100%); align-content: start; max-height: 100%; overflow: auto; padding: 4px; }
 .portal-view-head { display: grid; gap: 8px; }
 .portal-view-head h2 { margin: 0; font: 800 24px var(--f-display); }
@@ -598,11 +647,21 @@ li[data-icon="end"] .ico { background: linear-gradient(135deg, #347fe8, #218eb8)
 <main class="map-entry" id="mapEntry">
   <section class="portal-home" id="portalHome" aria-labelledby="mapEntryTitle">
     <header class="portal-brand">
-      <img class="map-entry-logo" src="./assets/sjec-logo.jpg" alt="St Joseph Engineering College logo" width="76" height="76">
-      <span class="map-entry-eyebrow">St Joseph Engineering College</span>
-      <h1 class="map-entry-title" id="mapEntryTitle">SJEC Campus Navigator</h1>
-      <p class="portal-tagline">Your Campus. Your Guide. Everything Connected.</p>
+      <img class="map-entry-logo" src="./assets/sjec-logo.jpg" alt="St Joseph Engineering College logo" width="42" height="42">
+      <div class="portal-brand-copy">
+        <span class="map-entry-eyebrow">St Joseph Engineering College</span>
+        <h1 class="map-entry-title" id="mapEntryTitle">SJEC Campus Navigator</h1>
+      </div>
     </header>
+    <section class="portal-map-preview" aria-label="Campus map preview">
+      <div class="portal-map-viewport" id="mapPreviewViewport" role="application" aria-label="Interactive 3D campus map preview"></div>
+      <span class="portal-map-hint" aria-hidden="true">Drag to explore · Tap a building</span>
+      <div class="portal-map-caption" aria-hidden="true">
+        <span>CAMPUS MAP</span>
+        <b>St Joseph Engineering College</b>
+      </div>
+      <p class="portal-map-status" id="portalMapStatus" role="status" aria-live="polite"></p>
+    </section>
     <nav class="portal-features" aria-label="Campus services">
       <button class="portal-feature" type="button" data-portal-view="faculty">
         <b>Faculty Finder</b><span>Find verified faculty and cabin details</span>
@@ -618,8 +677,7 @@ li[data-icon="end"] .ico { background: linear-gradient(135deg, #347fe8, #218eb8)
       </button>
     </nav>
     <section class="portal-map-action" aria-label="Campus navigation">
-      <p class="map-entry-copy">Explore buildings, rooms and campus destinations in the existing 3D map.</p>
-      <button class="btn primary map-entry-button" id="openCampusMap" type="button">College Map Navigation</button>
+      <button class="btn primary map-entry-button" id="openCampusMap" type="button">Open College Map</button>
     </section>
     <p class="map-entry-status" id="mapEntryStatus" role="status" aria-live="polite"></p>
   </section>

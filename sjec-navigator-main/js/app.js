@@ -802,8 +802,8 @@
     let target = new THREE.Vector3(0, tY, 0);
     const narrow = mapEl.clientWidth < 600;
     const VW = B.view || {};
-    if (state.outside && OD && state.focusPoint) {
-      // outdoors on the route: close over the walker, seen from the south like the rest of the map
+    if (state.outside && OD && state.focusPoint && follow) {
+      // Only lock onto the start point after navigation begins.
       target = new THREE.Vector3(state.focusPoint[0] - CX, 0, -(state.focusPoint[1] - CY));
       const pos = target.clone().add(new THREE.Vector3(-0.2, 0.6, 1).normalize().multiplyScalar(narrow ? 100 : 80));
       frameCamera(target, pos, animate); return;
@@ -863,6 +863,28 @@
     }
     const pos = target.clone().add(dir.multiplyScalar(dist));
     frameCamera(target, pos, animate);
+  }
+
+  function frameCampusPreview() {
+    const blocks = B.blocks.filter((bk) => bk.indoor && Array.isArray(bk.rect));
+    if (!blocks.length) return;
+    const x0 = Math.min(...blocks.map((bk) => bk.rect[0]));
+    const y0 = Math.min(...blocks.map((bk) => bk.rect[1]));
+    const x1 = Math.max(...blocks.map((bk) => bk.rect[0] + bk.rect[2]));
+    const y1 = Math.max(...blocks.map((bk) => bk.rect[1] + bk.rect[3]));
+    const target = new THREE.Vector3((x0 + x1) / 2 - CX, 0, -((y0 + y1) / 2 - CY));
+    const direction = new THREE.Vector3(-0.35, 0.62, 1).normalize();
+    const distance = mapEl.clientWidth < 600 ? 195 : 185;
+
+    state.floor = 'G';
+    state.all = false;
+    state.outside = true;
+    state.focusBlock = null;
+    state.focusPoint = null;
+    cameraViewMode = 'front';
+    updateCameraViewButtons();
+    frameCamera(target, target.clone().add(direction.multiplyScalar(distance)));
+    requestRender();
   }
 
   // ---------- labels ----------
@@ -1768,6 +1790,7 @@
     closeDrawer() { if (isPhone()) openDrawer(false); },
     cancelNavigation,
     setCameraView,
+    showCampusPreview: frameCampusPreview,
     getRoute() { return { res: state.res, steps: state.steps, from: state.from, to: state.to }; },
     onRoute(cb) { routeListeners.push(cb); },
     showYou(pos, navigation) {
