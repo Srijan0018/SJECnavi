@@ -4,4 +4,5 @@
 /sjec-navigator-main/.env
 /sjec-navigator-main/.env.*
 !/sjec-navigator-main/.env.example
+/campus/
 __pycache__/

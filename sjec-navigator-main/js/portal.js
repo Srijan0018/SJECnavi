@@ -1,5 +1,6 @@
 import { foodMenu } from '../data/food-menu.js';
 import { foodPhotoCredits } from '../data/food-photo-credits.js';
+import { campusHubSections } from '../data/campus-hub.js';
 
 const FOOD_PHOTOS = {
   chai: new URL('../assets/food/photos/chai.jpg', import.meta.url).href,
@@ -570,31 +571,52 @@ const INCLUDED_FOOD_PHOTOS = new Map(
   function hubView() {
     view.append(header(
       'Campus Hub',
-      'Official campus updates and student services, in one place.'
+      'A sample campus feed for SJEC Mangaluru, with links to official college updates.'
     ));
     const tabs = make('div', 'portal-tabs');
-    const content = make('p', 'portal-empty');
-    const sections = {
-      events: ['Events & Workshops', 'No verified event feed is connected yet.'],
-      notices: ['Notices', 'No official notice feed is connected yet.'],
-      lost: ['Lost & Found', 'Lost-and-found reports need an approved, private reporting service before submissions can be accepted.'],
-      opportunities: ['Opportunities', 'No verified opportunities feed is connected yet.'],
-      timetable: ['Timetable', 'Personal timetables require an authenticated schedule source, which is not connected yet.'],
-    };
+    const content = make('section', 'hub-content');
+    content.setAttribute('aria-live', 'polite');
     const select = (key) => {
-      const [title, message] = sections[key];
-      content.textContent = `${title}: ${message}`;
+      const section = campusHubSections.find((item) => item.key === key);
+      if (!section) return;
+      content.replaceChildren();
+      const note = make(
+        'p',
+        'portal-empty hub-disclaimer',
+        section.demoOnly
+          ? 'Demo content only — these are not real listings or official schedules.'
+          : 'Sample feed based on SJEC public pages. Check the linked official source for current details.'
+      );
+      const cards = make('div', 'hub-cards');
+      section.items.forEach((item) => {
+        const card = make('article', 'hub-card');
+        const metadata = make('div', 'hub-card-meta');
+        if (item.date) metadata.append(make('span', 'hub-card-date', item.date));
+        if (section.demoOnly) metadata.append(make('span', 'hub-demo-badge', 'Demo'));
+        const title = make('h3', '', item.title);
+        const description = make('p', '', item.description);
+        card.append(metadata, title, description);
+        if (item.sourceUrl) {
+          const link = make('a', 'hub-source', 'View official SJEC source ↗');
+          link.href = item.sourceUrl;
+          link.target = '_blank';
+          link.rel = 'noopener noreferrer';
+          card.append(link);
+        }
+        cards.append(card);
+      });
+      content.append(note, cards);
       tabs.querySelectorAll('button').forEach((button) => {
         button.setAttribute('aria-pressed', button.dataset.section === key ? 'true' : 'false');
       });
     };
-    Object.entries(sections).forEach(([key, [title]]) => {
+    campusHubSections.forEach(({ key, title }) => {
       const button = actionButton(title, () => select(key));
       button.dataset.section = key;
       button.setAttribute('aria-pressed', 'false');
       tabs.append(button);
     });
-    select('events');
+    select(campusHubSections[0].key);
     view.append(tabs, content);
   }
 
