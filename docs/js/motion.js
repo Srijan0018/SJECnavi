@@ -145,7 +145,6 @@ function finishIntro() {
   const intro = document.getElementById('sjIntro');
   const root = document.documentElement;
   if (!intro) { root.classList.remove('sj-intro-on'); return; }
-  try { sessionStorage.setItem('sjIntroSeen', '1'); } catch (e) { /* private mode */ }
   const from = document.getElementById('sjIntroLogo');
   const target = document.querySelector('.portal-brand .map-entry-logo');
   const done = () => { root.classList.remove('sj-intro-on'); intro.remove(); };

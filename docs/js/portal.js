@@ -2,6 +2,9 @@ import { swapScreen, armReveals, skeletonCards } from './motion.js';
 import { foodMenu } from '../data/food-menu.js';
 import { foodPhotoCredits } from '../data/food-photo-credits.js';
 import { campusHubSections } from '../data/campus-hub.js';
+import { mountFinder } from './faculty/finder.js';
+import { mountHub } from './hub/hub.js';
+import { screenBar } from './screens/ui.js';
 import { mountCompanion } from './companion/ui.js';
 import { createKnowledge } from './companion/knowledge.js';
 
@@ -50,6 +53,7 @@ const INCLUDED_FOOD_PHOTOS = new Map(
 
 (function () {
   const home = document.getElementById('portalHome');
+  const entryEl = document.getElementById('mapEntry');
   const view = document.getElementById('portalView');
   const supabaseUrl = (import.meta.env.VITE_SUPABASE_URL || '').replace(/\/$/, '');
   const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY || '';
@@ -66,16 +70,27 @@ const INCLUDED_FOOD_PHOTOS = new Map(
   };
 
   function header(title, description) {
-    const result = make('header', 'portal-view-head');
-    const back = make('button', 'btn portal-back', '← Back to SJECnav');
-    back.type = 'button';
-    back.addEventListener('click', showHome);
-    result.append(back, make('h2', '', title), make('p', '', description));
-    return result;
+    return screenBar({ title, sub: description, onBack: goBack });
   }
 
   function openMap() {
     document.getElementById('openCampusMap').click();
+  }
+
+  // Open the map, set the destination and, when the browser allows, start from the visitor's GPS position.
+  function navigateTo(placeId, { fromMyLocation = true } = {}) {
+    openMap();
+    const startedAt = Date.now();
+    const attempt = () => {
+      const nav = window.SJEC_NAV;
+      if (nav && nav.mapOpen && window.BlockNav) {
+        if (!window.BlockNav.byId.has(placeId)) return;
+        window.BlockNav.setDestination(placeId);
+        const locate = document.getElementById('locateBtn');
+        if (fromMyLocation && locate) locate.click();
+      } else if (Date.now() - startedAt < 10000) setTimeout(attempt, 150);
+    };
+    setTimeout(attempt, 250);
   }
 
   function actionButton(label, action) {
@@ -122,108 +137,23 @@ const INCLUDED_FOOD_PHOTOS = new Map(
     }
   }
 
-  async function facultyView() {
-    view.replaceChildren();
-    view.append(header(
-      'Faculty Finder',
-      'Search the SJEC directory, open official profiles, or look up additional public details on Google.'
-    ));
-    const controls = make('div', 'portal-staff-controls');
-    const search = make('input');
-    search.type = 'search';
-    search.placeholder = 'Search by name, role or department';
-    search.setAttribute('aria-label', 'Search by name, role or department');
-    const type = make('select', 'portal-filter');
-    type.setAttribute('aria-label', 'Filter by staff category');
-    [['all', 'Teaching & support'], ['teaching', 'Teaching'], ['support', 'Support']].forEach(([value, label]) => {
-      const option = make('option', '', label);
-      option.value = value;
-      type.append(option);
+  async function loadStaffProfiles() {
+    // Optional extra details (email, qualification...) collected from the college's profile pages by tools/import_sjec_staff.py --profiles
+    const response = await fetch(`${import.meta.env.BASE_URL}data/staff-profiles.json`);
+    if (!response.ok) return {};
+    const snapshot = await response.json();
+    return snapshot.profiles || {};
+  }
+
+  function facultyView() {
+    mountFinder(view, {
+      onBack: goBack,
+      loadDirectory: loadStaffDirectory,
+      loadProfiles: loadStaffProfiles,
+      lookupPlace: (id) => (window.BlockNav && window.BlockNav.byId ? window.BlockNav.byId.get(id) || null : null),
+      navigateTo,
+      openMap,
     });
-    const department = make('select', 'portal-filter');
-    department.setAttribute('aria-label', 'Filter by department');
-    const status = make('p', 'portal-empty', 'Loading the official directory…');
-    const resultCount = make('p', 'portal-result-count');
-    const results = make('div', 'portal-staff-results');
-    controls.append(search, type, department);
-    view.append(controls, status, resultCount, results);
-    results.append(...skeletonCards(6, 'portal-staff-card'));
-
-    try {
-      const directory = await loadStaffDirectory();
-      const records = directory.data;
-      const departments = [...new Set(records.map((record) => record.department))].sort((a, b) => a.localeCompare(b));
-      const allOption = make('option', '', 'All departments');
-      allOption.value = '';
-      department.append(allOption);
-      departments.forEach((name) => {
-        const option = make('option', '', name);
-        option.value = name;
-        department.append(option);
-      });
-
-      const renderResults = () => {
-        const query = search.value.trim().toLocaleLowerCase();
-        const matches = records.filter((record) => {
-          const matchesType = type.value === 'all' || record.category === type.value;
-          const matchesDepartment = !department.value || record.department === department.value;
-          const text = `${record.name} ${record.designation} ${record.department}`.toLocaleLowerCase();
-          return matchesType && matchesDepartment && (!query || text.includes(query));
-        });
-        matches.sort((a, b) => {
-          const categoryOrder = (a.category === 'teaching' ? 0 : 1) - (b.category === 'teaching' ? 0 : 1);
-          return categoryOrder || a.department.localeCompare(b.department) || a.name.localeCompare(b.name);
-        });
-        const visible = matches.slice(0, 60);
-        resultCount.textContent = matches.length > visible.length
-          ? `Showing ${visible.length} of ${matches.length} matching records. Refine your search to see others.`
-          : `${matches.length} matching records`;
-        results.replaceChildren();
-        visible.forEach((record) => {
-          const card = make('article', 'portal-staff-card');
-          const details = make('div', 'portal-staff-details');
-          details.append(
-            make('b', '', record.name),
-            make('span', '', record.designation),
-            make('span', 'portal-staff-department', record.department)
-          );
-          const links = make('div', 'portal-staff-links');
-          const source = record.profile_url || record.source_url;
-          if (source) {
-            const link = make('a', '', record.profile_url ? 'Official profile' : 'Official source');
-            link.href = source;
-            link.target = '_blank';
-            link.rel = 'noopener noreferrer';
-            links.append(link);
-          }
-          const google = new URL('https://www.google.com/search');
-          google.searchParams.set(
-            'q',
-            `${record.name} ${record.department} St Joseph Engineering College`
-          );
-          const googleLink = make('a', '', 'Google Search');
-          googleLink.href = google.href;
-          googleLink.target = '_blank';
-          googleLink.rel = 'noopener noreferrer';
-          googleLink.setAttribute('aria-label', `Search Google for ${record.name} at SJEC`);
-          links.append(googleLink);
-          card.append(details, links);
-          results.append(card);
-        });
-        if (matches.length === 0) results.append(make('p', 'portal-empty', 'No staff records match these filters.'));
-      };
-      search.addEventListener('input', renderResults);
-      type.addEventListener('change', renderResults);
-      department.addEventListener('change', renderResults);
-      status.textContent = directory.source === 'database'
-        ? `Live Supabase directory · ${records.length} records · sourced from official SJEC pages.`
-        : `Official SJEC directory snapshot · retrieved ${new Date(directory.retrievedAt).toLocaleDateString()}. ${directory.error}`;
-      renderResults();
-    } catch (error) {
-      status.textContent = `Unable to load the staff directory: ${error.message}`;
-      resultCount.textContent = '';
-      results.replaceChildren();
-    }
   }
 
   const cart = new Map();
@@ -717,7 +647,7 @@ const INCLUDED_FOOD_PHOTOS = new Map(
           const chip = chips[index];
           if (chip) nav.scrollTo({ left: chip.offsetLeft - 16, behavior: prefersCalm() ? 'auto' : 'smooth' });
         });
-      }, { root: view, rootMargin: '-72px 0px -50% 0px', threshold: 0 });
+      }, { root: view, rootMargin: '-130px 0px -50% 0px', threshold: 0 });
       sectionNodes.forEach((node) => foodSpy.observe(node));
     }
 
@@ -812,68 +742,17 @@ const INCLUDED_FOOD_PHOTOS = new Map(
 
   function assistantView() {
     mountCompanion(view, {
-      onBack: showHome,
+      onBack: goBack,
       endpoint: companionEndpoint,
       headers: hasSupabase ? publicHeaders : {},
       knowledge: companionKnowledge,
       resolvePlace: (id) => (window.BlockNav && window.BlockNav.byId ? window.BlockNav.byId.get(id) || null : null),
-      showOnMap: (id) => {
-        openMap();
-        setTimeout(() => { if (window.BlockNav) window.BlockNav.setDestination(id); }, 400);
-      },
+      showOnMap: (id) => navigateTo(id, { fromMyLocation: false }),
     });
   }
 
   function hubView() {
-    view.append(header(
-      'Campus Hub',
-      'A sample campus feed for SJEC Mangaluru, with links to official college updates.'
-    ));
-    const tabs = make('div', 'portal-tabs');
-    const content = make('section', 'hub-content');
-    content.setAttribute('aria-live', 'polite');
-    const select = (key) => {
-      const section = campusHubSections.find((item) => item.key === key);
-      if (!section) return;
-      content.replaceChildren();
-      const note = make(
-        'p',
-        'portal-empty hub-disclaimer',
-        section.demoOnly
-          ? 'Demo content only — these are not real listings or official schedules.'
-          : 'Sample feed based on SJEC public pages. Check the linked official source for current details.'
-      );
-      const cards = make('div', 'hub-cards');
-      section.items.forEach((item) => {
-        const card = make('article', 'hub-card');
-        const metadata = make('div', 'hub-card-meta');
-        if (item.date) metadata.append(make('span', 'hub-card-date', item.date));
-        if (section.demoOnly) metadata.append(make('span', 'hub-demo-badge', 'Demo'));
-        const title = make('h3', '', item.title);
-        const description = make('p', '', item.description);
-        card.append(metadata, title, description);
-        if (item.sourceUrl) {
-          const link = make('a', 'hub-source', 'View official SJEC source ↗');
-          link.href = item.sourceUrl;
-          link.target = '_blank';
-          link.rel = 'noopener noreferrer';
-          card.append(link);
-        }
-        cards.append(card);
-      });
-      content.append(note, cards);
-      tabs.querySelectorAll('button').forEach((button) => {
-        button.setAttribute('aria-pressed', button.dataset.section === key ? 'true' : 'false');
-      });
-    };
-    campusHubSections.forEach(({ key, title }) => {
-      const button = actionButton(title, () => select(key));
-      button.dataset.section = key;
-      button.setAttribute('aria-pressed', 'false');
-      tabs.append(button);
-    });
-    select(campusHubSections[0].key);
-    view.append(tabs, content);
+    mountHub(view, { onBack: goBack });
   }
 
   const screens = {
@@ -887,22 +766,40 @@ const INCLUDED_FOOD_PHOTOS = new Map(
     swapScreen(() => {
       view.hidden = true;
       home.hidden = false;
+      entryEl.classList.remove('is-screen');
     }, home);
   }
 
+  // Back button (on screen, browser or phone) returns to the home; it never leaves the app.
+  function goBack() {
+    if (history.state && history.state.sj === 'screen') history.back();
+    else showHome();
+  }
+
+  function openScreen(key, fromPop) {
+    const render = screens[key];
+    if (!render) return;
+    if (!fromPop) { try { history.pushState({ sj: 'screen', key }, ''); } catch { /* ignore */ } }
+    swapScreen(() => {
+      armReveals();
+      home.hidden = true;
+      view.replaceChildren();
+      view.dataset.portalScreen = key;
+      entryEl.classList.add('is-screen');
+      render();
+      view.hidden = false;
+      view.scrollTop = 0;
+    }, view);
+  }
+
+  window.addEventListener('popstate', (event) => {
+    const state = event.state || {};
+    if (state.sj === 'map') return;
+    if (state.sj === 'screen') { if (view.hidden) openScreen(state.key, true); return; }
+    if (!view.hidden) showHome();
+  });
+
   document.querySelectorAll('[data-portal-view]').forEach((button) => {
-    button.addEventListener('click', () => {
-      const render = screens[button.dataset.portalView];
-      if (!render) return;
-      swapScreen(() => {
-        armReveals();
-        home.hidden = true;
-        view.replaceChildren();
-        view.dataset.portalScreen = button.dataset.portalView;
-        render();
-        view.hidden = false;
-        view.scrollTop = 0;
-      }, view);
-    });
+    button.addEventListener('click', () => openScreen(button.dataset.portalView));
   });
 })();
