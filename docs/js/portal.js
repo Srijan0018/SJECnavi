@@ -2,6 +2,8 @@ import { swapScreen, armReveals, skeletonCards } from './motion.js';
 import { foodMenu } from '../data/food-menu.js';
 import { foodPhotoCredits } from '../data/food-photo-credits.js';
 import { campusHubSections } from '../data/campus-hub.js';
+import { mountCompanion } from './companion/ui.js';
+import { createKnowledge } from './companion/knowledge.js';
 
 const FOOD_PHOTOS = {
   chai: new URL('../assets/food/thumbs/chai.jpg', import.meta.url).href,
@@ -796,33 +798,30 @@ const INCLUDED_FOOD_PHOTOS = new Map(
       checkout.open();
     });
   }
+  // AI Companion: the Gemini key never reaches the browser. Questions go to the companion-chat Supabase
+  // function (or VITE_COMPANION_ENDPOINT, e.g. tools/companion-dev-server.mjs while developing).
+  const companionEndpoint = import.meta.env.VITE_COMPANION_ENDPOINT
+    || (hasSupabase ? `${supabaseUrl}/functions/v1/companion-chat` : '');
+  const companionKnowledge = createKnowledge({
+    hubSections: campusHubSections,
+    foodMenu,
+    loadStaff: async () => (await loadStaffDirectory()).data,
+    getPlaces: () => (window.BlockNav && window.BlockNav.places) || [],
+    getDepartments: () => (window.SJEC_VOICE && window.SJEC_VOICE.departments) || {},
+  });
+
   function assistantView() {
-    view.append(header(
-      'AI Companion',
-      'Ask questions about campus services. Verified answers require a connected campus knowledge source.'
-    ));
-    const form = make('form', 'portal-form');
-    const prompt = make('textarea');
-    prompt.placeholder = 'Ask a campus question…';
-    prompt.setAttribute('aria-label', 'Ask a campus question');
-    const submit = make('button', 'btn primary', 'Ask');
-    submit.type = 'submit';
-    const status = make('p', 'portal-empty', 'The AI service is not configured. Questions will not receive generated answers yet.');
-    const suggestions = make('div', 'portal-suggestions');
-    ['Where is the library?', 'Find a faculty cabin', 'What is happening on campus?'].forEach((question) => {
-      const button = actionButton(question, () => { prompt.value = question; prompt.focus(); });
-      suggestions.append(button);
+    mountCompanion(view, {
+      onBack: showHome,
+      endpoint: companionEndpoint,
+      headers: hasSupabase ? publicHeaders : {},
+      knowledge: companionKnowledge,
+      resolvePlace: (id) => (window.BlockNav && window.BlockNav.byId ? window.BlockNav.byId.get(id) || null : null),
+      showOnMap: (id) => {
+        openMap();
+        setTimeout(() => { if (window.BlockNav) window.BlockNav.setDestination(id); }, 400);
+      },
     });
-    form.append(prompt, submit);
-    form.addEventListener('submit', (event) => {
-      event.preventDefault();
-      status.textContent = prompt.value.trim()
-        ? 'No AI response was generated because a verified campus assistant is not connected.'
-        : 'Enter a question or choose a suggestion.';
-    });
-    const actions = make('div', 'portal-screen-actions');
-    actions.append(actionButton('Use campus map voice search', openMap));
-    view.append(form, suggestions, status, actions);
   }
 
   function hubView() {
