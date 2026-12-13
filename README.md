@@ -3,6 +3,9 @@
 Indoor + outdoor navigation for St Joseph Engineering College. Open `index.html` through any
 web server (GitHub Pages works). Pick a start and destination, or tap a building on the 3D campus.
 
+GitHub Pages builds from `/docs`. Run `npm run build` from the repository root before publishing;
+the production site is written to `docs/` with relative asset paths.
+
 - Outdoor routes follow the real campus roads and footpaths (OpenStreetMap).
 - Inside: Academic Block I (LG, UG, 1, 2), Administrative Block (LG, UG, 1), Academic Block II (G, Mezzanine, 1 to 5)
   and Academic Block III (G to 7). The other buildings have their entrance for now.

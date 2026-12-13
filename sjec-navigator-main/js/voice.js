@@ -349,7 +349,8 @@
 
   // ------------------------------------------------------------------ read the directions out while walking
   let talk = false;
-  try { talk = localStorage.getItem('sjecTalk') === '1'; } catch (e) { /* ignore */ }
+  // spoken directions are on by default with navigation; the 🔊/🔈 button turns them off (remembered)
+  try { talk = localStorage.getItem('sjecTalk') !== '0'; } catch (e) { talk = true; }
   const wk = document.getElementById('wkText'), walkTop = document.querySelector('#walk .walk-btns');
   if (wk && walkTop) {
     const tb = document.createElement('button'); tb.type = 'button'; tb.className = 'btn'; tb.id = 'wkTalk';

@@ -146,7 +146,133 @@ window.NavGraph = (function () {
       }
     });
 
-    return { nodes, adj, places, blockIds: new Set((B.blocks || []).map((block) => block.id)) };
+    const graph = { nodes, adj, places, blockIds: new Set((B.blocks || []).map((block) => block.id)), approaches: [] };
+    if (B.outdoorScene && B.approach) addApproaches(graph, B, B.approach);
+    return graph;
+  }
+
+  /*
+   * Places off the mapped paths.
+   * OpenStreetMap maps the campus roads and footpaths, but not the last few metres from a path to each building
+   * entrance or open-air place. Those places would otherwise be unreachable. Each one is joined to the nearest
+   * point of the main mapped network by a straight "approach" edge, but only when that line is short
+   * (B.approach.maxDistance) and crosses no building. Approach edges are kept separate (kind 'approach'), cost
+   * more than mapped paths so routes use the map wherever it exists, and are announced in the directions as
+   * "not on the map", so nothing is presented as a mapped path when it is not.
+   */
+  function componentsOf(g) {
+    const comp = new Map(); let count = 0;
+    g.nodes.forEach((n, id) => {
+      if (comp.has(id)) return;
+      const stack = [id]; comp.set(id, count);
+      while (stack.length) {
+        const u = stack.pop();
+        g.adj.get(u).forEach((e) => { if (!comp.has(e.to)) { comp.set(e.to, count); stack.push(e.to); } });
+      }
+      count++;
+    });
+    return comp;
+  }
+  function insidePoly(pt, poly) {
+    let c = false;
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      const [xi, yi] = poly[i], [xj, yj] = poly[j];
+      if ((yi > pt[1]) !== (yj > pt[1]) && pt[0] < (xj - xi) * (pt[1] - yi) / (yj - yi) + xi) c = !c;
+    }
+    return c;
+  }
+  function addApproaches(g, B, opts) {
+    const maxDistance = Number.isFinite(opts.maxDistance) ? opts.maxDistance : 45;
+    const penalty = Number.isFinite(opts.costFactor) ? opts.costFactor : 1.6;
+    const ground = B.floors.find((F) => F.code === 'G');
+    if (!ground) return;
+    const fi = B.floors.indexOf(ground);
+    const obstacles = (B.blocks || []).filter((b) => b.outline && b.outline.length > 2).map((b) => ({ id: b.id, poly: b.outline }));
+    // the straight line may not pass through any building; its own building only for the first few metres
+    // (an entrance point lies on or just inside its own outline)
+    const clear = (from, to, ownBlock) => {
+      const L = Math.hypot(to[0] - from[0], to[1] - from[1]), n = Math.max(2, Math.ceil(L / 0.5));
+      for (let k = 1; k < n; k++) {
+        const t = k / n, p = [from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t];
+        const fromDoor = Math.hypot(p[0] - from[0], p[1] - from[1]);
+        if (fromDoor < 1.0) continue;
+        if (obstacles.some((o) => !(o.id === ownBlock && fromDoor < 6) && insidePoly(p, o.poly))) return false;
+      }
+      return true;
+    };
+    // open-air places (a field, a court) may be further from a path than a building door
+    const reachOf = (n) => (n.ref && /^(outdoor|gate)$/.test(n.ref.type || '') ? Math.max(maxDistance, opts.maxOpenDistance || 90) : maxDistance);
+    let comp = componentsOf(g);
+    // the main network: the component holding the most mapped outdoor path nodes
+    const walkCount = new Map();
+    g.nodes.forEach((n, id) => { if (n.floor === 'G' && n.kind === 'corridor' && n.zone === 'walkway') walkCount.set(comp.get(id), (walkCount.get(comp.get(id)) || 0) + 1); });
+    let main = null, mainCount = 0;
+    walkCount.forEach((c, k) => { if (c > mainCount) { main = k; mainCount = c; } });
+    if (main === null) return;
+    // mapped path segments of the main network (each undirected edge once)
+    const segs = [];
+    g.adj.forEach((list, a) => {
+      const na = g.nodes.get(a);
+      if (na.floor !== 'G' || na.kind !== 'corridor' || na.zone !== 'walkway' || comp.get(a) !== main) return;
+      list.forEach((e) => {
+        const nb = g.nodes.get(e.to);
+        if (a < e.to && e.kind === 'walk' && nb.kind === 'corridor' && nb.zone === 'walkway') segs.push({ a, b: e.to, kind: e.kind, zone: e.zone });
+      });
+    });
+    const nearest = (pt, reach, ownBlock) => {
+      let best = null;
+      segs.forEach((s, k) => {
+        const A = g.nodes.get(s.a), Bn = g.nodes.get(s.b), p = projectOnSeg(pt, [A.x, A.y], [Bn.x, Bn.y]);
+        const d = Math.hypot(p.x - pt[0], p.y - pt[1]);
+        if (d <= reach && (!best || d < best.d) && clear(pt, [p.x, p.y], ownBlock)) best = { d, k, p };
+      });
+      return best;
+    };
+    const unlink = (a, b) => { g.adj.set(a, g.adj.get(a).filter((e) => e.to !== b)); g.adj.set(b, g.adj.get(b).filter((e) => e.to !== a)); };
+    const linkNodes = (a, b, distance, kind, zone, cost) => {
+      const e1 = { to: b, distance, kind, zone }, e2 = { to: a, distance, kind, zone };
+      if (Number.isFinite(cost)) { e1.cost = cost; e2.cost = cost; }
+      g.adj.get(a).push(e1); g.adj.get(b).push(e2);
+    };
+    const pointOn = (hit) => {
+      const s = segs[hit.k], A = g.nodes.get(s.a), Bn = g.nodes.get(s.b);
+      if (hit.p.t < 1e-3 || Math.hypot(hit.p.x - A.x, hit.p.y - A.y) < 0.05) return s.a;
+      if (hit.p.t > 1 - 1e-3 || Math.hypot(hit.p.x - Bn.x, hit.p.y - Bn.y) < 0.05) return s.b;
+      const id = `G:${hit.p.x.toFixed(2)},${hit.p.y.toFixed(2)}`;
+      if (!g.nodes.has(id)) {
+        g.nodes.set(id, { id, floor: 'G', fi, x: +hit.p.x.toFixed(2), y: +hit.p.y.toFixed(2), kind: 'corridor', zone: 'walkway' });
+        g.adj.set(id, []);
+      }
+      unlink(s.a, s.b);
+      linkNodes(s.a, id, dist(A, g.nodes.get(id)), s.kind, s.zone);
+      linkNodes(id, s.b, dist(g.nodes.get(id), Bn), s.kind, s.zone);
+      segs.splice(hit.k, 1, { a: s.a, b: id, kind: s.kind, zone: s.zone }, { a: id, b: s.b, kind: s.kind, zone: s.zone });
+      return id;
+    };
+    // sources: entrances and open-air places (door nodes of landmarks), then dead ends of stray mapped paths
+    const sources = new Map();
+    g.nodes.forEach((n, id) => {
+      if (n.floor !== 'G' || comp.get(id) === main) return;
+      const c = comp.get(id);
+      const isPlaceDoor = n.kind === 'door' && n.ref && n.ref.landmark;
+      const isDeadEnd = n.kind === 'corridor' && n.zone === 'walkway' && g.adj.get(id).length === 1;
+      if (!isPlaceDoor && !isDeadEnd) return;
+      if (!sources.has(c)) sources.set(c, { doors: [], ends: [] });
+      sources.get(c)[isPlaceDoor ? 'doors' : 'ends'].push(n);
+    });
+    sources.forEach(({ doors, ends }) => {
+      let linked = 0;
+      const join = (n) => {
+        const hit = nearest([n.x, n.y], reachOf(n), n.ref && n.ref.block);
+        if (!hit) return false;
+        const target = pointOn(hit), t = g.nodes.get(target), d = dist(n, t);
+        linkNodes(n.id, target, d, 'approach', null, d * penalty);
+        g.approaches.push({ from: n.id, to: target, distance: d, place: n.ref ? n.ref.name : null });
+        return true;
+      };
+      doors.forEach((n) => { if (join(n)) linked++; });
+      if (!linked) ends.some((n) => join(n));
+    });
   }
 
   // Dijkstra with options: {avoidStairs, avoidLifts}
@@ -170,7 +296,7 @@ window.NavGraph = (function () {
         if (opts.avoidStairs && e.kind === 'stairs') continue;
         if (opts.avoidLifts && e.kind === 'lift') continue;
         if (e.zone && g.blockIds && g.blockIds.has(e.zone) && !endpointBlocks.has(e.zone)) continue;
-        const nd = d + e.distance;
+        const nd = d + (Number.isFinite(e.cost) ? e.cost : e.distance);
         if (nd < (D.get(e.to) ?? Infinity)) {
           D.set(e.to, nd);
           prev.set(e.to, u);
@@ -188,8 +314,9 @@ window.NavGraph = (function () {
       c = prev.get(c);
       pathIds.unshift(c);
     }
-    const distance = D.get(to);
-    return { path: pathIds.map((id) => g.nodes.get(id)), edges, distance, cost: distance };
+    // distance = metres walked (sum of the edges); cost = what Dijkstra minimised (approach edges cost extra)
+    const distance = edges.reduce((metres, edge) => metres + edge.distance, 0);
+    return { path: pathIds.map((id) => g.nodes.get(id)), edges, distance, cost: D.get(target) };
   }
 
   function projectPath(path, position, opts = {}) {
@@ -381,6 +508,26 @@ window.NavGraph = (function () {
       const end = steps[steps.length - 1];
       if (end && last.ref && last.ref.block && end.icon === 'end') end.text = end.text.replace(/\.$/, ` (${blockName(last.ref.block)}, ${floorName(last.floor, last.ref.block)}).`);
     }
+    // stretches that are not on the map (approach edges): say so plainly, with a direction and distance,
+    // at the point of the route where they happen
+    (res.edges || []).forEach((edge) => {
+      if (edge.kind !== 'approach') return;
+      const ia = P.findIndex((n) => n.id === edge.from), ib = P.findIndex((n) => n.id === edge.to);
+      if (ia < 0 || ib < 0) return;
+      const a = P[Math.min(ia, ib)], b = P[Math.max(ia, ib)], k = Math.min(ia, ib);   // in walking order
+      const ang = Math.atan2(b.x - a.x, b.y - a.y) * 180 / Math.PI;                   // 0 = map north
+      const c8 = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'][((Math.round(ang / 45) % 8) + 8) % 8];
+      const named = (n) => n.kind === 'door' && n.ref && n.ref.name ? (rn(n.ref) || n.ref.name) : null;
+      const text = named(b)
+        ? `Leave the mapped path and walk about ${m(edge.distance)} ${c8} to ${named(b)}. (This stretch is not on the map.)`
+        : named(a)
+          ? `From ${named(a)}, walk about ${m(edge.distance)} ${c8} to the mapped campus path. (This stretch is not on the map.)`
+          : `Walk about ${m(edge.distance)} ${c8} to the next mapped path. (This stretch is not on the map.)`;
+      // after the last direction that starts at or before this point
+      let at = 0;
+      steps.forEach((st, i) => { const j = P.indexOf(st.at); if (j >= 0 && j <= k && st.icon !== 'end') at = i; });
+      steps.splice(Math.min(at + 1, steps.length - 1), 0, { icon: 'walk', text, floor: a.floor, at: a, unmapped: true });
+    });
     return steps;
   }
 
@@ -388,5 +535,9 @@ window.NavGraph = (function () {
     return res.edges.reduce((metres, edge) => metres + edge.distance, 0);
   }
 
-  return { build, route, projectPath, remainingPath, previousPath, directions, totalWalk };
+  function unmappedWalk(res) {
+    return (res.edges || []).reduce((metres, edge) => metres + (edge.kind === 'approach' ? edge.distance : 0), 0);
+  }
+
+  return { build, route, projectPath, remainingPath, previousPath, directions, totalWalk, unmappedWalk, componentsOf };
 })();

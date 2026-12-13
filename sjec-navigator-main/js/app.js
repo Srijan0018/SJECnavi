@@ -100,7 +100,7 @@
     alpha: true,
     powerPreference: 'high-performance'
   });
-  renderer.setPixelRatio(Math.min(1.5, window.devicePixelRatio || 1));
+  renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));   // sharp on full-HD and high-density screens
   mapEl.prepend(renderer.domElement);
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(42, 1, 0.5, 2000);
@@ -1065,10 +1065,18 @@
     if (CAMPUS_OD) {
       // outdoors: filmic tone mapping, blue sky light from above and warm bounce from the laterite ground
       // indoors the floor plan sits on the same daylight campus ground, so keep the same light, a touch brighter
-      renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = state.outside ? 1.0 : 1.15;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = state.outside ? 1.02 : 1.15;
+      // colour grade, matched to photographs of the campus: strong warm sun with real shade, muted walls, rich greens
+      renderer.domElement.style.filter = state.outside ? 'saturate(1.12) contrast(1.06)' : '';
+      // the campus has real terrain: indoors, lower the outdoor ground so the focused block's own ground sits at floor 0
+      if (OUT && OUT.baseOf) {
+        const fb = !state.outside && state.focusBlock ? (B.blocks || []).find((bk) => bk.id === state.focusBlock) : null;
+        OUT.group.position.y = fb && fb.osm ? -OUT.baseOf(fb.osm) : 0;
+      }
       scene.environment = scene.userData.env || null;
       sun.intensity = state.outside ? 0.2 : 0.55;
-      hemi.color.set(state.outside ? 0xd9efff : 0xffffff); hemi.groundColor.set(state.outside ? 0x879477 : 0x8899aa); hemi.intensity = state.outside ? 0.9 : 0.8;
+      hemi.color.set(state.outside ? 0xcfe3f4 : 0xffffff); hemi.groundColor.set(state.outside ? 0x6f7a55 : 0x8899aa); hemi.intensity = state.outside ? 0.5 : 0.8;
+      if (OUT && OUT.group.userData.key) OUT.group.userData.key.intensity = state.outside ? 2.0 : 1.2;
     }
     mapEl.classList.toggle('is-outside', !!(state.outside && B.blocks));
     $('floorcap').textContent = state.outside ? (BR.caption || 'SJEC Academic Block 3') : (fbn ? fbn.short + ' · ' : '') + (state.all ? 'All floors' : floorLabel(state.floor));
@@ -1261,7 +1269,7 @@
     $('cancelRoute').hidden = !(state.from && state.to);
     if (state.from && state.to && !state.res) {
       $('empty').hidden = false;
-      $('empty').textContent = state.from.id === state.to.id ? 'You are already there.' : 'No connected mapped path was found with these options. Try allowing stairs or lifts; missing campus links and entrances need field verification.';
+      $('empty').textContent = state.from.id === state.to.id ? 'You are already there.' : 'No route was found with these options. Try allowing stairs or lifts. If it still fails, this place has no mapped path within reach in OpenStreetMap.';
     } else if (!state.res && state.from && !state.to && B.blocks) {
       showWhereTo();
     } else if (!state.res) {
@@ -1275,7 +1283,10 @@
     const secs = walk / 1.2 + (usedLift ? 40 + floorsMoved * 4 : 0) + (usedStairs ? floorsMoved * 15 : 0);
     $('sumMetres').textContent = `${Math.round(walk)} m`;
     const via = usedLift ? `via ${usedLift}` : usedStairs ? `via the ${usedStairs.toLowerCase()}` : 'same floor';
-    const mapNote = B.outdoorScene ? ' · illustrative map; verify paths and entrances on site' : '';
+    const offMap = NG.unmappedWalk ? NG.unmappedWalk(state.res) : 0;
+    const mapNote = B.outdoorScene
+      ? (offMap >= 1 ? ` · ${Math.round(offMap)} m of this route is not on the map (marked in the directions)` : ' · paths from OpenStreetMap; entrances not surveyed')
+      : '';
     $('sumMeta').textContent = `about ${Math.max(1, Math.round(secs / 60))} min · ${via}${mapNote}`;
     state.steps.forEach((s, i) => {
       const li = document.createElement('li');
@@ -1775,6 +1786,7 @@
   window.BlockNav = {
     graph: g, data: B, scene, places, byId, floorLabel,
     geoToLocal: (la, lo) => (B.geo ? geoToLocal(la, lo) : null),
+    demoPlacement: () => { try { return !!localStorage.getItem(ANCHOR_KEY); } catch (e) { return false; } },
     getState() { return { from: state.from, to: state.to, floor: state.floor }; },
     setStart(id) { const p = byId.get(fromUrlId(id)); if (p) { state.autoStart = false; fromBox.set(p); compute(); } },
     setDestination(id) { const p = byId.get(fromUrlId(id)); if (p) { toBox.set(p); compute(); } },
@@ -1978,7 +1990,7 @@
     if (gpsFix && !you.visible && (state.outside || state.floor === 'G') && gpsFix.near) {
       gpsDot.visible = true;
       const giG = fidx('G');
-      gpsMarkerTarget.set(gpsFix.x - CX, state.outside ? 1.2 : giG * gap() + 0.8, -(gpsFix.y - CY));
+      gpsMarkerTarget.set(gpsFix.x - CX, state.outside ? (OUT && OUT.groundZ ? OUT.groundZ(gpsFix.x, gpsFix.y) : 0) + 1.2 : giG * gap() + 0.8, -(gpsFix.y - CY));
       if (gpsMarkerMoving) {
         const progress = Math.min(1, (now - gpsMarkerStarted) / 320);
         const eased = progress * progress * (3 - 2 * progress);
@@ -2050,6 +2062,7 @@
   // ---------- campus: find the start point from the phone's location (like Google Maps) ----------
   const GEO = B.geo;
   const ANCHOR_KEY = 'cliniflow.gateAnchor';
+  if (/[?&]realgps=1\b/.test(location.search)) { try { localStorage.removeItem(ANCHOR_KEY); } catch (e) { /* ignore */ } }
   function anchor() {
     try { const a = JSON.parse(localStorage.getItem(ANCHOR_KEY) || 'null'); if (a && isFinite(a.lat) && isFinite(a.lng)) return Object.assign({}, GEO, a); } catch (e) { /* ignore */ }
     return GEO;
@@ -2085,7 +2098,7 @@
     gpsFix = near ? { x: L.x, y: L.y, acc: accuracy, near } : null;
     if (gpsFix) {
       const giG = fidx('G');
-      gpsMarkerTarget.set(L.x - CX, state.outside ? 1.2 : giG * gap() + 0.8, -(L.y - CY));
+      gpsMarkerTarget.set(L.x - CX, state.outside ? (OUT && OUT.groundZ ? OUT.groundZ(L.x, L.y) : 0) + 1.2 : giG * gap() + 0.8, -(L.y - CY));
       if (gpsDot.visible) {
         gpsMarkerFrom.copy(gpsDot.position);
         gpsMarkerMoving = gpsMarkerFrom.distanceToSquared(gpsMarkerTarget) > 0.01;
@@ -2117,17 +2130,17 @@
       let best = ENTRANCES[0], bd = 1e12;
       ENTRANCES.forEach((e) => { const dd = Math.hypot(e.x - L.x, e.y - L.y); if (dd < bd) { bd = dd; best = e; } });
       const p = byId.get(best.id); if (p) { state.autoStart = false; fromBox.set(p); compute(); }
-      note(`📍 You're ${fmtDist(bd)} ${compass(L.x - cxm, L.y - cym)} of the hospital. Routes start at the nearest entrance: <b>${best.name}</b>. <button type="button" class="linkish" id="setGateHere">Demo: place the hospital around me</button>`);
+      note(`📍 You're ${fmtDist(bd)} ${compass(L.x - cxm, L.y - cym)} of the campus. Routes start at the nearest entrance: <b>${best.name}</b>. <button type="button" class="linkish" id="setGateHere">Demo only: place the campus around me</button>`);
     } else {
       state.autoStart = false; fromBox.set(byId.get((B.defaults || {}).from)); compute();
-      note(`You're ${fmtDist(L.dist)} from the hospital, so routes start at the Main Gate. <button type="button" class="linkish" id="setGateHere">Demo: place the hospital around me</button>`);
+      note(`You're ${fmtDist(L.dist)} from the campus, so routes start at the Main Gate. <button type="button" class="linkish" id="setGateHere">Demo only: place the campus around me</button>`);
     }
     const g = $('setGateHere');
     if (g) g.onclick = () => {
       try { localStorage.setItem(ANCHOR_KEY, JSON.stringify({ lat: la, lng: lo })); } catch (e) { /* ignore */ }
       lastAuto = null;
       useFix(pos, true);
-      note('📍 Done: the hospital is now placed so you stand at its Main Gate (on this phone). Walk around — the blue dot follows you.');
+      note('📍 Demo placement on: the campus is placed so you stand at its Main Gate (this phone only). GPS positions no longer match the real campus; reload with ?realgps=1 to undo.');
     };
   }
   function locateMe(auto) {

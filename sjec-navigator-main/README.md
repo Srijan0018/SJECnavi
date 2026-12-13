@@ -121,4 +121,120 @@ Rebuild after changing data:  `python tools/build_sjec_outdoor.py`  then  `npm r
 To re-trace the plans: put the Admin/AB-I plans PDF as `tools/plans/admin_ab1_plans.pdf` and the AB-II one as `tools/plans/ab2_plans.pdf`, then `cd tools/plans && python build_blocks.py`
 (needs `pdftotext`/`pdftoppm`, `pip install opencv-python shapely`) (it rewrites `tools/sjec_plans.json`).
 
+3D campus corrections (tools/refine_sjec_outdoor.js)
+- Roads and footpaths are drawn from the same OpenStreetMap ways the navigation uses, so routes run along the
+  drawn roads (the old road layer was up to 16 m off).
+- Traced from Esri World Imagery (georeferenced, about 0.5 m per pixel; `tools/sjec/traced_esri.json` keeps the
+  pixel and lon/lat coordinates): the canteen building near the highway (the Punjab National Bank branch's
+  official location falls inside it, so the bank and the stationery shop are now places inside that building,
+  not separate blocks), car parks (by the canteen, the north car park, the maintenance depot yard, the AB-I
+  forecourt), the AB-II / AB-IV and AB-II / AB-III link blocks, the lab sheds east of AB-IV, the shed by the
+  canteen car park, the sports ground outline, the AB-I basketball court and the Josarena amphitheatre
+  (stage just north-east of the chapel, seats facing east).
+- Rooftop solar arrays on AB-II (almost the whole roof), AB-III (rows on the roof), the AB-II / AB-III link and
+  the Administrative Block, as seen from above.
+- Colours: roofs are measured from the aerial image; walls follow the SJEC drone photo on sjec.ac.in (pale
+  olive-cream academic blocks) and the college's photo of the Administrative Block (sage-olive). Buildings
+  without a photo keep the campus palette.
+- Not verified on site: link-block heights, the use of the lab sheds and shed, and where the cafeteria is
+  (public sources say SJEC has a canteen, a cafeteria and a Lassi Corner; the map marks the canteen and the
+  Lassi Corner). Re-run: `npm run build:outdoor-refine` then `npm run build:campus-data`.
+
+Outdoor GPS navigation
+- Standard map guidance is the default: live position, route, distance, turn-by-turn directions and spoken
+  directions (🔊/🔈 turns speech off). AR is optional and only opens when you tap "AR (optional)"; the camera is
+  never requested otherwise.
+- Paths: routing uses the OpenStreetMap ways in `tools/sjec/sjec_real_highways.json` with OSM's own junctions
+  (`npm run build:campus-data`). The build checks that the OSM-to-map transform reproduces the drawn building
+  outlines (currently within 0.03 m).
+- Places OSM does not connect (building entrances, courts, fields) are joined to the nearest mapped path by a
+  short straight "approach" (at most 45 m, or 90 m for open-air places, never through a building). Approaches
+  cost more than mapped paths, and the directions and route summary say "not on the map" for them.
+  OSM-only buildings have estimated entrances (the outline point nearest a path); they are not surveyed.
+- Positioning (`js/gps-engine.js`): Kalman filter on every fix using the phone's reported accuracy, outlier and
+  speed rejection with automatic reset, footsteps between fixes, compass heading corrected by the GPS course,
+  and route matching that keeps progress continuous. Off route for 3 good fixes: the route is recalculated.
+- Accuracy is shown honestly: an estimated radius and level (Good ≤5 m, Fair ≤10 m, Weak ≤20 m, Poor), plus the
+  accuracy the phone reports. When GPS is weak the map follows your steps; when GPS or the compass is unreliable
+  in AR, the app offers to switch back to the map guidance.
+- Target: 90 % of outdoor position readings within 5 m. This has NOT been verified on campus. In simulation
+  (model in tests/outdoor-navigation.test.js: correlated GPS error and 4 % multipath jumps),
+  route-matched positions were within 5 m about 89 % of the time with typical phone GPS (±5 m) and 57 % with
+  poor GPS (±12 m), versus 67 % and 26 % for raw fixes. Field accuracy depends on the phone, sky view and trees.
+- Field test (optional): open the site with `?gpstest=1`; the walking card then has "Save GPS test log", which
+  downloads every raw fix with the filtered estimate and route match as JSON.
+- Known gap: the road ribbons drawn by the 3D scene come from an older OSM snapshot in `data/sjec_outdoor.js`
+  and sit up to ~16 m from the current OSM ways, so the blue route can run beside a drawn road. Re-running
+  `python tools/build_sjec_outdoor.py` (needs shapely) redraws the roads from the current OSM file.
+- "Demo only: place the campus around me" moves the campus to your GPS position on that phone; positions then do
+  not match the real campus. Open the site with `?realgps=1` to undo it.
+
 Campus building shapes and paths: © OpenStreetMap contributors, ODbL.
+
+### Terrain, roofs and amphitheatre (pass 3)
+
+- **Terrain:** a height map from SRTM 1-arc-second elevation (30 m cells, about ±5 m vertical), smoothed onto a 5 m grid (`OD.terrain`). Buildings, courts and car parks sit on level pads at their ground height (`base`). Roads, trees, the route line and the GPS marker follow the ground. Indoors, the outdoor scene is shifted so the open block's own ground is at floor 0.
+- **Roofs:** pitched roofs are generated from each building's own footprint (a distance-field hip roof), so a roof can no longer sit beside its walls. Detached OSM roof parts are kept only if they lie on their building (tested).
+- **Josarena:** cut into the slope. The stage is on the east, the terraces rise to the west, and the top kerb is flush with the surrounding ground.
+- **Volleyball court:** the fenced court north-east of the sports ground, traced from Esri imagery. It is a probable identification, not confirmed on site.
+- **Rendering:** pixel ratio up to 2 and brighter outdoor exposure (1.28).
+- **Ground fix (pass 4):** the terrain mesh had been facing downward, so it was never drawn and the far backdrop showed through as "ground". That made everything look like it floated. The mesh now faces up and is re-shaped in the app on a 1.25 m grid: level under every building, court, car park and the sports field, then blending into the natural slope over 8 m. Lawns and paving are laid over the slope rather than as flat sheets. Josarena is cut into the higher ground on its seat side, and its stage side eases down to the bowl floor. Roofs now have exact edges with an even 0.6 m overhang.
+- **Administrative Block (pass 5-6):** modelled from photographs of the building (Wikimedia Commons, 2012-13) and current aerial imagery. The central pavilion has a red-brown tile pyramid roof with deep eaves over a dark clerestory band, and a glazed lantern with its own small pyramid on top. Around it are two-storey sage-olive wings with a tiled roof skirt and a pale terrace carrying the solar panels. The entrance is a drive-through porch on the outline edge that faces the Main Gate (the north-west chamfer, where the campus access road arrives). It has a flat slab on square piers, projecting beam ends, the "ADMINISTRATIVE BLOCK" lintel, and above it two round columns beside the "ST JOSEPH ENGINEERING COLLEGE" box. The St Joseph statue (brown robe, holding the child) stands on a round island in front of the entrance, across the drive, as in the photographs. The mapped statue point lies inside AB-I's outline, and the mapped road loop runs partly through the Admin footprint, so the island is placed from the entrance: 6 m porch, 3.5 m drive, 5 m island. The forecourt is level with the porch. Outdoor colour grade: exposure 1.02, a warm 2.0 key sun, less sky fill (hemisphere 0.5, material environment 0.6), and a light saturation and contrast lift on the canvas, matched to the campus photographs.
+- **Not added, because nothing verifiable was found:** benches beside the basketball court, compound walls, and the cafeteria's location. Google Maps and Street View were used only to look and check, not as a data source.
+
+## Food menu redesign (College Canteen and Lassi Corner)
+
+Mobile-first layout in `css/food.css`, rendered by `foodView()` in `js/portal.js`. Ordering, cart, outlet rules and Supabase/Razorpay logic are unchanged.
+
+- Outlet picker is two photo tiles, each with its own accent (saffron for the canteen, rose for Lassi Corner). It shows the dish count and price range computed from the menu data.
+- A sticky section bar scrolls to each section and highlights the one you are in.
+- Item cards are rows on phones (photo, name, price, Add) and vertical photo cards from 640 px up. Add turns into a quantity stepper, and a floating cart bar appears once the cart has items. Adding items keeps the scroll position.
+- Veg / non-veg markers come from the dish name only. Dishes whose names do not say what is in them (pasta, French toast, club sandwiches, "of the day", combos) get no marker.
+- Photos are the existing Wikimedia Commons images with their credits. Card thumbnails (`assets/food/thumbs`, about 1.4 MB in total instead of 6.2 MB) are resized copies of `assets/food/photos`. If you add a dish photo, create its thumbnail too (the test checks this).
+- Reduced-motion is respected. Prices are still estimates and still not payable.
+
+### Food screen look (v2)
+
+The food screen has its own bright theme, scoped to `[data-portal-screen="food"]` in `css/food.css`, so other portal screens keep the dark navy look. Tangerine is the canteen accent and violet is the Lassi Corner accent. Added: search, a Veg filter, a fly-to-cart animation with a cart-bar bounce, a quantity-stepper pop, a Ken Burns effect on the selected outlet tile, cart rows with thumbnails, and an animated "payment verified" banner. Motion is switched off for reduced-motion settings.
+
+## AI Companion (Gemini, English / Hindi / Kannada)
+
+The Companion screen answers campus questions by text or voice in English, Hindi or Kannada only. It uses Google Gemini through a small Supabase Edge Function, so **the Gemini API key never reaches the browser**.
+
+```
+phone browser ──question + campus context──▶ companion-chat (Supabase function) ──▶ Gemini
+      ◀──────────── streamed text ◀──────────────────────┘      key lives only here
+```
+
+### Set it up (about 10 minutes)
+
+1. Create a key in Google AI Studio. Do not paste it into chat, the repo, `.env` or any `VITE_` variable.
+2. Store it as a function secret and deploy:
+   ```
+   supabase secrets set GEMINI_API_KEY=<your key> ALLOWED_ORIGINS=https://<your-site-origin>
+   supabase functions deploy companion-chat
+   ```
+   `ALLOWED_ORIGINS` is the same list the payment functions already use. Optional: `supabase secrets set GEMINI_MODEL=<model id>`. The default is the alias `gemini-flash-latest`; if Google rejects it for your key, set a model id from the AI Studio model list.
+3. Rebuild the site (`npm run build`). The browser finds the function at `<VITE_SUPABASE_URL>/functions/v1/companion-chat`. Set `VITE_COMPANION_ENDPOINT` only to point somewhere else.
+
+### Work on it locally without a key
+
+```
+node tools/companion-dev-server.mjs --mock      # canned en/hi/kn replies, no network
+GEMINI_API_KEY=... node tools/companion-dev-server.mjs   # real Gemini, key stays in your shell
+```
+Then put `VITE_COMPANION_ENDPOINT=http://127.0.0.1:8787/chat` in `.env.local`.
+
+### How it is built
+
+- `supabase/functions/_shared/companion-rules.js` and `companion-handler.js`: request checks, the system prompt (built on the server so the browser cannot change the rules), Gemini streaming, error codes, rate limit. Plain JS shared by Deno, Node and the browser.
+- `js/companion/core.js` (chat session and streaming), `knowledge.js` (picks only the facts a question needs: map places, food menu, campus hub, staff snapshot), `voice.js` (speech in and out), `strings.js` (all UI text in 3 languages), `ui.js` and `css/companion.css` (the screen).
+- Answers only use the supplied campus context. Food prices are labelled as estimates and DEMO hub items as samples. "Show on map" buttons only appear for place ids that exist on the map.
+- Tests: `tests/companion.test.js` (run `node --test`).
+
+### Limits to know about
+
+- Not tested against live Gemini yet. This was built and tested with a mocked stream, so run one real question after deploying.
+- Voice uses the browser's own speech recognition and speech synthesis. Recognition works in Chrome, Edge and Safari; Hindi and Kannada speech output needs a matching voice installed on the device (common on Android, often missing on desktops). The screen says so when a voice is missing. The campus-map voice search (`js/voice.js`) is separate and unchanged.
+- The rate limit (20 questions per 10 minutes per visitor) is kept in function memory, so it is best-effort. Set a spending cap on the Google key.
+- Chat history stays in the page only and is cleared by New chat or a reload.

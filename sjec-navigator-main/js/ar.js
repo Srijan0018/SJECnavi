@@ -17,6 +17,7 @@
     <div class="ar-top"><b id="arHead"></b><span id="arText"></span></div>
     <div class="ar-turn" id="arTurn" hidden></div>
     <div class="ar-note" id="arNote"></div>
+    <div class="ar-fallback" id="arFallback" hidden role="alert"><span id="arFallbackText"></span><button class="btn" id="arToMap" type="button">Use map guidance</button><button class="btn" id="arKeep" type="button">Keep AR</button></div>
     <div class="ar-bot">
       <button class="btn" id="arExit">Exit AR</button>
       <span id="arMeta"></span>
@@ -37,7 +38,11 @@
   .ar-note { position: absolute; left: 12px; right: 12px; bottom: calc(76px + env(safe-area-inset-bottom)); text-align: center; font-size: 13px; text-shadow: 0 1px 4px rgba(0,0,0,.8); }
   .ar-bot { position: absolute; left: 12px; right: 12px; bottom: max(12px, env(safe-area-inset-bottom)); display: flex; gap: 8px; align-items: center; justify-content: space-between; }
   .ar-bot .btn { background: rgba(255,255,255,.92); color: #13202e; border: 0; }
-  .ar-bot span { font-size: 13px; text-shadow: 0 1px 4px rgba(0,0,0,.8); }`;
+  .ar-bot span { font-size: 13px; text-shadow: 0 1px 4px rgba(0,0,0,.8); }
+  .ar-fallback { position: absolute; left: 12px; right: 12px; top: 50%; transform: translateY(-50%); display: grid; gap: 10px; padding: 14px; border-radius: 14px; background: rgba(14,22,32,.92); font-size: 15px; line-height: 1.4; text-align: center; }
+  .ar-fallback[hidden] { display: none; }
+  .ar-fallback .btn { background: rgba(255,255,255,.92); color: #13202e; border: 0; }
+  .ar-fallback #arKeep { background: transparent; color: #fff; border: 1px solid rgba(255,255,255,.4); }`;
   document.head.appendChild(css);
 
   // ---- 3D scene: you stand at the origin, eyes 1.5 m up; x = east, z = south (map north = -z) ----
@@ -74,7 +79,7 @@
   function onOrient(e) {
     if (e.alpha === null || e.alpha === undefined) return;
     let a = e.alpha;
-    if (typeof e.webkitCompassHeading === 'number' && !isNaN(e.webkitCompassHeading)) { a = 360 - e.webkitCompassHeading; S.abs = true; }   // iPhone: true heading
+    if (typeof e.webkitCompassHeading === 'number' && !isNaN(e.webkitCompassHeading)) { a = 360 - e.webkitCompassHeading; S.abs = true; S.compassAcc = typeof e.webkitCompassAccuracy === 'number' && e.webkitCompassAccuracy >= 0 ? e.webkitCompassAccuracy : undefined; }   // iPhone: true heading
     else if (e.absolute || e.type === 'deviceorientationabsolute') S.abs = true;
     else if (S.abs) return;   // keep the absolute source once we have one
     S.alpha = a; S.beta = e.beta || 0; S.gamma = e.gamma || 0;
@@ -148,12 +153,43 @@
     $('arHead').textContent = head ? head.textContent : '';
     $('arText').textContent = text ? text.textContent : '';
     $('arMeta').textContent = count ? count.textContent : '';
+    checkReliability(t);
     S.renderer.render(scene, cam);
   }
 
+  // AR is only as good as the position and the compass. When either is unreliable for a few seconds,
+  // offer the standard map guidance (which keeps working on steps and the directions list).
+  const R = { badSince: 0, dismissedUntil: 0, reason: '' };
+  function arProblem() {
+    const tr = TR(); if (!tr) return '';
+    const st = tr.state, here = tr.positionAt && tr.positionAt(st.d, st.stage);
+    const outdoors = here && here.floor === 'G' && !here.zone;
+    if (S.alpha === null) return 'This device has no compass reading, so AR arrows cannot be lined up with the real world.';
+    if (!S.abs && outdoors) return 'The compass is not giving a true-north reading, so AR arrows may point the wrong way.';
+    if (typeof S.compassAcc === 'number' && S.compassAcc > 30) return `The compass is unreliable right now (±${Math.round(S.compassAcc)}°). AR arrows may point the wrong way.`;
+    const g = tr.gps && tr.gps();
+    if (outdoors && g && g.status) {
+      const stale = g.ageMs !== null && g.ageMs > 15000;
+      if (g.error) return `${g.error} AR arrows may be in the wrong place.`;
+      if (stale || g.status.level === 'none') return 'No recent GPS fix, so AR arrows may be in the wrong place.';
+      if (g.status.level === 'poor' || g.status.level === 'low') return `GPS accuracy is only about ±${g.status.radius} m here, so AR arrows may be in the wrong place.`;
+    }
+    return '';
+  }
+  function checkReliability(t) {
+    const fb = $('arFallback');
+    if (performance.now() < R.dismissedUntil) { fb.hidden = true; return; }
+    const why = arProblem();
+    if (!why) { R.badSince = 0; fb.hidden = true; return; }
+    if (!R.badSince) R.badSince = performance.now();
+    if (performance.now() - R.badSince < 4000) return;
+    $('arFallbackText').textContent = `${why} The map guidance is more reliable here.`;
+    fb.hidden = false;
+  }
+
   async function open() {
-    const tr = TR(); if (!tr || !tr.state.on) { alert('Start walking first, then open AR.'); return; }
-    ov.hidden = false; S.on = true;
+    const tr = TR(); if (!tr || !tr.state.on) { const n = $('wkSensor'); if (n) n.textContent = 'Start navigation first; AR is an optional view on top of it.'; return; }
+    ov.hidden = false; S.on = true; R.badSince = 0; R.dismissedUntil = 0; $('arFallback').hidden = true;
     $('arNote').textContent = 'Hold the phone up in front of you. Arrows not along the corridor? Drag left or right to line them up.';
     if (!S.renderer) { S.renderer = new T3.WebGLRenderer({ canvas: $('arCanvas'), alpha: true, antialias: true }); S.renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1)); S.renderer.setClearColor(0x000000, 0); }
     try {
@@ -181,6 +217,8 @@
   ov.addEventListener('pointermove', (e) => { if (S.dragX === null) return; S.yawFix += (e.clientX - S.dragX) * 0.15; S.dragX = e.clientX; });
   ['pointerup', 'pointercancel', 'pointerleave'].forEach((n) => ov.addEventListener(n, () => { S.dragX = null; }));
   $('arExit').onclick = close;
+  $('arToMap').onclick = close;   // back to the standard map guidance, which never stopped
+  $('arKeep').onclick = () => { R.dismissedUntil = performance.now() + 60000; R.badSince = 0; $('arFallback').hidden = true; };
   $('arStep').onclick = () => { const tr = TR(); if (tr) tr.addSteps(1); };
   NAV.ar = { open, close };
   const btn = $('wkAR'); if (btn) btn.onclick = open;

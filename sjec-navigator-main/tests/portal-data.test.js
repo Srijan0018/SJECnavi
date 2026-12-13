@@ -22,6 +22,9 @@ test('food catalog contains the supplied outlets and every price remains estimat
     assert.equal(new URL(credit.source).hostname, 'commons.wikimedia.org');
     assert.equal(new URL(credit.licenseUrl).hostname, 'creativecommons.org');
     const image = readFileSync(new URL(`../assets/food/photos/${credit.photo}.jpg`, import.meta.url));
+    const thumb = readFileSync(new URL(`../assets/food/thumbs/${credit.photo}.jpg`, import.meta.url));
+    assert.deepEqual([...thumb.subarray(0, 2)], [0xff, 0xd8], `${credit.photo} has a JPEG menu thumbnail`);
+    assert.ok(thumb.length < image.length, `${credit.photo} thumbnail is smaller than the full photo`);
     assert.deepEqual([...image.subarray(0, 2)], [0xff, 0xd8], `${credit.photo} is a JPEG photo`);
   });
 });

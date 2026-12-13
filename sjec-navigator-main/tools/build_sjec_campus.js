@@ -2,7 +2,7 @@
  * Builds docs/data/sjec_campus.js: the whole SJEC campus as one navigable map.
  *  - Academic Block III: all floors from data/block3.js (same coordinates)
  *  - every other building: an entrance on the ground floor (floors can be added later)
- *  - outdoor paths: every road and footpath from data/sjec_outdoor.js (OpenStreetMap)
+ *  - outdoor paths: every walkable OpenStreetMap way in tools/sjec/sjec_real_highways.json, with OSM's own junctions
  *  - outdoor places: main gate, sports ground, Josarena, basketball court, parking
  * Run: npm run build:campus-data   (after tools/build_sjec_outdoor.py)
  */
@@ -33,9 +33,67 @@ const proj = (p, a, b) => {
 const centroid = (poly) => poly.reduce((s, p) => [s[0] + p[0] / poly.length, s[1] + p[1] / poly.length], [0, 0]);
 const inside = (pt, poly) => { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [xi, yi] = poly[i], [xj, yj] = poly[j]; if ((yi > pt[1]) !== (yj > pt[1]) && pt[0] < (xj - xi) * (pt[1] - yi) / (yj - yi) + xi) c = !c; } return c; };
 
-// ---------- outdoor walkways from the roads ----------
+// ---------- OpenStreetMap lon/lat -> campus metres ----------
+// The same transform tools/build_sjec_outdoor.py applies to the buildings: local equirectangular metres around
+// the campus, then the rotation/translation that lines the OSM Academic Block III footprint up with its plan.
+const polygonCentroid = (poly) => {
+  let area2 = 0, x = 0, y = 0;
+  for (let i = 0; i < poly.length; i++) {
+    const [ax, ay] = poly[i], [bx, by] = poly[(i + 1) % poly.length], cross = ax * by - bx * ay;
+    area2 += cross; x += (ax + bx) * cross; y += (ay + by) * cross;
+  }
+  return [x / (3 * area2), y / (3 * area2)];
+};
+const osmToLocal = (() => {
+  const fit = OD.fit;
+  if (!fit || !fit.origin) throw new Error('data/sjec_outdoor.js has no OSM fit; re-run tools/build_sjec_outdoor.py');
+  const [lon0, lat0] = fit.origin, KX = 111320 * Math.cos(lat0 * Math.PI / 180), KY = 110540;
+  const m = ([lon, lat]) => [(lon - lon0) * KX, (lat - lat0) * KY];
+  const rawBuildings = JSON.parse(fs.readFileSync(path.join(__dirname, 'sjec', 'sjec_real_buildings.json'), 'utf8')).features;
+  const ab3 = rawBuildings.find((f) => f.properties.id === 'bldg-ab3');
+  const ring = (g) => (g.type === 'Polygon' ? g.coordinates[0] : g.coordinates[0][0]);
+  const open = (r) => (r.length > 1 && r[0][0] === r[r.length - 1][0] && r[0][1] === r[r.length - 1][1] ? r.slice(0, -1) : r);
+  const [ox, oy] = fit.osmCentroid || polygonCentroid(open(ring(ab3.geometry)).map(m));
+  const [bx, by] = fit.block3Centroid || polygonCentroid(B3.outline);
+  const a = fit.rotateDeg * Math.PI / 180, cs = Math.cos(a), sn = Math.sin(a);
+  const T = (lonlat) => { const [x0, y0] = m(lonlat), x = x0 - ox, y = y0 - oy; return [x * cs - y * sn + bx, x * sn + y * cs + by]; };
+  // self-check: OSM building outlines must land on the outlines drawn by the 3D map
+  let worst = 0;
+  rawBuildings.forEach((f) => {
+    if (f.properties.id === 'bldg-main-gate') return;   // re-used as the canteen by build_sjec_outdoor.py
+    const drawn = OD.buildings.find((b) => b.id === f.properties.id && b.poly.length === open(ring(f.geometry)).length);
+    if (!drawn) return;
+    open(ring(f.geometry)).forEach((p, i) => { const q = T(p); worst = Math.max(worst, Math.hypot(q[0] - drawn.poly[i][0], q[1] - drawn.poly[i][1])); });
+  });
+  if (worst > 0.05) throw new Error(`OSM transform does not reproduce the drawn buildings (worst ${worst.toFixed(2)} m)`);
+  console.log(`OSM transform check: building outlines reproduced within ${worst.toFixed(3)} m`);
+  return T;
+})();
+
+// ---------- outdoor walkways: OpenStreetMap ways (tools/sjec/sjec_real_highways.json) ----------
+// Routing uses the OSM ways themselves, with their own shared nodes, so the path network keeps OSM's topology.
+// (The road ribbons drawn by the 3D scene come from data/sjec_outdoor.js and are left unchanged.)
 const walk = [];
-OD.roads.forEach((r) => { for (let i = 1; i < r.pts.length; i++) walk.push({ a: P(r.pts[i - 1]), b: P(r.pts[i]), zone: 'walkway' }); });
+const OSM_WAYS = JSON.parse(fs.readFileSync(path.join(__dirname, 'sjec', 'sjec_real_highways.json'), 'utf8')).features;
+const WALKABLE = new Set(['trunk', 'primary', 'secondary', 'tertiary', 'unclassified', 'residential', 'service', 'living_street', 'pedestrian', 'footway', 'path', 'steps', 'track', 'cycleway']);
+const [bx0, by0, bx1, by1] = OD.bounds, MARGIN = 80;
+const nearCampus = (p) => p[0] > bx0 - MARGIN && p[0] < bx1 + MARGIN && p[1] > by0 - MARGIN && p[1] < by1 + MARGIN;
+const osmPath = { ways: 0, segments: 0, metres: 0, skipped: [] };
+OSM_WAYS.forEach((f) => {
+  const pr = f.properties || {};
+  if (!f.geometry || f.geometry.type !== 'LineString' || !WALKABLE.has(pr.highway)) { osmPath.skipped.push(pr.osm_id); return; }
+  if (pr.foot === 'no' || pr.access === 'no' || pr.access === 'private') { osmPath.skipped.push(pr.osm_id); return; }
+  const pts = f.geometry.coordinates.map((c) => P(osmToLocal(c)));
+  let used = false;
+  for (let i = 1; i < pts.length; i++) {
+    if (!nearCampus(pts[i - 1]) && !nearCampus(pts[i])) continue;
+    const len = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+    if (len < 0.01) continue;
+    walk.push({ a: pts[i - 1], b: pts[i], zone: 'walkway', osm: pr.osm_id });
+    osmPath.segments++; osmPath.metres += len; used = true;
+  }
+  if (used) osmPath.ways++;
+});
 const roadSegs = walk.slice();
 function nearestOnRoads(pt, avoidPoly) {
   let best = null;
@@ -53,7 +111,7 @@ function linkToRoad(pt) {
 
 // ---------- blocks ----------
 const blocks = [];
-const SHORT = { 'bldg-ab1': 'AB-I', 'bldg-ab2': 'AB-II', 'bldg-ab3': 'AB-III', 'bldg-ab4': 'AB-IV', 'bldg-admin': 'Admin Block', 'bldg-chapel': 'St Pio Chapel', 'bldg-gents-hostel': 'Boys Hostel', 'bldg-girls-hostel': 'Girls Hostel', 'bldg-canteen': 'Food Court', 'bldg-canteen-main': 'Canteen', 'bldg-stationery': 'Stationery', 'bldg-hotel': 'Hotel', 'bldg-canara': 'Canara Bank & ATM', 'bldg-pnb': 'Punjab National Bank', 'bldg-mech-complex': 'Mechanical Dept', 'bldg-mech-workshop': 'Workshops', 'bldg-civil-south': 'Civil Labs', 'bldg-bethania': 'Bethania House', 'bldg-guesthouse': 'Guest House', 'bldg-parking-pavilion': 'Parking Pavilion', 'bldg-scholars-a': 'Staff Residence A', 'bldg-scholars-b': 'Staff Residence B', 'bldg-substation': 'Substation', 'bldg-depot': 'Maintenance Depot' };
+const SHORT = { 'bldg-ab1': 'AB-I', 'bldg-ab2': 'AB-II', 'bldg-ab3': 'AB-III', 'bldg-ab4': 'AB-IV', 'bldg-admin': 'Admin Block', 'bldg-chapel': 'St Pio Chapel', 'bldg-gents-hostel': 'Boys Hostel', 'bldg-girls-hostel': 'Girls Hostel', 'bldg-canteen': 'Lassi Corner', 'bldg-canteen-main': 'Canteen', 'bldg-stationery': 'Stationery', 'bldg-hotel': 'Hotel', 'bldg-canara': 'Canara Bank & ATM', 'bldg-pnb': 'Punjab National Bank', 'bldg-mech-complex': 'Mechanical Dept', 'bldg-mech-workshop': 'Workshops', 'bldg-civil-south': 'Civil Labs', 'bldg-bethania': 'Bethania House', 'bldg-guesthouse': 'Guest House', 'bldg-parking-pavilion': 'Parking Pavilion', 'bldg-scholars-a': 'Staff Residence A', 'bldg-scholars-b': 'Staff Residence B', 'bldg-substation': 'Substation', 'bldg-depot': 'Maintenance Depot' };
 const idOf = (bid) => bid.replace('bldg-', '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 const floorsG = { G: [], 1: [], 2: [], 3: [], 4: [], 5: [], 6: [], 7: [] };
 const corrBy = { G: [], 1: [], 2: [], 3: [], 4: [], 5: [], 6: [], 7: [] };
@@ -161,6 +219,7 @@ const gateGeo = (() => {
 // every other building: entrance on the side facing the nearest path
 OD.buildings.forEach((b) => {
   if (b.id === 'bldg-ab3' || b.id === 'bldg-main-gate' || Object.values(PLANS).some((pb) => pb.osm === b.id)) return;
+  if (b.link) return;   // link blocks between academic blocks are part of those blocks, not a separate destination
   const id = idOf(b.id), poly = b.poly;
   // the point of the outline closest to a road (or, for a few buildings, closest to the path people really use)
   const TOWARD = { 'bldg-stationery': [-225, 35], 'bldg-pnb': [-226, 49], 'bldg-hotel': gateDoor, 'bldg-canara': gateDoor };   // hotel and bank: cross the highway straight to the gate
@@ -181,6 +240,10 @@ OD.buildings.forEach((b) => {
   const xsb = poly.map((p) => p[0]), ysb = poly.map((p) => p[1]);
   blocks.push({ id, name: b.name, short: SHORT[b.id] || b.short, osm: b.id, indoor: false, floors: ['G'], rect: [Math.min(...xsb), Math.min(...ysb), Math.max(...xsb) - Math.min(...xsb), Math.max(...ysb) - Math.min(...ysb)], outline: poly.map(P) });
   floorsG.G.push({ id: `${id}-ENT`, name: `${SHORT[b.id] || b.name} entrance`, type: 'lobby', block: id, rect: [r2(ctr[0] - 1.5), r2(ctr[1] - 1.5), 3, 3], door, landmark: true });
+  // services inside this building (e.g. the Punjab National Bank branch in the canteen building): reached by its entrance
+  (b.contains || []).forEach((name, k) => {
+    floorsG.G.push({ id: `${id}-IN${k + 1}`, name: `${name} (in the ${SHORT[b.id] || b.name} building)`, type: 'lobby', block: id, rect: [r2(ctr[0] - 1), r2(ctr[1] - 1), 2, 2], door, landmark: true });
+  });
   if (!TOWARD[b.id]) linkToRoad(door);
 });
 
@@ -189,7 +252,7 @@ const gate = OD.buildings.find((b) => b.id === 'bldg-main-gate');
 const outdoor = [];
 if (gate) outdoor.push({ id: 'G-MAINGATE', name: 'Main Gate', type: 'gate', at: gate.gate ? gate.gate.at : centroid(gate.poly) });
 const gr = (t) => OD.grounds.find((g) => g.type === t || g.id === t);
-const pitch = gr('football_pitch'); if (pitch) outdoor.push({ id: 'G-GROUND', name: 'Sports Ground', type: 'outdoor', at: centroid(pitch.poly) });
+const pitch = gr('football_pitch') || gr('sports_ground'); if (pitch) outdoor.push({ id: 'G-GROUND', name: 'Sports Ground', type: 'outdoor', at: centroid(pitch.poly) });
 const bb = gr('basketball_court'); if (bb) outdoor.push({ id: 'G-BASKETBALL', name: 'Basketball Court', type: 'outdoor', at: centroid(bb.poly) });
 const vb = gr('volleyball_court'); if (vb) outdoor.push({ id: 'G-VOLLEYBALL', name: 'Volleyball Court', type: 'outdoor', at: centroid(vb.poly) });
 const sq = gr('plaza-student-square'); if (sq) outdoor.push({ id: 'G-SQUARE', name: 'Student Square', type: 'outdoor', at: centroid(sq.poly) });
@@ -322,7 +385,11 @@ const BUILDING = {
   brand: { eyebrow: 'St Joseph Engineering College', title: 'SJEC Campus Navigator', caption: 'SJEC Campus', qrBase: '' },
   view: { dist: 80, distNarrow: 105, allDist: 150 },
   blocks, floors, connectors, outline: B3.outline, corridors: [],
+  // Outdoor path data provenance, and how places off the mapped paths are reached (see js/graph.js).
+  paths: { source: 'OpenStreetMap (ODbL), tools/sjec/sjec_real_highways.json', ways: osmPath.ways, metres: Math.round(osmPath.metres) },
+  approach: { maxDistance: 45 },
 };
 fs.writeFileSync(path.join(DOCS, 'data', 'sjec_campus.js'), '/* SJEC campus navigation map, generated by tools/build_sjec_campus.js. Do not edit by hand:\n   change data/block3.js (Block III floors) or tools/build_sjec_outdoor.py (outside), then re-run. */\nwindow.BUILDING = ' + JSON.stringify(BUILDING) + ';\n');
+console.log(`OSM ways used ${osmPath.ways} (${Math.round(osmPath.metres)} m of path); skipped ${osmPath.skipped.length}`);
 console.log(`path network: ${noded.splits} crossings split, ${networkComponents.length} disconnected components retained`);
 console.log(`blocks ${blocks.length} (indoor: ${blocks.filter((b) => b.indoor).map((b) => b.short).join(', ')}), places on G ${floorsG.G.length}, path segments ${walk.length}`);

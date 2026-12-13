@@ -80,12 +80,14 @@
   }
 
   // ---------- tracking state ----------
+  let gpsWatch = null, lastStepT = 0;
   const T = { on: false, d: 0, stage: 0, steps: 0, holding: null, arrived: false, gotSensor: false, gps: false, wake: null };
 
   function reset() {
     const r = NAV.getRoute();
     route = buildRoute(r.res, r.steps);
     T.d = 0; T.stage = 0; T.steps = 0; T.holding = null; T.arrived = false; T.gps = false;
+    if (typeof G !== 'undefined') { G.match = null; G.offCount = 0; }
     $('walkBtn').hidden = !route;
     if (T.on && !route) stop();
     if (!T.on) NAV.showYou(null);
@@ -123,6 +125,13 @@
     C.heading = C.heading === null ? h : (C.heading + wrap(h - C.heading) * 0.3 + 360) % 360;
   }
   function onOrient(e) {
+    // true-north compass for the GPS engine (only absolute readings: the relative gyro stream has no north)
+    if (gpsH) {
+      let abs = null;
+      if (typeof e.webkitCompassHeading === 'number' && !isNaN(e.webkitCompassHeading)) abs = e.webkitCompassHeading;
+      else if (typeof e.alpha === 'number' && e.alpha !== null && (e.absolute || e.type === 'deviceorientationabsolute')) abs = headingFrom(e.alpha, e.beta, e.gamma);
+      if (abs !== null) gpsH.addCompass(abs - mapRotation(), Date.now());
+    }
     if (typeof e.webkitCompassHeading === 'number' && !isNaN(e.webkitCompassHeading)) return takeHeading(e.webkitCompassHeading, 'ios');
     if (typeof e.alpha !== 'number' || e.alpha === null) return;
     // the relative (gyro) stream is steadier indoors; the absolute one is a fallback
@@ -178,6 +187,7 @@
   function addSteps(n) {
     if (!T.on || !route) return;
     T.steps += n;                                   // always count, even while waiting at a lift
+    lastStepT = Date.now();
     try { const c = $('wkCount'); c.classList.remove('tick'); void c.offsetWidth; c.classList.add('tick'); } catch (e) { /* ignore */ }
     const dir = stepDirection();
     if (dir === -1) {
@@ -187,6 +197,10 @@
     }
     if (dir === 0 || T.arrived || T.holding) { render(); return; }
     T.d = T.d + n * stride;
+    if (gpsT && G.active) {
+      const h = gpsH.value(Date.now());
+      if (h) gpsT.addStep(n * stride, h.deg, Date.now());
+    }
     update(false);
   }
 
@@ -303,43 +317,111 @@
     }
   }
 
-  // ---------- GPS assist (outdoors / ground floor): a good fix moves the arrow along the route ----------
-  let gpsWatch = null;
+  // ---------- outdoor GPS navigation (js/gps-engine.js) ----------
+  // Every fix goes through the filter; a usable estimate is matched to the outdoor part of the route and
+  // moves you along it. Indoors, or when GPS is weak, the footstep counter carries on and the map stays in charge.
+  const SG = window.SJGPS;
+  const gpsT = SG ? SG.createTracker() : null, gpsH = SG ? SG.createHeading() : null;
+  const G = { active: false, match: null, offCount: 0, rerouteT: 0, status: SG ? SG.confidence(Infinity) : null, reported: null, lastFixT: 0, log: [], error: '' };
+  const mapRotation = () => (NAV.data.geo && NAV.data.geo.rotation) || 0;
+  const outdoorN = (n) => !blockOfN(n);
+  function outdoorSegs() {
+    return route ? route.segs.filter((sg) => sg.stage === T.stage && sg.a.floor === 'G' && (outdoorN(sg.a) || outdoorN(sg.b))) : [];
+  }
+  function gpsStatus() {
+    return { status: G.status, reported: G.reported, active: G.active, error: G.error, ageMs: G.lastFixT ? Date.now() - G.lastFixT : null, heading: gpsH ? gpsH.value(Date.now()) : null, stats: gpsT ? Object.assign({}, gpsT.stats) : null };
+  }
+  function paintGps() {
+    const el = $('wkGps');
+    if (!el) return;
+    el.hidden = !T.on;
+    const st = G.status;
+    if (!st) { el.textContent = 'GPS engine unavailable'; return; }
+    const stale = G.lastFixT && Date.now() - G.lastFixT > 15000;
+    el.dataset.level = G.error ? 'none' : stale ? 'poor' : st.level;
+    const text = G.error
+      ? G.error
+      : st.level === 'none'
+        ? 'Waiting for GPS…'
+        : `GPS ±${st.radius} m · ${stale ? 'no recent fix' : st.label}${G.reported !== null ? ` (phone reports ±${Math.round(G.reported)} m)` : ''}`;
+    const demo = NAV.demoPlacement && NAV.demoPlacement();
+    $('wkGpsText').textContent = demo ? `Demo placement on (not real campus positions) · ${text}` : text;
+    const s = gpsT && gpsT.stats;
+    el.title = 'Estimated from your phone\'s reported accuracy and the route; it has not been measured on site.'
+      + (s && s.fixes ? ` This walk: ${s.fixes} fixes, ${Math.round(100 * s.reportedWithin5 / s.fixes)}% reported within 5 m, ${s.rejected} rejected as unreliable.` : '');
+    const chip = $('wcGps');
+    if (chip) { chip.hidden = !T.on || !!G.error || st.level === 'none'; chip.dataset.level = el.dataset.level; chip.textContent = st.radius !== null ? `±${st.radius} m` : ''; }
+  }
+
   function onGps(pos) {
-    if (!T.on || !route || !NAV.geoToLocal) return;
-    const acc = pos.coords.accuracy;
-    const L = NAV.geoToLocal(pos.coords.latitude, pos.coords.longitude);
+    if (!T.on || !gpsT || !NAV.geoToLocal) return;
+    const now = Date.now(), c = pos.coords;
+    const L = NAV.geoToLocal(c.latitude, c.longitude);
     if (!L) return;
-    if (acc > 30) { if (!T.gotSensor) $('wkSensor').textContent = `GPS weak (±${Math.round(acc)} m) — counting steps`; return; }
-    // project onto the walking segments of the current stage that are on the ground floor
-    let best = null;
-    route.segs.filter((sg) => sg.stage === T.stage && sg.a.floor === 'G').forEach((sg) => {
-      const dx = sg.b.x - sg.a.x, dy = sg.b.y - sg.a.y, t = Math.max(0, Math.min(1, ((L.x - sg.a.x) * dx + (L.y - sg.a.y) * dy) / (sg.len * sg.len)));
-      const px = sg.a.x + dx * t, py = sg.a.y + dy * t, off = Math.hypot(L.x - px, L.y - py);
-      if (!best || off < best.off) best = { off, d: sg.d0 + t * sg.len };
-    });
-    if (!best) return;
-    if (best.off > acc + 12) {
-      const maxSnap = Math.min(20, Math.max(8, acc + 4));
-      const rerouted = NAV.setPosition({ floor: 'G', x: L.x, y: L.y, maxDistance: maxSnap });
-      if (rerouted) {
-        T.gps = true;
-        $('wkSensor').textContent = `Off route; recalculating from the nearest mapped path (±${Math.round(acc)} m)`;
-      }
+    G.error = ''; G.lastFixT = now; G.reported = c.accuracy;
+    const out = gpsT.ingest({ x: L.x, y: L.y, acc: c.accuracy, t: now });
+    if (typeof c.heading === 'number' && isFinite(c.heading)) gpsH.addCourse(c.heading - mapRotation(), c.speed, now);
+    const est = out.estimate;
+    G.status = SG.confidence(est ? est.radius : Infinity, c.accuracy);
+    if (G.log.length < 5000) G.log.push({ t: now, lat: c.latitude, lng: c.longitude, acc: c.accuracy, speed: c.speed, heading: c.heading, x: +L.x.toFixed(2), y: +L.y.toFixed(2), accepted: out.accepted, reason: out.reason, ex: est && +est.x.toFixed(2), ey: est && +est.y.toFixed(2), radius: est && +est.radius.toFixed(2), d: null, off: null });
+    paintGps();
+    if (!route || !out.accepted || !est) return;
+    if (!G.status.usable) {
+      if (!T.gotSensor || G.active) $('wkSensor').textContent = `GPS is weak here (±${G.status.radius} m): the map follows your steps. Check the directions list.`;
+      G.active = false;
       return;
     }
-    T.gps = true;
-    T.d = Math.max(stageStart(), best.d); T.holding = null;
-    $('wkSensor').textContent = `GPS ±${Math.round(acc)} m${T.gotSensor ? ' + steps' : ''}`;
+    const segs = outdoorSegs();
+    if (!segs.length) { $('wkSensor').textContent = 'Indoors: following your steps.'; G.active = false; return; }
+    gpsT.setMoving(now - lastStepT < 2500 || !T.gotSensor);
+    const m = SG.matchRoute(segs, est, G.match || { d: T.d, t: now - 1000 }, now);
+    if (!m) return;
+    const entry = G.log[G.log.length - 1]; entry.d = +m.d.toFixed(2); entry.off = +m.off.toFixed(2);
+    const offLimit = Math.max(15, 2 * est.radius);
+    if (m.off > offLimit) {
+      G.offCount++;
+      if (!(G.offNoteUntil > now)) $('wkSensor').textContent = `You seem to be ${Math.round(m.off)} m from the route (GPS ±${G.status.radius} m).`;
+      if (G.offCount >= 3 && est.radius <= 15 && now - G.rerouteT > 8000) {
+        G.rerouteT = now; G.offCount = 0; G.match = null;
+        const reach = Math.max(30, 3 * est.radius);
+        const rerouted = NAV.setPosition({ floor: 'G', x: est.x, y: est.y, maxDistance: reach });
+        G.offNote = rerouted
+          ? `Off route: recalculated from your position (GPS ±${G.status.radius} m).`
+          : `Off route, and no mapped path within ${Math.round(reach)} m of you. Head back to the route shown on the map.`;
+        $('wkSensor').textContent = G.offNote;
+        G.offNoteUntil = now + 6000;
+        return;
+      }
+      if (G.offNoteUntil > now) $('wkSensor').textContent = G.offNote;
+      return;
+    }
+    G.offCount = 0; G.match = { d: m.d, t: now }; G.active = true; T.gps = true;
+    // trust GPS more when it is good; blend with the footstep estimate when it is only fair
+    const w = Math.max(0.35, Math.min(1, 6 / Math.max(1, est.radius)));
+    let target = Math.max(stageStart(), m.d);
+    // last floor of the route and GPS puts you within a few metres of the end: you have arrived
+    const finalStage = T.stage === route.stops.length;
+    if (finalStage && route.total - target <= Math.max(4, 0.8 * est.radius)) target = route.total;
+    T.d = T.arrived && target >= T.d ? T.d : target === route.total ? target : T.d + (target - T.d) * w;
+    T.holding = null;
+    $('wkSensor').textContent = `Following GPS (±${G.status.radius} m)${T.gotSensor ? ' and your steps' : ''}`;
     update(false);
   }
 
   function onGpsError(error) {
     if (!T.on) return;
-    const message = error && error.code === 1
-      ? 'Location permission denied — step tracking will continue.'
-      : 'GPS unavailable — step tracking will continue.';
-    $('wkSensor').textContent = message;
+    G.active = false;
+    G.error = error && error.code === 1
+      ? 'Location permission denied: following your steps on the map.'
+      : error && error.code === 3 ? 'GPS is taking long to respond: following your steps.' : 'GPS unavailable: following your steps.';
+    $('wkSensor').textContent = G.error;
+    paintGps();
+  }
+  function downloadGpsLog() {
+    const blob = new Blob([JSON.stringify({ app: 'SJECnav', note: 'Raw phone GPS fixes with the filtered estimate and route match. Accuracy values are as reported by the phone.', geo: NAV.data.geo, fixes: G.log }, null, 1)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = `sjecnav-gps-log-${new Date().toISOString().replace(/[:.]/g, '-')}.json`;
+    document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 0);
   }
 
   async function start() {
@@ -372,14 +454,20 @@
     NAV.setFollow(true);
     reset();
     update(true);
+    if (gpsT) { gpsT.reset(); gpsH.reset(); }
+    G.active = false; G.match = null; G.offCount = 0; G.error = ''; G.lastFixT = 0; G.reported = null; G.log = [];
+    G.status = SG ? SG.confidence(Infinity) : null;
     if (navigator.geolocation && NAV.geoToLocal && NAV.data.geo && window.isSecureContext) {
-      try { gpsWatch = navigator.geolocation.watchPosition(onGps, onGpsError, { enableHighAccuracy: true, maximumAge: 1000, timeout: 15000 }); }
+      try { gpsWatch = navigator.geolocation.watchPosition(onGps, onGpsError, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 }); }
       catch (e) { gpsWatch = null; onGpsError(e); }
     } else if (!window.isSecureContext) {
-      $('wkSensor').textContent = 'GPS needs a secure connection — step tracking will continue.';
+      G.error = 'GPS needs the https site: following your steps on the map.';
+      $('wkSensor').textContent = G.error;
     } else {
-      $('wkSensor').textContent = 'GPS is unavailable here — step tracking will continue.';
+      G.error = 'GPS is not available on this device: following your steps on the map.';
+      $('wkSensor').textContent = G.error;
     }
+    paintGps();
   }
 
   function stop() {
@@ -391,6 +479,7 @@
     window.removeEventListener('deviceorientation', onOrient);
     try { T.wake && T.wake.release(); } catch (e) { /* ignore */ }
     document.getElementById('panel').classList.remove('walking');
+    G.active = false; paintGps();
     $('walk').hidden = true; $('walkBtn').hidden = !route; $('walkChip').hidden = true;
     NAV.setFollow(false);
     NAV.showYou(idlePosition, idlePosition ? {
@@ -403,6 +492,12 @@
   }
 
   $('walkBtn').onclick = start;
+  const logBtn = $('wkGpsLog');
+  if (logBtn) {
+    logBtn.hidden = !/[?&]gpstest=1\b/.test(location.search);
+    logBtn.onclick = downloadGpsLog;
+  }
+  setInterval(() => { if (T.on) paintGps(); }, 5000);
   $('wkStop').onclick = NAV.cancelNavigation;
   $('wkFloor').onclick = passStop;
   $('wcFloor').onclick = passStop;
@@ -433,5 +528,5 @@
 
   NAV.onRoute(reset);
   reset();
-  window.BlockNav.tracking = { start, stop, addSteps, toggleDir, state: T, det, C, _seg: () => route && segsAround(), _bearing: bearingOf, route: () => route, positionAt: (d, s) => route && positionAt(d, s) };
+  window.BlockNav.tracking = { start, stop, addSteps, toggleDir, state: T, det, C, gps: gpsStatus, _onGps: onGps, _gpsLog: () => G.log, _seg: () => route && segsAround(), _bearing: bearingOf, route: () => route, positionAt: (d, s) => route && positionAt(d, s) };
 })();

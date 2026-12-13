@@ -1,43 +1,46 @@
+import { swapScreen, armReveals, skeletonCards } from './motion.js';
 import { foodMenu } from '../data/food-menu.js';
 import { foodPhotoCredits } from '../data/food-photo-credits.js';
 import { campusHubSections } from '../data/campus-hub.js';
+import { mountCompanion } from './companion/ui.js';
+import { createKnowledge } from './companion/knowledge.js';
 
 const FOOD_PHOTOS = {
-  chai: new URL('../assets/food/photos/chai.jpg', import.meta.url).href,
-  dosa: new URL('../assets/food/photos/dosa.jpg', import.meta.url).href,
-  chapati_curry: new URL('../assets/food/photos/chapati_curry.jpg', import.meta.url).href,
-  rice_plate: new URL('../assets/food/photos/rice_plate.jpg', import.meta.url).href,
-  thali: new URL('../assets/food/photos/thali.jpg', import.meta.url).href,
-  veg_biryani: new URL('../assets/food/photos/veg_biryani.jpg', import.meta.url).href,
-  egg_curry: new URL('../assets/food/photos/egg_curry.jpg', import.meta.url).href,
-  egg_biryani: new URL('../assets/food/photos/egg_biryani.jpg', import.meta.url).href,
-  chicken_curry_rice: new URL('../assets/food/photos/chicken_curry_rice.jpg', import.meta.url).href,
-  biryani: new URL('../assets/food/photos/biryani.jpg', import.meta.url).href,
-  cucumber_salad: new URL('../assets/food/photos/cucumber_salad.jpg', import.meta.url).href,
-  fried_rice: new URL('../assets/food/photos/fried_rice.jpg', import.meta.url).href,
-  gobi_manchurian: new URL('../assets/food/photos/gobi_manchurian.jpg', import.meta.url).href,
-  chilli_chicken: new URL('../assets/food/photos/chilli_chicken.jpg', import.meta.url).href,
-  chicken_kebab: new URL('../assets/food/photos/chicken_kebab.jpg', import.meta.url).href,
-  mango_lassi: new URL('../assets/food/photos/mango_lassi.jpg', import.meta.url).href,
-  sweet_lassi: new URL('../assets/food/photos/sweet_lassi.jpg', import.meta.url).href,
-  roohafza_lassi: new URL('../assets/food/photos/roohafza_lassi.jpg', import.meta.url).href,
-  lassi_variety: new URL('../assets/food/photos/lassi_variety.jpg', import.meta.url).href,
-  strawberry_lassi: new URL('../assets/food/photos/strawberry_lassi.jpg', import.meta.url).href,
-  dry_fruit_lassi: new URL('../assets/food/photos/dry_fruit_lassi.jpg', import.meta.url).href,
-  lassi_icecream: new URL('../assets/food/photos/lassi_icecream.jpg', import.meta.url).href,
-  banana_milkshake: new URL('../assets/food/photos/banana_milkshake.jpg', import.meta.url).href,
-  chocolate_milkshake: new URL('../assets/food/photos/chocolate_milkshake.jpg', import.meta.url).href,
-  iced_coffee: new URL('../assets/food/photos/iced_coffee.jpg', import.meta.url).href,
-  mojito: new URL('../assets/food/photos/mojito.jpg', import.meta.url).href,
-  fries: new URL('../assets/food/photos/fries.jpg', import.meta.url).href,
-  burger_fries: new URL('../assets/food/photos/burger_fries.jpg', import.meta.url).href,
-  nuggets: new URL('../assets/food/photos/nuggets.jpg', import.meta.url).href,
-  maggi: new URL('../assets/food/photos/maggi.jpg', import.meta.url).href,
-  grilled_sandwich: new URL('../assets/food/photos/grilled_sandwich.jpg', import.meta.url).href,
-  wrap: new URL('../assets/food/photos/wrap.jpg', import.meta.url).href,
-  pasta: new URL('../assets/food/photos/pasta.jpg', import.meta.url).href,
-  french_toast: new URL('../assets/food/photos/french_toast.jpg', import.meta.url).href,
-  samosa: new URL('../assets/food/photos/samosa.jpg', import.meta.url).href,
+  chai: new URL('../assets/food/thumbs/chai.jpg', import.meta.url).href,
+  dosa: new URL('../assets/food/thumbs/dosa.jpg', import.meta.url).href,
+  chapati_curry: new URL('../assets/food/thumbs/chapati_curry.jpg', import.meta.url).href,
+  rice_plate: new URL('../assets/food/thumbs/rice_plate.jpg', import.meta.url).href,
+  thali: new URL('../assets/food/thumbs/thali.jpg', import.meta.url).href,
+  veg_biryani: new URL('../assets/food/thumbs/veg_biryani.jpg', import.meta.url).href,
+  egg_curry: new URL('../assets/food/thumbs/egg_curry.jpg', import.meta.url).href,
+  egg_biryani: new URL('../assets/food/thumbs/egg_biryani.jpg', import.meta.url).href,
+  chicken_curry_rice: new URL('../assets/food/thumbs/chicken_curry_rice.jpg', import.meta.url).href,
+  biryani: new URL('../assets/food/thumbs/biryani.jpg', import.meta.url).href,
+  cucumber_salad: new URL('../assets/food/thumbs/cucumber_salad.jpg', import.meta.url).href,
+  fried_rice: new URL('../assets/food/thumbs/fried_rice.jpg', import.meta.url).href,
+  gobi_manchurian: new URL('../assets/food/thumbs/gobi_manchurian.jpg', import.meta.url).href,
+  chilli_chicken: new URL('../assets/food/thumbs/chilli_chicken.jpg', import.meta.url).href,
+  chicken_kebab: new URL('../assets/food/thumbs/chicken_kebab.jpg', import.meta.url).href,
+  mango_lassi: new URL('../assets/food/thumbs/mango_lassi.jpg', import.meta.url).href,
+  sweet_lassi: new URL('../assets/food/thumbs/sweet_lassi.jpg', import.meta.url).href,
+  roohafza_lassi: new URL('../assets/food/thumbs/roohafza_lassi.jpg', import.meta.url).href,
+  lassi_variety: new URL('../assets/food/thumbs/lassi_variety.jpg', import.meta.url).href,
+  strawberry_lassi: new URL('../assets/food/thumbs/strawberry_lassi.jpg', import.meta.url).href,
+  dry_fruit_lassi: new URL('../assets/food/thumbs/dry_fruit_lassi.jpg', import.meta.url).href,
+  lassi_icecream: new URL('../assets/food/thumbs/lassi_icecream.jpg', import.meta.url).href,
+  banana_milkshake: new URL('../assets/food/thumbs/banana_milkshake.jpg', import.meta.url).href,
+  chocolate_milkshake: new URL('../assets/food/thumbs/chocolate_milkshake.jpg', import.meta.url).href,
+  iced_coffee: new URL('../assets/food/thumbs/iced_coffee.jpg', import.meta.url).href,
+  mojito: new URL('../assets/food/thumbs/mojito.jpg', import.meta.url).href,
+  fries: new URL('../assets/food/thumbs/fries.jpg', import.meta.url).href,
+  burger_fries: new URL('../assets/food/thumbs/burger_fries.jpg', import.meta.url).href,
+  nuggets: new URL('../assets/food/thumbs/nuggets.jpg', import.meta.url).href,
+  maggi: new URL('../assets/food/thumbs/maggi.jpg', import.meta.url).href,
+  grilled_sandwich: new URL('../assets/food/thumbs/grilled_sandwich.jpg', import.meta.url).href,
+  wrap: new URL('../assets/food/thumbs/wrap.jpg', import.meta.url).href,
+  pasta: new URL('../assets/food/thumbs/pasta.jpg', import.meta.url).href,
+  french_toast: new URL('../assets/food/thumbs/french_toast.jpg', import.meta.url).href,
+  samosa: new URL('../assets/food/thumbs/samosa.jpg', import.meta.url).href,
 };
 const INCLUDED_FOOD_PHOTOS = new Map(
   foodMenu.flatMap((outlet) => outlet.sections.flatMap((section) =>
@@ -144,6 +147,7 @@ const INCLUDED_FOOD_PHOTOS = new Map(
     const results = make('div', 'portal-staff-results');
     controls.append(search, type, department);
     view.append(controls, status, resultCount, results);
+    results.append(...skeletonCards(6, 'portal-staff-card'));
 
     try {
       const directory = await loadStaffDirectory();
@@ -281,72 +285,283 @@ const INCLUDED_FOOD_PHOTOS = new Map(
     }
   }
 
-  function foodView() {
+  /* ---------- food menu helpers ---------- */
+  let foodSpy = null;
+  let foodCartWatch = null;
+  let lastTouched = null;
+  let barBump = false;
+  let barShown = false;
+  let foodQuery = '';
+  let foodVegOnly = false;
+  const loadedFoodImages = new Set();
+  const prefersCalm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const OUTLET_LOOK = {
+    'College Canteen': { acc: '#e8500f', hero: 'thali' },
+    'Lassi Corner': { acc: '#6d32e8', hero: 'lassi_variety' },
+  };
+  const outletLook = (name) => OUTLET_LOOK[name] || { acc: '#2563eb', hero: 'thali' };
+
+  function foodImage(key, alt) {
+    const src = FOOD_PHOTOS[key];
+    if (!src) return null;
+    const image = make('img', 'food-img');
+    image.src = src;
+    image.alt = alt;
+    image.decoding = 'async';
+    if (alt) image.loading = 'lazy';
+    if (loadedFoodImages.has(src)) image.classList.add('is-in');
+    else {
+      const done = () => { loadedFoodImages.add(src); image.classList.add('is-in'); };
+      image.addEventListener('load', done, { once: true });
+      image.addEventListener('error', () => image.remove(), { once: true });
+    }
+    return image;
+  }
+
+  // Marker is derived from the dish name only. Names that do not say what is in them
+  // (pasta, French toast, club sandwiches, "of the day" items, combos) get no marker.
+  function dietOf(name) {
+    const text = name.toLowerCase();
+    if (/rice item of the day|extra rice|extra chapati|value combos|french toast|pasta|club/.test(text)) return null;
+    const non = /chicken|egg|fish|mutton|prawn|kabab|kebab/.test(text);
+    const veg = /\bveg\b|paneer|aloo|mushroom|corn|gobi|cucumber|lassi|shake|coffee|tea\b|fries|maggi|mojito|crusher|cooler|soda|juice|dosa|kurma|salad|quesadilla/.test(text);
+    if (non && /\bveg\b|paneer|aloo|mushroom/.test(text) && /[(/]/.test(text)) return 'mixed';
+    if (non) return 'non';
+    return veg ? 'veg' : null;
+  }
+
+  function flyToCart(rect, src) {
+    if (prefersCalm() || !rect || !src) return;
+    const target = document.querySelector('.food-cartbar-count');
+    if (!target) return;
+    const to = target.getBoundingClientRect();
+    const ghost = document.createElement('img');
+    ghost.src = src;
+    ghost.alt = '';
+    ghost.setAttribute('aria-hidden', 'true');
+    Object.assign(ghost.style, {
+      position: 'fixed', left: `${rect.left}px`, top: `${rect.top}px`, width: `${rect.width}px`, height: `${rect.height}px`,
+      objectFit: 'cover', borderRadius: '18px', zIndex: '9999', pointerEvents: 'none', boxShadow: '0 12px 30px rgba(16,17,20,.35)',
+    });
+    document.body.append(ghost);
+    const dx = to.left + to.width / 2 - (rect.left + rect.width / 2);
+    const dy = to.top + to.height / 2 - (rect.top + rect.height / 2);
+    const scale = Math.max(0.08, to.width / rect.width);
+    const flight = ghost.animate([
+      { transform: 'translate(0,0) scale(1)', borderRadius: '18px', opacity: 1, offset: 0 },
+      { transform: `translate(${dx * 0.35}px, ${dy * 0.35 - 70}px) scale(.62) rotate(-6deg)`, opacity: 1, offset: 0.45 },
+      { transform: `translate(${dx}px, ${dy}px) scale(${scale})`, borderRadius: '50%', opacity: 0.25, offset: 1 },
+    ], { duration: 720, easing: 'cubic-bezier(.45,.05,.25,1)' });
+    flight.onfinish = flight.oncancel = () => ghost.remove();
+  }
+
+  function changeQty(item, outlet, delta, source) {
+    if (delta > 0 && [...cart.values()].some((cartItem) => cartItem.outletId !== outlet.id)) {
+      foodCartNotice = 'A single order can only contain items from one outlet. Remove the other outlet’s items first.';
+      foodView();
+      return;
+    }
+    const picture = source?.closest?.('.food-card')?.querySelector('.food-img');
+    const rect = delta > 0 && picture ? picture.getBoundingClientRect() : null;
+    const src = picture?.currentSrc || picture?.src;
+    const existing = cart.get(item.id);
+    const next = (existing?.quantity || 0) + delta;
+    if (next <= 0) cart.delete(item.id);
+    else if (next <= 25) cart.set(item.id, { ...item, outletId: outlet.id, outletName: outlet.name, quantity: next });
+    if (delta > 0) foodCartNotice = '';
+    lastTouched = item.id;
+    barBump = delta > 0 && Boolean(rect);
+    foodView();
+    if (rect) requestAnimationFrame(() => flyToCart(rect, src));
+  }
+
+  function applyFoodFilters(root) {
+    const query = foodQuery.trim().toLowerCase();
+    let visible = 0;
+    root.querySelectorAll('.food-section').forEach((section) => {
+      let shown = 0;
+      section.querySelectorAll('.food-card').forEach((card) => {
+        const match = (!query || card.dataset.name.includes(query)) && (!foodVegOnly || card.dataset.diet === 'veg');
+        card.hidden = !match;
+        if (match) shown += 1;
+      });
+      section.hidden = shown === 0;
+      const chip = root.querySelector(`.food-chip[data-target="${section.id}"]`);
+      if (chip) chip.hidden = shown === 0;
+      visible += shown;
+    });
+    const empty = root.querySelector('.food-empty');
+    if (empty) empty.hidden = visible !== 0;
+  }
+
+  function foodView(options) {
+    const opts = options && typeof options === 'object' && !(options instanceof Event) ? options : {};
+    const keepTop = opts.keepScroll === false || view.dataset.portalScreen !== 'food' ? 0 : view.scrollTop;
+    foodSpy?.disconnect();
+    foodCartWatch?.disconnect();
     view.replaceChildren();
     view.dataset.portalScreen = 'food';
     view.append(header(
       'Food Ordering',
-      'Browse the College Canteen and Lassi Corner menus. Estimated prices are not payable.'
+      'Pick from the College Canteen or Lassi Corner. Prices are estimates and cannot be paid online yet.'
     ));
-    const outletButtons = make('div', 'portal-outlets');
-    menuData.forEach((outlet) => {
-      const button = actionButton(outlet.name, () => {
-        selectedOutlet = outlet.id;
-        foodView();
-      });
-      button.setAttribute('aria-pressed', outlet.id === selectedOutlet ? 'true' : 'false');
-      outletButtons.append(button);
-    });
-
-    const menuList = make('div', 'portal-menu');
     const outlet = menuData.find((item) => item.id === selectedOutlet) || menuData[0];
     selectedOutlet = outlet.id;
+    const look = outletLook(outlet.name);
+    const countItems = (o) => o.sections.reduce((sum, section) => sum + section.items.length, 0);
+
+    const outletButtons = make('div', 'food-outlets');
+    outletButtons.setAttribute('role', 'group');
+    outletButtons.setAttribute('aria-label', 'Choose an outlet');
+    menuData.forEach((o) => {
+      const l = outletLook(o.name);
+      const tile = make('button', 'food-outlet');
+      tile.type = 'button';
+      tile.style.setProperty('--acc', l.acc);
+      tile.setAttribute('aria-pressed', o.id === selectedOutlet ? 'true' : 'false');
+      const art = foodImage(l.hero, '');
+      art.className = 'food-outlet-art';
+      tile.append(art, make('b', '', o.name), make('span', '', `${countItems(o)} dishes`));
+      tile.addEventListener('click', () => {
+        if (o.id === selectedOutlet) return;
+        selectedOutlet = o.id;
+        foodView({ keepScroll: false, swap: true });
+      });
+      outletButtons.append(tile);
+    });
+
+    const prices = outlet.sections.flatMap((section) => section.items.flatMap((item) =>
+      [...String(item.price).matchAll(/₹\s*(\d+)/g)].map((m) => Number(m[1]))));
+    const summary = make('p', 'food-summary');
+    summary.style.setProperty('--acc', look.acc);
+    summary.append(make('b', '', `${countItems(outlet)} dishes`));
+    if (prices.length) summary.append(make('span', '', `₹${Math.min(...prices)} – ₹${Math.max(...prices)}`));
+    if (outlet.sections.some((section) => section.items.some((item) => item.estimated))) {
+      summary.append(make('em', '', 'Estimated prices'));
+    }
+
+    const tools = make('div', 'food-tools');
+    tools.style.setProperty('--acc', look.acc);
+    const search = make('input', 'food-search');
+    search.type = 'search';
+    search.placeholder = 'Search dishes';
+    search.setAttribute('aria-label', `Search ${outlet.name}`);
+    search.autocomplete = 'off';
+    search.value = foodQuery;
+    const vegToggle = make('button', 'food-veg', 'Veg');
+    vegToggle.type = 'button';
+    vegToggle.setAttribute('aria-pressed', foodVegOnly ? 'true' : 'false');
+    vegToggle.setAttribute('aria-label', 'Show vegetarian dishes only');
+    tools.append(search, vegToggle);
+
+    const nav = make('nav', 'food-nav');
+    nav.setAttribute('aria-label', 'Menu sections');
+    nav.style.setProperty('--acc', look.acc);
+    const menuList = make('div', 'food-menu' + (opts.swap ? ' food-swap' : ''));
+    menuList.style.setProperty('--acc', look.acc);
+    const chips = [];
+    const sectionNodes = [];
     outlet.sections.forEach((section) => {
-      const group = make('section', 'portal-menu-section');
-      group.append(make('h3', '', section.name));
-      const productGrid = make('div', 'portal-menu-grid');
-      section.items.forEach((item) => {
-        const row = make('article', 'portal-menu-item');
-        const photo = FOOD_PHOTOS[item.photo];
-        if (photo) {
-          const image = make('img', 'portal-product-image');
-          image.src = photo;
-          image.alt = item.photoAlt || `${item.name}, representative photo`;
-          image.loading = 'lazy';
-          image.decoding = 'async';
-          row.append(image);
+      const [title, ...note] = String(section.name).split(' · ');
+      const group = make('section', 'food-section');
+      group.id = `food-${section.id}`;
+      const head = make('div', 'food-section-head');
+      head.append(make('h3', '', title));
+      if (note.length) head.append(make('span', 'food-section-note', note.join(' · ')));
+      head.append(make('small', '', `${section.items.length}`));
+      group.append(head);
+
+      const chip = make('button', 'food-chip', title);
+      chip.type = 'button';
+      chip.dataset.target = group.id;
+      chip.addEventListener('click', () => {
+        group.scrollIntoView({ behavior: prefersCalm() ? 'auto' : 'smooth', block: 'start' });
+      });
+      nav.append(chip);
+      chips.push(chip);
+      sectionNodes.push(group);
+
+      const productGrid = make('div', 'food-grid');
+      section.items.forEach((item, itemIndex) => {
+        const card = make('article', 'food-card');
+        card.dataset.name = item.name.toLowerCase();
+        card.dataset.diet = dietOf(item.name) || '';
+        card.style.setProperty('--i', String(Math.min(itemIndex, 10)));
+        if (lastTouched === item.id) card.classList.add('is-touched');
+        const qty = cart.get(item.id)?.quantity || 0;
+        if (qty) card.classList.add('in-cart');
+
+        const media = make('div', 'food-media');
+        const photo = foodImage(item.photo, item.photoAlt || `${item.name}, representative photo`);
+        if (photo) media.append(photo);
+        const diet = dietOf(item.name);
+        if (diet) {
+          const mark = make('span', `food-diet food-diet-${diet}`);
+          mark.setAttribute('role', 'img');
+          mark.setAttribute('aria-label', diet === 'veg' ? 'Vegetarian' : diet === 'non' ? 'Non-vegetarian' : 'Veg and non-veg options');
+          media.append(mark);
         }
-        const description = make('div', 'portal-menu-description');
-        const price = make('div', 'portal-price-row');
-        description.append(
-          make('b', '', item.name),
-          price
-        );
-        price.append(make('span', 'portal-menu-price', item.price));
-        if (item.estimated) price.append(make('span', 'portal-estimated-badge', 'est.'));
-        const add = actionButton('Add to cart', () => {
-          if ([...cart.values()].some((cartItem) => cartItem.outletId !== outlet.id)) {
-            foodCartNotice = 'A single order can only contain items from one outlet. Remove the other outlet’s items first.';
-            foodView();
-            return;
-          }
-          const existing = cart.get(item.id);
-          cart.set(item.id, {
-            ...item,
-            outletId: outlet.id,
-            outletName: outlet.name,
-            quantity: (existing?.quantity || 0) + 1,
-          });
-          foodCartNotice = '';
-          foodView();
-        });
-        add.classList.add('portal-add-button', 'primary');
-        add.setAttribute('aria-label', `Add ${item.name} to cart`);
-        row.append(description, add);
-        productGrid.append(row);
+
+        const body = make('div', 'food-body');
+        body.append(make('h4', 'food-name', item.name));
+        const foot = make('div', 'food-foot');
+        const price = make('div', 'food-price');
+        price.append(make('b', '', item.price));
+        if (item.estimated) {
+          const est = make('small', '', 'est.');
+          est.title = 'Estimated price';
+          price.append(est);
+        }
+        foot.append(price);
+
+        if (qty === 0) {
+          const add = make('button', 'food-add', 'Add');
+          add.type = 'button';
+          add.setAttribute('aria-label', `Add ${item.name} to cart`);
+          add.addEventListener('click', (event) => changeQty(item, outlet, 1, event.currentTarget));
+          foot.append(add);
+        } else {
+          const step = make('div', 'food-step');
+          const less = make('button', '', '−');
+          less.type = 'button';
+          less.setAttribute('aria-label', `Remove one ${item.name}`);
+          less.addEventListener('click', () => changeQty(item, outlet, -1));
+          const more = make('button', '', '+');
+          more.type = 'button';
+          more.setAttribute('aria-label', `Add one more ${item.name}`);
+          more.addEventListener('click', (event) => changeQty(item, outlet, 1, event.currentTarget));
+          const count = make('span', '', String(qty));
+          count.setAttribute('aria-label', `${qty} in cart`);
+          step.append(less, count, more);
+          foot.append(step);
+        }
+        body.append(foot);
+        card.append(media, body);
+        productGrid.append(card);
       });
       group.append(productGrid);
       menuList.append(group);
+    });
+    lastTouched = null;
+    const empty = make('div', 'food-empty');
+    empty.hidden = true;
+    const emptyText = make('p', '', 'No dishes match your search.');
+    const clear = make('button', 'food-clear', 'Clear filters');
+    clear.type = 'button';
+    empty.append(emptyText, clear);
+    const refilter = () => { applyFoodFilters(view); };
+    search.addEventListener('input', () => { foodQuery = search.value; refilter(); });
+    vegToggle.addEventListener('click', () => {
+      foodVegOnly = !foodVegOnly;
+      vegToggle.setAttribute('aria-pressed', foodVegOnly ? 'true' : 'false');
+      refilter();
+    });
+    clear.addEventListener('click', () => {
+      foodQuery = '';
+      foodVegOnly = false;
+      search.value = '';
+      vegToggle.setAttribute('aria-pressed', 'false');
+      refilter();
     });
 
     const credits = make('details', 'portal-food-credits');
@@ -370,14 +585,20 @@ const INCLUDED_FOOD_PHOTOS = new Map(
 
     const cartSection = make('section', 'portal-cart');
     const cartItems = [...cart.entries()];
-    cartSection.append(make('h3', '', `Your cart · ${cartItems.reduce((sum, [, item]) => sum + item.quantity, 0)} items`));
+    const cartCount = cartItems.reduce((sum, [, item]) => sum + item.quantity, 0);
+    cartSection.append(make('h3', '', `Your cart · ${cartCount} ${cartCount === 1 ? 'item' : 'items'}`));
     if (cartItems.length === 0) {
       cartSection.append(make('p', 'portal-empty', 'Your cart is empty.'));
     } else {
       const list = make('div', 'portal-cart-items');
       cartItems.forEach(([id, item]) => {
         const row = make('div', 'portal-cart-item');
-        const label = make('span', '', `${item.quantity} × ${item.name} · ${item.outletName} · ${item.price}${item.estimated ? ' est.' : ''}`);
+        const label = make('div', 'food-cart-line');
+        const thumb = foodImage(item.photo, '');
+        if (thumb) { thumb.className = 'food-cart-thumb food-img is-in'; label.append(thumb); }
+        const info = make('div', 'food-cart-info');
+        info.append(make('b', '', item.name), make('small', '', `${item.outletName} · ${item.price}${item.estimated ? ' est.' : ''} each`));
+        label.append(info);
         const quantity = make('div', 'portal-cart-quantity');
         const decrement = actionButton('−', () => {
           if (item.quantity <= 1) cart.delete(id);
@@ -457,10 +678,48 @@ const INCLUDED_FOOD_PHOTOS = new Map(
         : 'Online checkout is disabled until exact prices and individual orderable menu items are confirmed and checkout is enabled in Supabase. No order or payment is sent.'
     ));
     availability.id = 'foodOrderAvailability';
+    if (/^Payment verified/.test(foodCartNotice)) availability.classList.add('food-success');
     cartSection.append(availability);
     const status = make('p', 'portal-empty', foodDataStatus);
     status.setAttribute('role', 'status');
-    view.append(outletButtons, status, menuList, credits, cartSection);
+    status.classList.add('food-status');
+    const totalQty = cartItems.reduce((sum, [, item]) => sum + item.quantity, 0);
+    cartSection.id = 'foodCart';
+    cartSection.classList.add('food-cart');
+    view.append(outletButtons, summary, tools, nav, menuList, empty, credits, cartSection, status);
+    if (totalQty === 0) barShown = false;
+    cartSection.style.setProperty('--acc', outletLook(cartItems[0]?.[1].outletName || outlet.name).acc);
+    if (totalQty > 0) {
+      const bar = make('button', 'food-cartbar');
+      bar.type = 'button';
+      const badge = make('span', 'food-cartbar-count', String(totalQty));
+      if (barBump) bar.classList.add('bump');
+      if (!barShown) bar.classList.add('enter');
+      barShown = true;
+      bar.style.setProperty('--acc', outletLook(cartItems[0][1].outletName).acc);
+      bar.append(badge, make('b', '', totalQty === 1 ? '1 item in cart' : `${totalQty} items in cart`), make('span', '', 'View cart'));
+      bar.addEventListener('click', () => cartSection.scrollIntoView({ behavior: prefersCalm() ? 'auto' : 'smooth', block: 'start' }));
+      view.append(bar);
+      if ('IntersectionObserver' in window) {
+        foodCartWatch = new IntersectionObserver(([entry]) => bar.classList.toggle('is-away', entry.isIntersecting), { root: view, threshold: 0.2 });
+        foodCartWatch.observe(cartSection);
+      }
+    }
+    applyFoodFilters(view);
+    if (keepTop) view.scrollTop = keepTop;
+    if (chips.length) chips[0].setAttribute('aria-current', 'true');
+    if ('IntersectionObserver' in window && chips.length) {
+      foodSpy = new IntersectionObserver((entries) => {
+        entries.forEach((entry) => {
+          if (!entry.isIntersecting) return;
+          const index = sectionNodes.indexOf(entry.target);
+          chips.forEach((chip, i) => i === index ? chip.setAttribute('aria-current', 'true') : chip.removeAttribute('aria-current'));
+          const chip = chips[index];
+          if (chip) nav.scrollTo({ left: chip.offsetLeft - 16, behavior: prefersCalm() ? 'auto' : 'smooth' });
+        });
+      }, { root: view, rootMargin: '-72px 0px -50% 0px', threshold: 0 });
+      sectionNodes.forEach((node) => foodSpy.observe(node));
+    }
 
     if (hasSupabase && !foodLoadPromise) {
       foodLoadPromise = loadFoodDatabase()
@@ -539,33 +798,30 @@ const INCLUDED_FOOD_PHOTOS = new Map(
       checkout.open();
     });
   }
+  // AI Companion: the Gemini key never reaches the browser. Questions go to the companion-chat Supabase
+  // function (or VITE_COMPANION_ENDPOINT, e.g. tools/companion-dev-server.mjs while developing).
+  const companionEndpoint = import.meta.env.VITE_COMPANION_ENDPOINT
+    || (hasSupabase ? `${supabaseUrl}/functions/v1/companion-chat` : '');
+  const companionKnowledge = createKnowledge({
+    hubSections: campusHubSections,
+    foodMenu,
+    loadStaff: async () => (await loadStaffDirectory()).data,
+    getPlaces: () => (window.BlockNav && window.BlockNav.places) || [],
+    getDepartments: () => (window.SJEC_VOICE && window.SJEC_VOICE.departments) || {},
+  });
+
   function assistantView() {
-    view.append(header(
-      'AI Companion',
-      'Ask questions about campus services. Verified answers require a connected campus knowledge source.'
-    ));
-    const form = make('form', 'portal-form');
-    const prompt = make('textarea');
-    prompt.placeholder = 'Ask a campus question…';
-    prompt.setAttribute('aria-label', 'Ask a campus question');
-    const submit = make('button', 'btn primary', 'Ask');
-    submit.type = 'submit';
-    const status = make('p', 'portal-empty', 'The AI service is not configured. Questions will not receive generated answers yet.');
-    const suggestions = make('div', 'portal-suggestions');
-    ['Where is the library?', 'Find a faculty cabin', 'What is happening on campus?'].forEach((question) => {
-      const button = actionButton(question, () => { prompt.value = question; prompt.focus(); });
-      suggestions.append(button);
+    mountCompanion(view, {
+      onBack: showHome,
+      endpoint: companionEndpoint,
+      headers: hasSupabase ? publicHeaders : {},
+      knowledge: companionKnowledge,
+      resolvePlace: (id) => (window.BlockNav && window.BlockNav.byId ? window.BlockNav.byId.get(id) || null : null),
+      showOnMap: (id) => {
+        openMap();
+        setTimeout(() => { if (window.BlockNav) window.BlockNav.setDestination(id); }, 400);
+      },
     });
-    form.append(prompt, submit);
-    form.addEventListener('submit', (event) => {
-      event.preventDefault();
-      status.textContent = prompt.value.trim()
-        ? 'No AI response was generated because a verified campus assistant is not connected.'
-        : 'Enter a question or choose a suggestion.';
-    });
-    const actions = make('div', 'portal-screen-actions');
-    actions.append(actionButton('Use campus map voice search', openMap));
-    view.append(form, suggestions, status, actions);
   }
 
   function hubView() {
@@ -628,19 +884,25 @@ const INCLUDED_FOOD_PHOTOS = new Map(
   };
 
   function showHome() {
-    view.hidden = true;
-    home.hidden = false;
+    swapScreen(() => {
+      view.hidden = true;
+      home.hidden = false;
+    }, home);
   }
 
   document.querySelectorAll('[data-portal-view]').forEach((button) => {
     button.addEventListener('click', () => {
       const render = screens[button.dataset.portalView];
       if (!render) return;
-      home.hidden = true;
-      view.replaceChildren();
-      render();
-      view.hidden = false;
-      view.scrollTop = 0;
+      swapScreen(() => {
+        armReveals();
+        home.hidden = true;
+        view.replaceChildren();
+        view.dataset.portalScreen = button.dataset.portalView;
+        render();
+        view.hidden = false;
+        view.scrollTop = 0;
+      }, view);
     });
   });
 })();

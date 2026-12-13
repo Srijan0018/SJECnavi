@@ -650,9 +650,40 @@ li[data-icon="end"] .ico { background: linear-gradient(135deg, #347fe8, #218eb8)
   .portal-menu-grid { grid-template-columns: 1fr; }
 }
 @media (prefers-reduced-motion: reduce) { .map-entry * { transition: none !important; } }
+
+/* outdoor GPS status (js/tracking.js + js/gps-engine.js) */
+.walk-gps { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; font-size: 12px; color: var(--ink-2); }
+.walk-gps[hidden] { display: none; }
+.walk-gps-dot, .wc-gps::before { width: 8px; height: 8px; border-radius: 50%; background: #93a6c0; flex-shrink: 0; }
+.wc-gps { display: inline-flex; align-items: center; gap: 5px; margin-left: auto; font-size: 11px; color: var(--ink-2); white-space: nowrap; }
+.wc-gps::before { content: ''; }
+.wc-gps[hidden] { display: none; }
+[data-level="high"] > .walk-gps-dot, .wc-gps[data-level="high"]::before { background: #3ecf8e; }
+[data-level="medium"] > .walk-gps-dot, .wc-gps[data-level="medium"]::before { background: #5ab9ff; }
+[data-level="low"] > .walk-gps-dot, .wc-gps[data-level="low"]::before { background: #ffc574; }
+[data-level="poor"] > .walk-gps-dot, .wc-gps[data-level="poor"]::before { background: #ff7a6b; }
+.walk-gps button { margin-left: auto; }
 </style>
+<link rel="stylesheet" href="css/motion.css">
+<link rel="stylesheet" href="css/food.css">
+    <link rel="stylesheet" href="css/companion.css">
 </head>
 <body>
+<div class="sj-intro" id="sjIntro" aria-hidden="true">
+  <div class="sj-intro-glow"></div>
+  <div class="sj-intro-mark"><span class="sj-intro-ring"></span><span class="sj-intro-ring r2"></span><img class="sj-intro-logo" id="sjIntroLogo" src="./assets/sjec-logo.jpg" alt="" width="112" height="112"></div>
+  <div class="sj-intro-text"><span>St Joseph Engineering College</span><b>SJEC Campus Navigator</b></div>
+  <div class="sj-intro-bar"><i></i></div>
+</div>
+<script>
+  // intro only on the portal page, once per visit to the tab; ?nointro=1 or reduced motion skips it
+  (function () {
+    var skip = /[?&]nointro=1\b/.test(location.search) || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+    try { if (sessionStorage.getItem('sjIntroSeen')) skip = true; } catch (e) { /* private mode */ }
+    if (skip) { document.getElementById('sjIntro').remove(); return; }
+    document.documentElement.classList.add('sj-intro-on', 'sj-intro-used');
+  })();
+</script>
 
 <main class="map-entry" id="mapEntry">
   <section class="portal-home" id="portalHome" aria-labelledby="mapEntryTitle">
@@ -738,7 +769,7 @@ li[data-icon="end"] .ico { background: linear-gradient(135deg, #347fe8, #218eb8)
     <div class="walk" id="walk" hidden aria-live="polite">
       <div class="walk-top">
         <span class="walk-head" id="wkHead">In 8 m</span>
-        <span class="walk-btns"><button class="btn primary" id="wkAR" title="See the route through your camera">AR view</button><button class="btn" id="wkStop">Cancel Navigation</button></span>
+        <span class="walk-btns"><button class="btn" id="wkAR" title="Optional: see the route through your camera">AR (optional)</button><button class="btn" id="wkStop">Cancel Navigation</button></span>
       </div>
       <p class="walk-text" id="wkText"></p>
       <button class="btn primary walk-floor" id="wkFloor" hidden>I'm on floor 6</button>
@@ -759,6 +790,7 @@ li[data-icon="end"] .ico { background: linear-gradient(135deg, #347fe8, #218eb8)
           <option value="high">Light steps</option>
         </select>
       </div>
+      <div class="walk-gps" id="wkGps" hidden data-level="none" role="status"><span class="walk-gps-dot" aria-hidden="true"></span><span id="wkGpsText">Waiting for GPS…</span><button class="btn small" id="wkGpsLog" type="button" hidden>Save GPS test log</button></div>
       <div class="walk-hint"><span id="wkSensor">Waiting for motion sensor…</span> · Arrow off route? Tap your current direction to resync.</div>
     </div>
     <div class="summary" id="summary" hidden>
@@ -806,7 +838,7 @@ li[data-icon="end"] .ico { background: linear-gradient(135deg, #347fe8, #218eb8)
     </div>
     <div class="outside-hint" id="outsideHint" hidden>Tap a building to get directions · AB-I, AB-II, AB-III and Admin open inside</div>
     <div class="walkchip" id="walkChip" hidden aria-live="polite">
-      <div class="wc-row"><b id="wcHead"></b><span id="wcText"></span></div>
+      <div class="wc-row"><b id="wcHead"></b><span id="wcText"></span><span class="wc-gps" id="wcGps" hidden data-level="none"></span></div>
       <div class="wc-row wc-btns">
         <button class="btn primary" id="wcFloor" hidden>I'm on floor 3</button>
         <button class="btn" id="wcIndicatorOpen" type="button" aria-label="Choose Navigation Icon">Icon</button>
