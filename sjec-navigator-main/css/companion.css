@@ -6,10 +6,10 @@
   --ink: #101114; --ink-2: #646a76; --rule: rgba(16,17,20,.09); --panel: #fff; --field: #fff;
   --cmp-bg: #f4f5f9; --cmp-a: #5b5bf0; --cmp-b: #9b5cf6; --cmp-c: #22d3ee; --cmp-d: #ff7ab6;
   --ease: cubic-bezier(.22, 1, .36, 1); --spring: cubic-bezier(.34, 1.56, .64, 1);
-  grid-template-columns: minmax(0, 1fr); padding: 16px; background: var(--cmp-bg); color: var(--ink); border-radius: 30px;
-  box-shadow: 0 30px 80px rgba(0,0,0,.5), 0 0 0 1px rgba(255,255,255,.06); color-scheme: light;
+  grid-template-columns: minmax(0, 1fr); padding: 0; background: var(--cmp-bg); color: var(--ink);
+  color-scheme: light;
 }
-.cmp { display: grid; gap: 14px; min-width: 0; font-family: var(--f-body, inherit); }
+.cmp { display: grid; gap: 14px; min-width: 0; padding-top: max(12px, env(safe-area-inset-top, 0px)); font-family: var(--f-body, inherit); }
 .cmp[hidden], .cmp [hidden] { display: none !important; }
 .cmp button { font-family: inherit; -webkit-tap-highlight-color: transparent; }
 .cmp-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
@@ -121,7 +121,6 @@
 .cmp-iconbtn:focus-visible, .cmp-langbtn:focus-visible, .cmp-chip:focus-visible, .cmp-mapbtn:focus-visible, .cmp-smallbtn:focus-visible, .cmp-mic:focus-visible, .cmp-send:focus-visible, .cmp-heroorb:focus-visible, .cmp-statusstop:focus-visible, .cmp-retry:focus-visible { outline: 2.5px solid var(--ink); outline-offset: 2px; }
 
 @media (min-width: 640px) {
-  .portal-view[data-portal-screen="assistant"] { padding: 26px 30px; }
   .cmp { max-width: 760px; margin-inline: auto; width: 100%; }
   .cmp-head { grid-template-columns: auto minmax(0, 1fr) auto minmax(250px, 300px); }
   .cmp-lang { grid-column: auto; }

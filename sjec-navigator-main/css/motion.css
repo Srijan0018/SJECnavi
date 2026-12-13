@@ -225,7 +225,7 @@
 .sj-intro-on .portal-home > *, .sj-intro-on .portal-features > *, .sj-intro-on .portal-home::before { animation-play-state: paused; }
 .sj-intro-on .portal-brand .map-entry-logo { visibility: hidden; }
 .sj-intro-used .portal-home > .portal-brand { animation: none; }            /* the flying logo lands on a header that is already in place */
-@media (prefers-reduced-motion: reduce) { .sj-intro { display: none !important; } }
+@media (prefers-reduced-motion: reduce) { .sj-intro, .sj-intro * { animation: none !important; } .sj-intro-bar i { width: 100%; } }
 
 /* ---------- respect reduced motion ---------- */
 @media (prefers-reduced-motion: reduce) {

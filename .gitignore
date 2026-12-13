@@ -6,3 +6,6 @@
 !/sjec-navigator-main/.env.example
 /campus/
 __pycache__/
+
+/sjec-navigator-main/supabase/.temp/
+/sjec-navigator-main/supabase/.branches/

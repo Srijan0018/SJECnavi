@@ -238,3 +238,11 @@ Then put `VITE_COMPANION_ENDPOINT=http://127.0.0.1:8787/chat` in `.env.local`.
 - Voice uses the browser's own speech recognition and speech synthesis. Recognition works in Chrome, Edge and Safari; Hindi and Kannada speech output needs a matching voice installed on the device (common on Android, often missing on desktops). The screen says so when a voice is missing. The campus-map voice search (`js/voice.js`) is separate and unchanged.
 - The rate limit (20 questions per 10 minutes per visitor) is kept in function memory, so it is best-effort. Set a spending cap on the Google key.
 - Chat history stays in the page only and is cleared by New chat or a reload.
+
+
+## Screens, back navigation and staff locations
+
+- Every screen (Faculty, Campus Hub, Food, AI Companion) opens full page. The browser Back button, the phone's Back gesture and the on-screen Back button all return to the previous screen and finally the home page. The map has a Back button too.
+- **Faculty Finder** reads `data/staff-directory.json` (copied from sjec.ac.in on 6 Dec 2026). SJEC does not publish cabins, floors or blocks, so locations come from `data/staff-locations.js`, which uses the building plans and is labelled "unverified". To add a real cabin, add an entry to `personSpots` using an existing map place id. "Navigate from my location" opens the map, sets the destination and asks for your GPS position.
+- **Campus Hub** reads `data/campus-hub.js`. Every item has a source link. Add upcoming events to `upcoming`; the screen shows an empty state while it is empty.
+- Staff details such as email and qualifications appear only if `data/staff-profiles.json` exists. The importer for it is not written yet.

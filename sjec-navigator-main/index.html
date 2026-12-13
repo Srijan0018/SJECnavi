@@ -185,6 +185,11 @@ li[data-icon="lift"] .ico, li[data-icon="stairs"] .ico { background: var(--ink);
 .topbar { position: absolute; left: max(16px, env(safe-area-inset-left, 0px)); top: 12px; display: flex; gap: 8px; align-items: center; z-index: 2; }
 .topbar .floorcap { position: static; }
 .drawer-btn { align-items: center; gap: 6px; box-shadow: var(--shadow); font-weight: 600; }
+.map-back { display: inline-flex; align-items: center; gap: 5px; padding: 8px 12px 8px 9px; border-radius: 12px; box-shadow: var(--shadow); font-weight: 650; }
+.map-back svg { flex: none; }
+@media (max-width: 760px) { body:has(.panel.open) .map-back { position: fixed; top: 10px; right: 14px; z-index: 40; padding: 6px 11px 6px 8px; }
+  body:has(.panel.open) .topbar { z-index: 40; }
+  body:has(.panel.open) .topbar > :not(.map-back) { display: none; } }
 .outside-hint { position: absolute; left: 50%; bottom: 110px; transform: translateX(-50%); background: var(--ink); color: var(--panel); padding: 8px 14px; border-radius: 999px; font-size: 13px; font-weight: 500; white-space: nowrap; box-shadow: var(--shadow); pointer-events: none; }
 .walkchip { display: none; }
 .backdrop { display: none; }
@@ -667,6 +672,9 @@ li[data-icon="end"] .ico { background: linear-gradient(135deg, #347fe8, #218eb8)
 <link rel="stylesheet" href="css/motion.css">
 <link rel="stylesheet" href="css/food.css">
     <link rel="stylesheet" href="css/companion.css">
+    <link rel="stylesheet" href="css/faculty.css">
+    <link rel="stylesheet" href="css/hub.css">
+    <link rel="stylesheet" href="css/screens.css">
 </head>
 <body>
 <div class="sj-intro" id="sjIntro" aria-hidden="true">
@@ -676,10 +684,9 @@ li[data-icon="end"] .ico { background: linear-gradient(135deg, #347fe8, #218eb8)
   <div class="sj-intro-bar"><i></i></div>
 </div>
 <script>
-  // intro only on the portal page, once per visit to the tab; ?nointro=1 or reduced motion skips it
+  // logo intro plays on every fresh load of the portal; only ?nointro=1 skips it (reduced motion gets a calm fade)
   (function () {
-    var skip = /[?&]nointro=1\b/.test(location.search) || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
-    try { if (sessionStorage.getItem('sjIntroSeen')) skip = true; } catch (e) { /* private mode */ }
+    var skip = /[?&]nointro=1\b/.test(location.search);
     if (skip) { document.getElementById('sjIntro').remove(); return; }
     document.documentElement.classList.add('sj-intro-on', 'sj-intro-used');
   })();
@@ -820,6 +827,7 @@ li[data-icon="end"] .ico { background: linear-gradient(135deg, #347fe8, #218eb8)
   <main class="map" id="map">
     <div class="labels" id="labels"></div>
     <div class="topbar">
+      <button class="btn map-back" id="mapBack" type="button" aria-label="Back to SJECnav home"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M10 3 5 8l5 5" stroke="currentColor" stroke-width="1.9" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Back</span></button>
       <button class="btn drawer-btn" id="drawerBtn" aria-controls="panel" aria-expanded="false">
         <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M2 4h12M2 8h12M2 12h8" stroke="currentColor" stroke-width="1.8"/></svg>
         Directions

@@ -11,3 +11,7 @@ verify_jwt = false
 
 [functions.companion-chat]
 verify_jwt = false
+
+[db.seed]
+enabled = true
+sql_paths = ["./seed.sql", "./seed_campus.sql"]

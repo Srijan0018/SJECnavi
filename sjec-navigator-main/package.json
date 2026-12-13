@@ -11,6 +11,7 @@
     "build:campus-data": "node tools/build_sjec_campus.js",
     "import:staff": "python tools/import_sjec_staff.py",
     "build:supabase-seed": "node tools/build_supabase_seed.js",
+    "build:campus-seed": "node tools/build_campus_database_seed.js",
     "preview": "vite preview --host 127.0.0.1",
     "test": "node --test"
   },

@@ -109,6 +109,29 @@ ensurePreview()
   });
 
 let loading = false;
+let mapOpen = false;
+window.SJEC_NAV = { get mapOpen() { return mapOpen; }, closeMap: () => closeMap(false) };
+try { history.replaceState({ sj: 'home' }, ''); } catch { /* ignore */ }
+
+// Back from the map lands on the SJECnav home (or on the feature screen the map was opened from).
+function closeMap(fromPop) {
+  if (!mapOpen) return;
+  if (!fromPop && history.state && history.state.sj === 'map') { history.back(); return; }
+  mapOpen = false;
+  mountAppPreview();
+  entry.hidden = false;
+  const button = document.getElementById('openCampusMap');
+  button.disabled = false;
+  button.textContent = 'Open College Map';
+  document.getElementById('mapEntryStatus').textContent = '';
+  requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
+  if (window.BlockNav) prepareMapPreview().catch(() => {});
+  window.dispatchEvent(new CustomEvent('sj:map-closed'));
+}
+window.addEventListener('popstate', (event) => {
+  if (mapOpen && !(event.state && event.state.sj === 'map')) closeMap(true);
+});
+document.getElementById('mapBack').addEventListener('click', () => closeMap(false));
 document.getElementById('openCampusMap').addEventListener('click', async (event) => {
   if (loading) return;
   loading = true;
@@ -132,7 +155,9 @@ document.getElementById('openCampusMap').addEventListener('click', async (event)
     if (previewRoute.from) window.BlockNav.setStart(previewRoute.from);
     if (previewRoute.to) window.BlockNav.setDestination(previewRoute.to);
     if (matchMedia('(max-width: 760px)').matches) document.getElementById('drawerBtn').click();
-    appPlaceholder.remove();
+    mapOpen = true;
+    try { history.pushState({ sj: 'map' }, ''); } catch { /* ignore */ }
+    window.dispatchEvent(new CustomEvent('sj:map-opened'));
   } catch (error) {
     console.error(error);
     entry.hidden = false;

@@ -1351,7 +1351,7 @@
     url.searchParams.delete('from');
     url.searchParams.delete('to');
     if (/^#(?:from-|to-)/.test(url.hash)) url.hash = '';
-    history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
+    history.replaceState(history.state, '', `${url.pathname}${url.search}${url.hash}`);
     compute({ updateUrl: false });
   }
   function cancelNavigation() { clearNavigation(false); }
@@ -1378,7 +1378,7 @@
       const q = new URLSearchParams();
       if (state.from) q.set('from', urlId(state.from.id));
       if (state.to) q.set('to', urlId(state.to.id));
-      history.replaceState(null, '', `${location.pathname}?${q}`);
+      history.replaceState(history.state, '', `${location.pathname}?${q}`);
     } catch (e) { /* ignore */ }
   }
   window.addEventListener('hashchange', () => { const u = readUrl(); if (u.from) fromBox.set(u.from); if (u.to) toBox.set(u.to); compute(); });

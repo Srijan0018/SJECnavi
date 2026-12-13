@@ -1,0 +1,61 @@
+digraph ER {
+  graph [rankdir=LR, fontname="Helvetica", nodesep=0.35, ranksep=0.9, pad=0.3, labelloc=t, label="SJEC Campus Navigator: entity-relationship diagram (crow's-foot: many end has the crow)"];
+  node  [shape=plain, fontname="Helvetica", fontsize=10];
+  edge  [arrowhead=crow, arrowtail=teetee, dir=both, color="#475569", fontname="Helvetica", fontsize=8];
+
+  departments [label=<<table border="0" cellborder="1" cellspacing="0" cellpadding="4"><tr><td bgcolor="#1d4ed8"><font color="white"><b>departments</b></font></td></tr><tr><td align="left"><u>id</u><br align="left"/>name (unique)<br align="left"/>kind<br align="left"/></td></tr></table>>];
+  designations [label=<<table border="0" cellborder="1" cellspacing="0" cellpadding="4"><tr><td bgcolor="#1d4ed8"><font color="white"><b>designations</b></font></td></tr><tr><td align="left"><u>id</u><br align="left"/>title (unique)<br align="left"/></td></tr></table>>];
+  offices [label=<<table border="0" cellborder="1" cellspacing="0" cellpadding="4"><tr><td bgcolor="#1d4ed8"><font color="white"><b>offices</b></font></td></tr><tr><td align="left"><u>id</u><br align="left"/>name (unique)<br align="left"/></td></tr></table>>];
+  staff [label=<<table border="0" cellborder="1" cellspacing="0" cellpadding="4"><tr><td bgcolor="#1d4ed8"><font color="white"><b>staff</b></font></td></tr><tr><td align="left"><u>id</u><br align="left"/>name<br align="left"/>designation_id (FK)<br align="left"/>office_id (FK, null)<br align="left"/>category<br align="left"/>profile_url, source_url<br align="left"/>retrieved_at, active<br align="left"/></td></tr></table>>];
+  staff_departments [label=<<table border="0" cellborder="1" cellspacing="0" cellpadding="4"><tr><td bgcolor="#64748b"><font color="white"><b>staff_departments</b></font></td></tr><tr><td align="left"><u>staff_id (FK)</u><br align="left"/><u>department_id (FK)</u><br align="left"/></td></tr></table>>];
+
+  buildings [label=<<table border="0" cellborder="1" cellspacing="0" cellpadding="4"><tr><td bgcolor="#0f766e"><font color="white"><b>buildings</b></font></td></tr><tr><td align="left"><u>id</u><br align="left"/>name, short_name<br align="left"/>category<br align="left"/>is_indoor<br align="left"/></td></tr></table>>];
+  floors [label=<<table border="0" cellborder="1" cellspacing="0" cellpadding="4"><tr><td bgcolor="#0f766e"><font color="white"><b>floors</b></font></td></tr><tr><td align="left"><u>id</u><br align="left"/>building_id (FK)<br align="left"/>code, name, level_no<br align="left"/></td></tr></table>>];
+  place_types [label=<<table border="0" cellborder="1" cellspacing="0" cellpadding="4"><tr><td bgcolor="#0f766e"><font color="white"><b>place_types</b></font></td></tr><tr><td align="left"><u>code</u><br align="left"/>label<br align="left"/></td></tr></table>>];
+  places [label=<<table border="0" cellborder="1" cellspacing="0" cellpadding="4"><tr><td bgcolor="#0f766e"><font color="white"><b>places</b></font></td></tr><tr><td align="left"><u>id</u><br align="left"/>building_id, floor_id (composite FK)<br align="left"/>type_code (FK)<br align="left"/>name<br align="left"/>is_landmark, needs_verification<br align="left"/>door_x, door_y, width_m, depth_m<br align="left"/></td></tr></table>>];
+  connectors [label=<<table border="0" cellborder="1" cellspacing="0" cellpadding="4"><tr><td bgcolor="#0f766e"><font color="white"><b>connectors</b></font></td></tr><tr><td align="left"><u>id</u><br align="left"/>building_id (FK)<br align="left"/>code, name, kind<br align="left"/>cost_per_floor<br align="left"/></td></tr></table>>];
+
+  department_places [label=<<table border="0" cellborder="1" cellspacing="0" cellpadding="4"><tr><td bgcolor="#b45309"><font color="white"><b>department_places</b></font></td></tr><tr><td align="left"><u>department_id (FK)</u><br align="left"/><u>role</u> (head, dean, staff)<br align="left"/><u>place_id (FK)</u><br align="left"/>label, basis, note<br align="left"/></td></tr></table>>];
+  office_places [label=<<table border="0" cellborder="1" cellspacing="0" cellpadding="4"><tr><td bgcolor="#b45309"><font color="white"><b>office_places</b></font></td></tr><tr><td align="left"><u>office_id (FK)</u><br align="left"/><u>place_id (FK)</u><br align="left"/>label, basis, note<br align="left"/></td></tr></table>>];
+  staff_places [label=<<table border="0" cellborder="1" cellspacing="0" cellpadding="4"><tr><td bgcolor="#b45309"><font color="white"><b>staff_places</b></font></td></tr><tr><td align="left"><u>staff_id (FK)</u><br align="left"/><u>place_id (FK)</u><br align="left"/>label, basis, note<br align="left"/></td></tr></table>>];
+
+  food_outlets [label=<<table border="0" cellborder="1" cellspacing="0" cellpadding="4"><tr><td bgcolor="#be123c"><font color="white"><b>food_outlets</b></font></td></tr><tr><td align="left"><u>id</u><br align="left"/>name, active<br align="left"/>building_id (FK, null)<br align="left"/></td></tr></table>>];
+  menu_sections [label=<<table border="0" cellborder="1" cellspacing="0" cellpadding="4"><tr><td bgcolor="#be123c"><font color="white"><b>menu_sections</b></font></td></tr><tr><td align="left"><u>id</u><br align="left"/>outlet_id (FK)<br align="left"/>name, sort_order<br align="left"/></td></tr></table>>];
+  menu_items [label=<<table border="0" cellborder="1" cellspacing="0" cellpadding="4"><tr><td bgcolor="#be123c"><font color="white"><b>menu_items</b></font></td></tr><tr><td align="left"><u>id</u><br align="left"/>outlet_id, section_id (composite FK)<br align="left"/>name, price_label, price_paise<br align="left"/>checkout_eligible, active<br align="left"/></td></tr></table>>];
+  menu_item_price_history [label=<<table border="0" cellborder="1" cellspacing="0" cellpadding="4"><tr><td bgcolor="#be123c"><font color="white"><b>menu_item_price_history</b></font></td></tr><tr><td align="left"><u>id</u><br align="left"/>menu_item_id (FK)<br align="left"/>old/new price, changed_at<br align="left"/></td></tr></table>>];
+  orders [label=<<table border="0" cellborder="1" cellspacing="0" cellpadding="4"><tr><td bgcolor="#be123c"><font color="white"><b>orders</b></font></td></tr><tr><td align="left"><u>id</u> (uuid)<br align="left"/>outlet_id (FK)<br align="left"/>customer_name, customer_phone<br align="left"/>amount_paise, status<br align="left"/>razorpay_order_id, razorpay_payment_id<br align="left"/></td></tr></table>>];
+  order_items [label=<<table border="0" cellborder="1" cellspacing="0" cellpadding="4"><tr><td bgcolor="#be123c"><font color="white"><b>order_items</b></font></td></tr><tr><td align="left"><u>id</u><br align="left"/>order_id (FK), menu_item_id (FK)<br align="left"/>name and price snapshot<br align="left"/>quantity, line_total_paise<br align="left"/></td></tr></table>>];
+
+  fests [label=<<table border="0" cellborder="1" cellspacing="0" cellpadding="4"><tr><td bgcolor="#7e22ce"><font color="white"><b>fests</b></font></td></tr><tr><td align="left"><u>id</u><br align="left"/>name, edition_year (unique)<br align="left"/>theme, date_label, venue<br align="left"/></td></tr></table>>];
+  fest_highlights [label=<<table border="0" cellborder="1" cellspacing="0" cellpadding="4"><tr><td bgcolor="#7e22ce"><font color="white"><b>fest_highlights</b></font></td></tr><tr><td align="left"><u>fest_id (FK)</u><br align="left"/><u>position</u><br align="left"/>body<br align="left"/></td></tr></table>>];
+  fest_links [label=<<table border="0" cellborder="1" cellspacing="0" cellpadding="4"><tr><td bgcolor="#7e22ce"><font color="white"><b>fest_links</b></font></td></tr><tr><td align="left"><u>fest_id (FK)</u><br align="left"/><u>position</u><br align="left"/>label, url<br align="left"/></td></tr></table>>];
+  events [label=<<table border="0" cellborder="1" cellspacing="0" cellpadding="4"><tr><td bgcolor="#7e22ce"><font color="white"><b>events</b></font></td></tr><tr><td align="left"><u>id</u><br align="left"/>title, category, event_date<br align="left"/>description, image_url<br align="left"/>source_url (unique)<br align="left"/>fest_id (FK, null)<br align="left"/></td></tr></table>>];
+  videos [label=<<table border="0" cellborder="1" cellspacing="0" cellpadding="4"><tr><td bgcolor="#7e22ce"><font color="white"><b>videos</b></font></td></tr><tr><td align="left"><u>youtube_id</u><br align="left"/>title, note<br align="left"/>fest_id (FK, null)<br align="left"/></td></tr></table>>];
+
+  designations -> staff;
+  offices -> staff;
+  staff -> staff_departments;
+  departments -> staff_departments;
+  buildings -> floors;
+  buildings -> places;
+  floors -> places;
+  place_types -> places;
+  buildings -> connectors;
+  departments -> department_places;
+  places -> department_places;
+  offices -> office_places;
+  places -> office_places;
+  staff -> staff_places;
+  places -> staff_places;
+  buildings -> food_outlets;
+  food_outlets -> menu_sections;
+  menu_sections -> menu_items;
+  menu_items -> menu_item_price_history;
+  food_outlets -> orders;
+  orders -> order_items;
+  menu_items -> order_items;
+  fests -> fest_highlights;
+  fests -> fest_links;
+  fests -> events;
+  fests -> videos;
+}

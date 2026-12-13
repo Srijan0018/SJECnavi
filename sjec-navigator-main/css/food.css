@@ -6,8 +6,7 @@
 .portal-view[data-portal-screen="food"] {
   --ink: #101114; --ink-2: #646a76; --rule: rgba(16,17,20,.09); --panel: #fff; --field: #fff;
   --food-bg: #f4f5f9; --ease: cubic-bezier(.22, 1, .36, 1); --spring: cubic-bezier(.34, 1.56, .64, 1);
-  grid-template-columns: minmax(0, 1fr); gap: 14px; padding: 16px; background: var(--food-bg); color: var(--ink); border-radius: 30px;
-  box-shadow: 0 30px 80px rgba(0,0,0,.5), 0 0 0 1px rgba(255,255,255,.06);
+  grid-template-columns: minmax(0, 1fr); gap: 14px; padding: 0; background: var(--food-bg); color: var(--ink);
   color-scheme: light;
 }
 [data-portal-screen="food"] .portal-view-head { gap: 6px; }
@@ -70,7 +69,7 @@
 
 /* sticky section navigation */
 .food-nav {
-  --acc: #2563eb; position: sticky; top: -16px; z-index: 6; display: flex; flex: none; min-height: 60px; gap: 8px; margin-inline: -16px; padding: 12px 16px 10px;
+  --acc: #2563eb; position: sticky; top: 62px; z-index: 6; display: flex; flex: none; min-height: 60px; gap: 8px; margin-inline: -16px; padding: 12px 16px 10px;
   overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity;
   background: color-mix(in srgb, var(--food-bg, #f4f5f9) 92%, transparent); border-bottom: 1px solid var(--rule);
   backdrop-filter: blur(14px) saturate(1.4); -webkit-backdrop-filter: blur(14px) saturate(1.4);
@@ -86,7 +85,7 @@
 
 /* sections */
 .food-menu { --acc: #2563eb; display: grid; gap: 26px; }
-.food-section { display: grid; gap: 14px; scroll-margin-top: 76px; }
+.food-section { display: grid; gap: 14px; scroll-margin-top: 140px; }
 .food-section-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px 10px; }
 .food-section-head small { grid-column: 2; grid-row: 1; }
 .food-section-note { grid-column: 1; grid-row: 2; justify-self: start; }
@@ -221,7 +220,7 @@
 /* wider screens: vertical photo cards */
 @media (min-width: 640px) {
   .portal-view[data-portal-screen="food"] { padding: 26px 28px; }
-  .food-nav { margin-inline: -28px; padding-inline: 28px; top: -26px; }
+  .food-nav { margin-inline: -28px; padding-inline: 28px; top: 62px; }
   .food-outlet { min-height: 150px; padding: 18px 20px; }
   .food-outlet b { font-size: 21px; }
   .food-grid { grid-template-columns: repeat(auto-fill, minmax(215px, 1fr)); gap: 16px; }
