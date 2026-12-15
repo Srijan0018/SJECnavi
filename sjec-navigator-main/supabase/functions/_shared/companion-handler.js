@@ -6,7 +6,7 @@
  * event stream:  data: {"text":"..."}  ...  data: {"done":true}   (or data: {"error":"code"}).
  */
 import {
-  DEFAULT_MODEL, LIMITS, buildGeminiBody, createSseParser, extractText, isSafeModelName, validateRequest,
+  DEFAULT_MODEL, LIMITS, OFF_SCOPE_REPLY, buildGeminiBody, createSseParser, extractText, hasRecords, isSafeModelName, validateRequest,
 } from './companion-rules.js';
 
 const GEMINI_BASE = 'https://generativelanguage.googleapis.com/v1beta/models';
@@ -49,6 +49,16 @@ export async function handleCompanion(request, { origin, getEnv, fetchImpl = fet
   if (!checked.ok) return json({ error: checked.code || 'bad_request', message: checked.error }, 400, origin);
 
   if (!limiter.check(clientKey)) return json({ error: 'rate_limited' }, 429, origin);
+
+  // No college records, no model call: this function only ever answers about SJEC.
+  if (!hasRecords(checked.value.context)) {
+    const reply = OFF_SCOPE_REPLY[checked.value.language] || OFF_SCOPE_REPLY.en;
+    const text = `${sse({ text: reply })}${sse({ done: true, scope: 'refused' })}`;
+    return new Response(text, {
+      status: 200,
+      headers: { 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-store', ...corsHeaders(origin) },
+    });
+  }
 
   const apiKey = getEnv('GEMINI_API_KEY');
   if (!apiKey) return json({ error: 'not_configured' }, 503, origin);

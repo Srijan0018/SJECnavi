@@ -1,12 +1,13 @@
 import { swapScreen, armReveals, skeletonCards } from './motion.js';
 import { foodMenu } from '../data/food-menu.js';
 import { foodPhotoCredits } from '../data/food-photo-credits.js';
-import { campusHubSections } from '../data/campus-hub.js';
+import { hubMeta, upcoming, pastEvents, fests, videos, channels, news, services } from '../data/campus-hub.js';
 import { mountFinder } from './faculty/finder.js';
 import { mountHub } from './hub/hub.js';
 import { screenBar } from './screens/ui.js';
 import { mountCompanion } from './companion/ui.js';
-import { createKnowledge } from './companion/knowledge.js';
+import { createBrain } from './companion/brain.js';
+import { facts as collegeFacts, gaps as collegeGaps } from '../data/college-facts.js';
 
 const FOOD_PHOTOS = {
   chai: new URL('../assets/food/thumbs/chai.jpg', import.meta.url).href,
@@ -732,12 +733,15 @@ const INCLUDED_FOOD_PHOTOS = new Map(
   // function (or VITE_COMPANION_ENDPOINT, e.g. tools/companion-dev-server.mjs while developing).
   const companionEndpoint = import.meta.env.VITE_COMPANION_ENDPOINT
     || (hasSupabase ? `${supabaseUrl}/functions/v1/companion-chat` : '');
-  const companionKnowledge = createKnowledge({
-    hubSections: campusHubSections,
+  const companionBrain = createBrain({
+    facts: collegeFacts,
+    gaps: collegeGaps,
     foodMenu,
+    hub: { meta: hubMeta, upcoming, pastEvents, fests, videos, news, services, channels },
     loadStaff: async () => (await loadStaffDirectory()).data,
     getPlaces: () => (window.BlockNav && window.BlockNav.places) || [],
-    getDepartments: () => (window.SJEC_VOICE && window.SJEC_VOICE.departments) || {},
+    getBlockName: (id) => ((window.BUILDING && window.BUILDING.blocks) || []).find((block) => block.id === id)?.name || '',
+    lookupPlace: (id) => (window.BlockNav && window.BlockNav.byId ? window.BlockNav.byId.get(id) || null : null),
   });
 
   function assistantView() {
@@ -745,7 +749,7 @@ const INCLUDED_FOOD_PHOTOS = new Map(
       onBack: goBack,
       endpoint: companionEndpoint,
       headers: hasSupabase ? publicHeaders : {},
-      knowledge: companionKnowledge,
+      brain: companionBrain,
       resolvePlace: (id) => (window.BlockNav && window.BlockNav.byId ? window.BlockNav.byId.get(id) || null : null),
       showOnMap: (id) => navigateTo(id, { fromMyLocation: false }),
     });

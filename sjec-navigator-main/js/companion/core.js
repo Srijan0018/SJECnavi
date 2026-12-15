@@ -10,13 +10,33 @@
 import { LIMITS, createSseParser } from '../../supabase/functions/_shared/companion-rules.js';
 
 const MAP_TAG = /\[\[map:([A-Za-z0-9_.@~\-]{1,60})\]\]/g;
+const SRC_TAG = /\[\[src:([Ss0-9,\s]{1,40})\]\]/g;
 
-/** Removes [[map:ID]] tags from model text. A half-written tag at the end (while streaming) is hidden too. */
-export function stripMapTags(text) {
+/**
+ * Removes the machine tags from model text and returns what they said:
+ *   [[map:ID]]  places to show on the map      [[src:S1,S3]]  records the answer used
+ *   [[unknown]] the records did not have it    [[offtopic]]   the question was not about SJEC
+ * A half-written tag at the end (while streaming) is hidden too.
+ */
+export function parseReply(text) {
   const ids = [];
+  const sources = [];
   let clean = text.replace(MAP_TAG, (_, id) => { if (!ids.includes(id)) ids.push(id); return ''; });
-  clean = clean.replace(/\[\[?[a-z]*:?[A-Za-z0-9_.@~\-]*\]?$/, '');
-  return { text: clean.replace(/[ \t]+$/gm, '').trim(), ids };
+  clean = clean.replace(SRC_TAG, (_, list) => {
+    for (const part of list.split(',')) { const n = Number(part.replace(/\D/g, '')); if (n > 0 && !sources.includes(n)) sources.push(n); }
+    return '';
+  });
+  const unknown = /\[\[unknown\]\]/.test(clean);
+  const offtopic = /\[\[offtopic\]\]/.test(clean);
+  clean = clean.replace(/\[\[(unknown|offtopic)\]\]/g, '');
+  clean = clean.replace(/\[\[?[a-z]*:?[A-Za-z0-9_.@~,\s\-]*\]?$/, '');
+  return { text: clean.replace(/[ \t]+$/gm, '').trim(), ids, sources, unknown, offtopic };
+}
+
+/** Same as parseReply, for callers that only need the visible text and map ids. */
+export function stripMapTags(text) {
+  const { text: clean, ids } = parseReply(text);
+  return { text: clean, ids };
 }
 
 /** Splits streamed text into complete sentences (for speaking while the rest is still arriving). */
@@ -37,7 +57,8 @@ export function takeSentences(buffer, final = false) {
 /** Makes text pleasant to hear: drops markdown marks, links and emoji. */
 export function speakable(text) {
   return text
-    .replace(/\[\[map:[^\]]*\]\]/g, '')
+    .replace(/\[\[[^\]]*\]\]/g, '')
+    .replace(/^\s*[-•]\s+/gm, '')
     .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
     .replace(/https?:\/\/\S+/g, '')
     .replace(/[*_`#>~]+/g, '')
@@ -48,7 +69,16 @@ export function speakable(text) {
 
 const STATUS_TO_CODE = { 400: 'bad_request', 403: 'not_configured', 404: 'not_configured', 413: 'too_long', 429: 'rate_limited', 503: 'busy' };
 
-export function createSession({ endpoint, headers = {}, getContext = async () => '', fetchImpl = (...args) => fetch(...args) } = {}) {
+const OFFLINE_CODES = new Set(['not_configured', 'network', 'busy', 'rate_limited', 'upstream']);
+
+/**
+ * plan({ question, history, language }) decides what to do with a question (see brain.js):
+ *   { action: 'local', text }                         answer without calling the model (refusals, greetings)
+ *   { action: 'answer', context, docs, refuseText }   send `context` (numbered records) to the model
+ * offlineAnswer(plan) may return { text, docs } to answer from the best record when the model is unreachable.
+ * Without `plan`, getContext(question, language) is used and every question goes to the model.
+ */
+export function createSession({ endpoint, headers = {}, getContext = async () => '', plan = null, offlineAnswer = null, fetchImpl = (...args) => fetch(...args) } = {}) {
   let history = [];
   let controller = null;
 
@@ -64,12 +94,34 @@ export function createSession({ endpoint, headers = {}, getContext = async () =>
       const text = String(question || '').trim();
       if (!text) throw fail('empty');
       if (text.length > LIMITS.maxMessageChars) throw fail('too_long');
-      if (!endpoint) throw fail('not_configured');
 
       const turns = [...history, { role: 'user', text }].slice(-(LIMITS.maxMessages - 1));
       while (turns.length && turns[0].role !== 'user') turns.shift();
-      let context = '';
-      try { context = await getContext(text, language); } catch { /* answer without campus context rather than fail */ }
+      let planned;
+      try {
+        planned = plan
+          ? await plan({ question: text, history, language })
+          : { action: 'answer', context: await getContext(text, language), docs: [] };
+      } catch { planned = { action: 'answer', context: '', docs: [] }; }
+
+      if (planned.action === 'local') {
+        onText(planned.text);
+        return { text: planned.text, ids: [], sources: [], local: true, kind: planned.kind, suggestions: Boolean(planned.suggestions) };
+      }
+      const sourcesOf = (numbers) => numbers.map((n) => planned.docs?.[n - 1]).filter(Boolean)
+        .map((doc) => ({ title: doc.title, label: doc.source?.label || '', url: doc.source?.url || '', kind: doc.kind }));
+      const answerOffline = (why = 'upstream') => {
+        const local = offlineAnswer && offlineAnswer(planned);
+        if (!local) return null;
+        onText(local.text);
+        return { text: local.text, ids: local.docs.flatMap((d) => d.places || []).slice(0, 2), sources: sourcesOf([1]), offline: why, unknown: false };
+      };
+      const context = planned.context || '';
+      if (!endpoint) {
+        const local = answerOffline('not_configured');
+        if (local) return local;
+        throw fail('not_configured');
+      }
 
       this.abort();
       controller = new AbortController();
@@ -83,11 +135,13 @@ export function createSession({ endpoint, headers = {}, getContext = async () =>
           signal,
         });
       } catch (error) {
+        if (!(error && error.name === 'AbortError')) { const local = answerOffline('network'); if (local) return local; }
         throw fail(error && error.name === 'AbortError' ? 'aborted' : 'network');
       }
       if (!response.ok) {
         let code = STATUS_TO_CODE[response.status] || 'upstream';
         try { const body = await response.json(); if (body && typeof body.error === 'string') code = ({ busy: 'busy', rate_limited: 'rate_limited', not_configured: 'not_configured', too_long: 'too_long' })[body.error] || code; } catch { /* keep status code */ }
+        if (OFFLINE_CODES.has(code)) { const local = answerOffline(code); if (local) return local; }
         throw fail(code);
       }
 
@@ -113,8 +167,19 @@ export function createSession({ endpoint, headers = {}, getContext = async () =>
       }
       if (!answer.trim()) throw fail(streamError === 'blocked' ? 'blocked' : 'upstream');
 
+      const parsed = parseReply(answer);
+      if (parsed.offtopic) {
+        // The model judged the question off-topic. Show the fixed refusal, and keep the question out of the conversation.
+        const text = planned.refuseText || parsed.text || '';
+        return { text, ids: [], sources: [], local: true, kind: 'refuse', suggestions: true };
+      }
       history = [...turns, { role: 'assistant', text: answer }].slice(-LIMITS.maxMessages);
-      return stripMapTags(answer);
+      return {
+        text: parsed.text,
+        ids: parsed.ids,
+        sources: parsed.unknown ? [] : sourcesOf(parsed.sources),
+        unknown: parsed.unknown,
+      };
     },
   };
 }

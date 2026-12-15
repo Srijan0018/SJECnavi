@@ -4,13 +4,14 @@
  * options: {
  *   onBack()                 go back to the portal home
  *   endpoint, headers        companion-chat function URL and public (anon) headers; no endpoint = "not connected"
- *   knowledge                from createKnowledge()
+ *   brain                    from createBrain() (scope gate + college knowledge base)
  *   resolvePlace(id)         -> { name } for a place on the map, or null (used to validate [[map:ID]] tags)
  *   showOnMap(id)            open the campus map and route to that place
  * }
  */
 import { LANGUAGES, LANGUAGE_CODES, DEFAULT_LANGUAGE } from '../../supabase/functions/_shared/companion-rules.js';
 import { STRINGS, t } from './strings.js';
+import { renderMarkdown } from './markdown.js';
 import { createSession, speakable, stripMapTags, takeSentences } from './core.js';
 import { createVoice } from './voice.js';
 
@@ -39,7 +40,7 @@ const store = {
 };
 
 export function mountCompanion(view, options) {
-  const { onBack, endpoint, headers, knowledge, resolvePlace = () => null, showOnMap = () => {} } = options;
+  const { onBack, endpoint, headers, brain, resolvePlace = () => null, showOnMap = () => {} } = options;
 
   let language = LANGUAGE_CODES.includes(store.get('sjec.companion.lang')) ? store.get('sjec.companion.lang') : DEFAULT_LANGUAGE;
   let speakReplies = store.get('sjec.companion.speak', '0') === '1';
@@ -49,7 +50,14 @@ export function mountCompanion(view, options) {
   let noVoiceShown = false;
   const s = (key) => t(language, key);
 
-  const session = createSession({ endpoint, headers, getContext: (query) => (knowledge ? knowledge.buildContext(query, language) : '') });
+  if (brain) brain.ready().catch(() => {});   // build the search index now, so the first question is not slow
+
+  const session = createSession({
+    endpoint,
+    headers,
+    plan: brain ? (input) => brain.plan(input) : null,
+    offlineAnswer: brain ? (planned) => brain.offlineAnswer(planned) : null,
+  });
 
   const root = make('div', 'cmp');
   root.dataset.state = 'idle';
@@ -279,6 +287,37 @@ export function mountCompanion(view, options) {
     if (actions.childElementCount) bubble.append(actions);
   }
 
+  /** What sits under an answer: where it came from, a note when it was answered without the AI, or ideas after a refusal. */
+  function renderReplyExtras(bubble, reply) {
+    bubble.classList.toggle('is-local', Boolean(reply.local));
+    bubble.classList.toggle('is-unknown', Boolean(reply.unknown));
+    if (reply.offline) bubble.append(make('p', 'cmp-note', s(reply.offline === 'not_configured' ? 'offlineNotSet' : reply.offline === 'network' ? 'offlineNet' : 'offlineNote')));
+    if (reply.unknown) bubble.append(make('p', 'cmp-note', s('unknownNote')));
+    if (reply.sources && reply.sources.length) {
+      const row = make('div', 'cmp-sources');
+      row.append(make('span', 'cmp-sources-label', s('sources')));
+      for (const source of reply.sources) {
+        const chip = source.url ? make('a', 'cmp-source') : make('span', 'cmp-source');
+        chip.textContent = source.label || source.title;
+        chip.title = source.title;
+        if (source.url) { chip.href = source.url; chip.target = '_blank'; chip.rel = 'noopener noreferrer'; }
+        row.append(chip);
+      }
+      bubble.append(row);
+    }
+    if (reply.suggestions) {
+      const row = make('div', 'cmp-inline-chips');
+      for (const question of STRINGS[language].suggestions) {
+        const chip = make('button', 'cmp-chip cmp-chip-sm', question);
+        chip.type = 'button';
+        chip.lang = language;
+        chip.addEventListener('click', () => ask(question, false));
+        row.append(chip);
+      }
+      bubble.append(row);
+    }
+  }
+
   function speakText(text, force) {
     if (!(force || speakReplies)) return;
     const can = voice.canSpeak(language);
@@ -303,7 +342,7 @@ export function mountCompanion(view, options) {
     const bot = make('div', 'cmp-msg cmp-bot is-waiting');
     bot.lang = language;
     const avatar = orb('cmp-orb-xs');
-    const body = make('p', 'cmp-bodytext');
+    const body = make('div', 'cmp-bodytext');
     const dots = make('span', 'cmp-dots');
     dots.append(make('i'), make('i'), make('i'));
     bot.append(avatar, body, dots);
@@ -318,7 +357,7 @@ export function mountCompanion(view, options) {
         language,
         onText: (partial) => {
           const clean = stripMapTags(partial).text;
-          body.textContent = clean;
+          renderMarkdown(body, clean);
           bot.classList.remove('is-waiting');
           bot.classList.add('is-streaming');
           if (wantsVoice) {
@@ -328,10 +367,11 @@ export function mountCompanion(view, options) {
           scrollDown(false);
         },
       });
-      body.textContent = reply.text;
+      renderMarkdown(body, reply.text);
       bot.classList.remove('is-waiting', 'is-streaming');
       if (wantsVoice) { const tail = reply.text.slice(spoken).trim(); if (tail) speakText(tail, true); }
       renderBotActions(bot, reply.text, reply.ids);
+      renderReplyExtras(bot, reply);
       busy = false;
       setStatus(voice.isSpeaking ? 'speaking' : 'idle');
     } catch (error) {

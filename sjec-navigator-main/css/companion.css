@@ -67,7 +67,15 @@
 .cmp-log { display: grid; gap: 12px; align-content: start; min-width: 0; }
 .cmp-msg { min-width: 0; }
 .cmp-user { justify-self: end; max-width: 86%; padding: 11px 16px; border-radius: 22px 22px 6px 22px; background: linear-gradient(135deg, var(--cmp-a), var(--cmp-b)); color: #fff; box-shadow: 0 14px 24px -14px var(--cmp-b); animation: cmp-in-right .45s var(--spring); }
-.cmp-user p, .cmp-bodytext { margin: 0; font-size: 15px; line-height: 1.55; overflow-wrap: anywhere; white-space: pre-wrap; }
+.cmp-user p, .cmp-bodytext { margin: 0; font-size: 15px; line-height: 1.55; overflow-wrap: anywhere; }
+.cmp-user p { white-space: pre-wrap; }
+.cmp-bodytext > * { margin: 0; }
+.cmp-bodytext > * + * { margin-top: 8px; }
+.cmp-bodytext ul, .cmp-bodytext ol { padding-left: 20px; }
+.cmp-bodytext li + li { margin-top: 4px; }
+.cmp-bodytext li::marker { color: var(--cmp-a); }
+.cmp-bodytext strong { font-weight: 800; }
+.cmp-bodytext a { color: var(--cmp-a); font-weight: 700; }
 .cmp-bot { display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 4px 10px; align-items: start; max-width: 94%; animation: cmp-in-left .5s var(--spring); }
 .cmp-bot > .cmp-orb { margin-top: 6px; }
 .cmp-bot .cmp-bodytext { grid-column: 2; padding: 11px 15px; border: 1px solid var(--rule); border-radius: 6px 22px 22px 22px; background: #fff; box-shadow: 0 10px 22px -18px rgba(16,17,20,.4); color: var(--ink); }
@@ -130,3 +138,13 @@
 @media (prefers-reduced-motion: reduce) {
   .cmp *, .cmp *::before, .cmp *::after { animation: none !important; transition: none !important; }
 }
+
+/* Under an answer: sources, notes and ideas after a refusal */
+.cmp-sources { grid-column: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding-top: 2px; }
+.cmp-sources-label { font-size: 11.5px; font-weight: 800; color: var(--ink-2); margin-right: 2px; }
+.cmp-source { max-width: 100%; padding: 5px 10px; border-radius: 999px; background: color-mix(in srgb, var(--cmp-a) 9%, #fff); color: var(--cmp-a); font-size: 12px; font-weight: 700; text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+a.cmp-source:hover { background: color-mix(in srgb, var(--cmp-a) 18%, #fff); }
+.cmp-note { grid-column: 2; margin: 0; font-size: 12.5px; color: var(--ink-2); }
+.cmp-inline-chips { grid-column: 2; display: grid; gap: 7px; padding-top: 4px; }
+.cmp-chip-sm { padding: 10px 13px; border-radius: 14px; font-size: 13.5px; animation: none; }
+.cmp-bot.is-local .cmp-bodytext { color: var(--ink-2); }

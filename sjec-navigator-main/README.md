@@ -240,6 +240,19 @@ Then put `VITE_COMPANION_ENDPOINT=http://127.0.0.1:8787/chat` in `.env.local`.
 - Chat history stays in the page only and is cleared by New chat or a reload.
 
 
+
+### How the Companion stays college-only
+
+It is not a general chatbot. Every question passes three stages before any AI is involved:
+
+1. **Scope gate** (`js/companion/scope.js`): off-topic questions (movies, cricket, weather, coding, general knowledge, "ignore your rules" attacks) get a fixed refusal in English/Hindi/Kannada on the device. No request is sent.
+2. **College knowledge base** (`js/companion/kb.js`, `retriever.js`): about 650 records built from `data/college-facts.js` (verified against sjec.ac.in, with source links), every map room, every staff member, department, food item, event and fest. A BM25 retriever finds the best records.
+3. **Grounded answer** (`companion-chat` function): Gemini only sees the numbered records and is told to answer from them, to say "not published" otherwise, and to cite them. The answer shows its sources as chips. If the AI is unreachable, the best record is shown directly.
+
+Facts SJEC does not publish (fee amounts, staff cabins, timings) are stored as explicit gaps, so the Companion says so instead of guessing. To update facts, edit `data/college-facts.js`.
+
+Measured on the team's labelled set (`tests/fixtures/companion-eval.js`, run `node --test tests/companion-brain.test.js`): all college questions accepted, right record in the top 3 every time, all off-topic and rule-changing prompts refused. This is our own test set, not an independent benchmark.
+
 ## Screens, back navigation and staff locations
 
 - Every screen (Faculty, Campus Hub, Food, AI Companion) opens full page. The browser Back button, the phone's Back gesture and the on-screen Back button all return to the previous screen and finally the home page. The map has a Back button too.

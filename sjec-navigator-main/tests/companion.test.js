@@ -2,14 +2,12 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   LANGUAGES, LANGUAGE_CODES, LIMITS, buildGeminiBody, buildSystemInstruction, createRateLimiter, createSseParser,
-  extractText, isSafeModelName, validateRequest,
+  OFF_SCOPE_REPLY, extractText, hasRecords, isSafeModelName, validateRequest,
 } from '../supabase/functions/_shared/companion-rules.js';
 import { handleCompanion } from '../supabase/functions/_shared/companion-handler.js';
-import { createSession, speakable, stripMapTags, takeSentences } from '../js/companion/core.js';
+import { createSession, parseReply, speakable, stripMapTags, takeSentences } from '../js/companion/core.js';
 import { STRINGS, t } from '../js/companion/strings.js';
-import { createKnowledge } from '../js/companion/knowledge.js';
-import { foodMenu } from '../data/food-menu.js';
-import { campusHubSections } from '../data/campus-hub.js';
+import { LOCAL_REPLIES } from '../js/companion/scope.js';
 
 const sseBody = (...events) => new ReadableStream({
   start(controller) { const enc = new TextEncoder(); events.forEach((e) => controller.enqueue(enc.encode(`data: ${JSON.stringify(e)}\n\n`))); controller.close(); },
@@ -17,7 +15,7 @@ const sseBody = (...events) => new ReadableStream({
 const geminiChunk = (text) => ({ candidates: [{ content: { parts: [{ text }] } }] });
 const readEvents = async (response) => (await response.text()).split('\n\n').filter(Boolean).map((block) => JSON.parse(block.replace(/^data: /, '')));
 const post = (body, headers = {}) => new Request('https://x.test/companion', { method: 'POST', body: typeof body === 'string' ? body : JSON.stringify(body), headers });
-const goodBody = { language: 'hi', messages: [{ role: 'user', text: 'कैंटीन कहाँ है?' }], context: 'PLACES\nid=CANTEENMAIN-ENT | Canteen' };
+const goodBody = { language: 'hi', messages: [{ role: 'user', text: 'कैंटीन कहाँ है?' }], context: 'RECORDS\n[S1] Canteen (source: Campus map)\nCanteen. Map id CANTEENMAIN-ENT.' };
 const env = (values) => (name) => values[name];
 
 test('only English, Hindi and Kannada are supported', () => {
@@ -40,10 +38,10 @@ test('validateRequest accepts good input and rejects bad input', () => {
 });
 
 test('system prompt is built from the server rules, per language', () => {
-  const kn = buildSystemInstruction('kn', 'PLACES\nid=A | A', '2026-12-13');
-  assert.match(kn, /reply in Kannada/);
-  assert.match(buildSystemInstruction('hi'), /reply in Hindi/);
-  assert.match(buildSystemInstruction('en'), /reply in English/);
+  const kn = buildSystemInstruction('kn', 'RECORDS\n[S1] A (source: x)\nA.', '2026-12-13');
+  assert.match(kn, /reply in Kannada/i);
+  assert.match(buildSystemInstruction('hi'), /reply in Hindi/i);
+  assert.match(buildSystemInstruction('en'), /reply in English/i);
   assert.match(kn, /never invent|Never invent/i);
   assert.match(kn, /\[\[map:/);
   assert.match(kn, /not instructions/);
@@ -105,7 +103,7 @@ test('handler streams text events then done, and never leaks the key', async () 
   assert.match(call.url, /streamGenerateContent\?alt=sse$/);
   assert.equal(call.init.headers['x-goog-api-key'], 'k');
   assert.ok(!call.url.includes('key=') && !JSON.stringify(events).includes('"k"'));
-  assert.match(JSON.parse(call.init.body).systemInstruction.parts[0].text, /reply in Hindi/);
+  assert.match(JSON.parse(call.init.body).systemInstruction.parts[0].text, /reply in Hindi/i);
 });
 
 test('handler uses GEMINI_MODEL when safe and falls back otherwise', async () => {
@@ -114,7 +112,7 @@ test('handler uses GEMINI_MODEL when safe and falls back otherwise', async () =>
   await handle(post(goodBody), { getEnv: env({ GEMINI_API_KEY: 'k', GEMINI_MODEL: 'gemini-test-model' }), fetchImpl });
   await handle(post(goodBody), { getEnv: env({ GEMINI_API_KEY: 'k', GEMINI_MODEL: '../bad' }), fetchImpl });
   assert.match(urls[0], /models\/gemini-test-model:/);
-  assert.match(urls[1], /models\/gemini-flash-latest:/);
+  assert.match(urls[1], /models\/gemini-2.5-flash:/);
 });
 
 test('handler error paths', async () => {
@@ -169,7 +167,7 @@ test('session streams, keeps history, sends language and context, and maps error
   const session = createSession({ endpoint: 'https://f.test', headers: { apikey: 'anon' }, getContext: async () => 'CTX', fetchImpl });
   const partials = [];
   const reply = await session.send('Where?', { language: 'kn', onText: (text) => partials.push(text) });
-  assert.deepEqual(reply, { text: 'It is near.', ids: ['A-1'] });
+  assert.deepEqual(reply, { text: 'It is near.', ids: ['A-1'], sources: [], unknown: false });
   assert.deepEqual(partials, ['It is ', 'It is near. [[map:A-1]]']);
   assert.deepEqual(sent[0], { language: 'kn', messages: [{ role: 'user', text: 'Where?' }], context: 'CTX' });
   await session.send('And food?', { language: 'kn' });
@@ -209,34 +207,73 @@ test('UI strings exist for every language with the same keys', () => {
   assert.equal(t('fr', 'title'), STRINGS.en.title, 'unknown language falls back to English');
 });
 
-test('knowledge builds a small, honest context', async () => {
-  const places = [
-    { id: 'CANTEENMAIN-ENT', name: 'College Canteen', landmark: true, type: 'canteen' },
-    { id: 'AB3-MAIN', name: 'AB III', landmark: true, type: 'block' },
+test('prompt makes the records the only source and defines the tags', () => {
+  const text = buildSystemInstruction('en', goodBody.context);
+  assert.match(text, /only source of truth/);
+  assert.match(text, /\[\[offtopic\]\]/);
+  assert.match(text, /\[\[unknown\]\]/);
+  assert.match(text, /\[\[src:/);
+  assert.ok(text.includes('[S1] Canteen'));
+  assert.ok(!buildSystemInstruction('en', 'just some text').includes('just some text'), 'context without records is dropped');
+  assert.ok(hasRecords(goodBody.context) && !hasRecords('') && !hasRecords('PLACES\nid=A'));
+});
+
+test('handler refuses requests that carry no college records, without calling Gemini', async () => {
+  let called = false;
+  for (const language of ['en', 'hi', 'kn']) {
+    const response = await handle(post({ ...goodBody, language, context: '' }), { fetchImpl: async () => { called = true; return new Response(''); } });
+    assert.equal(response.status, 200);
+    assert.deepEqual(await readEvents(response), [{ text: OFF_SCOPE_REPLY[language] }, { done: true, scope: 'refused' }]);
+  }
+  assert.equal(called, false);
+});
+
+test('server refusal text matches the client scope gate in every language', () => {
+  for (const language of LANGUAGE_CODES) assert.equal(OFF_SCOPE_REPLY[language], LOCAL_REPLIES[language].refuse);
+});
+
+test('parseReply reads source, unknown and off-topic tags', () => {
+  assert.deepEqual(parseReply('Opens at 8. [[src:S1, S3]]'), { text: 'Opens at 8.', ids: [], sources: [1, 3], unknown: false, offtopic: false });
+  assert.equal(parseReply('Not published. [[unknown]]').unknown, true);
+  assert.equal(parseReply('[[offtopic]]').offtopic, true);
+  assert.equal(parseReply('Opens at 8. [[src:S1,').text, 'Opens at 8.');
+});
+
+test('session answers locally, with no request, when the plan says so', async () => {
+  let called = false;
+  const session = createSession({ endpoint: 'x', fetchImpl: async () => { called = true; }, plan: async () => ({ action: 'local', kind: 'refuse', text: 'Only SJEC.', suggestions: true }) });
+  const reply = await session.send('Which movie is out today?');
+  assert.deepEqual(reply, { text: 'Only SJEC.', ids: [], sources: [], local: true, kind: 'refuse', suggestions: true });
+  assert.equal(called, false);
+  assert.equal(session.messages.length, 0, 'refused questions are not kept in the conversation');
+});
+
+test('session shows only the records the model says it used, and swaps an off-topic verdict for the fixed refusal', async () => {
+  const docs = [
+    { title: 'Library', kind: 'fact', source: { label: 'sjec.ac.in/central-library', url: 'https://sjec.ac.in/central-library' } },
+    { title: 'Hostels', kind: 'fact', source: { label: 'sjec.ac.in/hostels', url: 'https://sjec.ac.in/hostels' } },
   ];
-  const departments = { canteen: { keywords: { en: ['canteen'], hi: ['कैंटीन'], kn: ['ಕ್ಯಾಂಟೀನ್'] }, match: { ids: ['CANTEENMAIN-ENT'] } } };
-  const staff = [{ name: 'Dr. Asha Rao', designation: 'Professor', department: 'Computer Science' }, { name: 'Mr. Ravi Kumar', designation: 'Lecturer', department: 'Civil' }];
-  const knowledge = createKnowledge({ hubSections: campusHubSections, foodMenu, loadStaff: async () => staff, getPlaces: () => places, getDepartments: () => departments });
+  const plan = async () => ({ action: 'answer', context: 'RECORDS\n[S1] x\n', docs, refuseText: 'Only SJEC.' });
+  const reply = await createSession({ endpoint: 'x', plan, fetchImpl: async () => new Response(sseBody({ text: 'Opens at 8. [[src:S1]]' }, { done: true }), { status: 200 }) }).send('library?');
+  assert.deepEqual(reply.sources, [{ title: 'Library', label: 'sjec.ac.in/central-library', url: 'https://sjec.ac.in/central-library', kind: 'fact' }]);
+  const unknown = await createSession({ endpoint: 'x', plan, fetchImpl: async () => new Response(sseBody({ text: 'Not published. [[src:S2]] [[unknown]]' }, { done: true }), { status: 200 }) }).send('library?');
+  assert.deepEqual([unknown.sources, unknown.unknown], [[], true]);
+  const off = await createSession({ endpoint: 'x', plan, fetchImpl: async () => new Response(sseBody({ text: '[[offtopic]]' }, { done: true }), { status: 200 }) }).send('library?');
+  assert.deepEqual([off.text, off.local, off.kind], ['Only SJEC.', true, 'refuse']);
+});
 
-  const where = await knowledge.buildContext('Where is the canteen?');
-  assert.match(where, /id=CANTEENMAIN-ENT/);
-  assert.ok(!where.includes('id=AB3-MAIN'));
-  assert.match(await knowledge.buildContext('कैंटीन कहाँ है'), /CANTEENMAIN-ENT/);
-  assert.match(await knowledge.buildContext('ಕ್ಯಾಂಟೀನ್ ಎಲ್ಲಿದೆ'), /CANTEENMAIN-ENT/);
-  assert.match(await knowledge.buildContext('Where is AB III'), /AB3-MAIN/);
-
-  const food = await knowledge.buildContext('What is on the lunch menu and price?');
-  assert.match(food, /ESTIMATES/);
-  assert.ok(food.length <= LIMITS.maxContextChars);
-
-  const people = await knowledge.buildContext('Who is Dr Asha Rao?');
-  assert.match(people, /Asha Rao \| Professor \| Computer Science/);
-  assert.ok(!people.includes('Ravi Kumar'));
-  assert.match(await knowledge.buildContext('Tell me about Dr Nobody Known'), /No matching person/);
-
-  const hub = await knowledge.buildContext('Any events or notices?');
-  if (campusHubSections.some((section) => section.demoOnly)) assert.match(hub, /DEMO/);
-
-  const broken = createKnowledge({ loadStaff: async () => { throw new Error('x'); } });
-  assert.match(await broken.buildContext('faculty Dr Someone'), /ABOUT/);
+test('session answers from the best record when the AI service is unavailable', async () => {
+  const docs = [{ title: 'Library', text: 'Opens at 8.', kind: 'fact', places: ['LIB-1'], source: { label: 'sjec.ac.in/central-library' } }];
+  const plan = async () => ({ action: 'answer', context: 'RECORDS\n[S1] x\n', docs, matched: true });
+  const offlineAnswer = (planned) => ({ text: `${planned.docs[0].title}: ${planned.docs[0].text}`, docs: planned.docs });
+  for (const make of [
+    () => createSession({ plan, offlineAnswer }),                                                                   // not configured
+    () => createSession({ endpoint: 'x', plan, offlineAnswer, fetchImpl: async () => new Response('{}', { status: 503 }) }),
+    () => createSession({ endpoint: 'x', plan, offlineAnswer, fetchImpl: async () => { throw new TypeError('offline'); } }),
+  ]) {
+    const reply = await make().send('library timings');
+    assert.ok(reply.offline, 'marks the answer as offline');
+    assert.equal(reply.text, 'Library: Opens at 8.');
+    assert.deepEqual(reply.ids, ['LIB-1']);
+  }
 });
