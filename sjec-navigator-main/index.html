@@ -668,6 +668,14 @@ li[data-icon="end"] .ico { background: linear-gradient(135deg, #347fe8, #218eb8)
 [data-level="low"] > .walk-gps-dot, .wc-gps[data-level="low"]::before { background: #ffc574; }
 [data-level="poor"] > .walk-gps-dot, .wc-gps[data-level="poor"]::before { background: #ff7a6b; }
 .walk-gps button { margin-left: auto; }
+/* Smooth map: a blur drawn over a moving 3D canvas has to be recomputed on every frame, which is what made the
+   map feel stuck on phones. Labels and map controls stay readable with plain translucent backgrounds. */
+.lbl, .lbl.pill, .lbl.pill:not(.blockpill), .floorcap, .rail, .blockbar, .drawer-btn, .outside-hint, .topbar > *, .placecard, .walkchip, .legend {
+  backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
+}
+.lbl { background: color-mix(in srgb, var(--panel) 92%, transparent); }
+.lbl.pill:not(.blockpill) { background: rgba(23, 33, 43, .9); }
+.map canvas { -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
 </style>
 <link rel="stylesheet" href="css/motion.css">
 <link rel="stylesheet" href="css/food.css">

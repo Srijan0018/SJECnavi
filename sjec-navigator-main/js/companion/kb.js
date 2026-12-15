@@ -73,8 +73,8 @@ export function buildDocs({ facts = [], gaps = [], places = [], blockName = () =
     for (const section of outlet.sections) {
       docs.push(doc(
         `food:${outlet.outlet}:${section.title}`, 'food', `${outlet.outlet}: ${section.title}`,
-        `${outlet.outlet}, ${section.title}: ${section.items.map((item) => `${item.name} ${item.price}`).join('; ')}. Prices are estimates and not confirmed by the outlet.`,
-        { label: 'App food menu (estimated prices)' }, { tags: `menu food price eat ${outlet.outlet}` },
+        `${outlet.outlet}, ${section.title}: ${section.items.map((item) => `${item.name} ${item.price}`).join('; ')}. ${section.onBoard ? 'Prices are as printed on the Lassi Corner menu board.' : 'Prices are estimates and not confirmed by the outlet.'}`,
+        { label: section.onBoard ? 'Lassi Corner menu board' : 'App food menu (estimated prices)' }, { tags: `menu food price eat ${outlet.outlet}` },
       ));
     }
   }

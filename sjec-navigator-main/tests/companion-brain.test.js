@@ -112,3 +112,10 @@ test('offline answers come from the best record, and only when something matched
   assert.match(offline.text, /8:00 am/);
   assert.equal(brain.offlineAnswer({ docs: [], matched: false }), null);
 });
+
+test('menu board prices are found for the items on the Lassi Corner board', async () => {
+  for (const [question, expected] of [['How much is a mango lassi?', 'Mango Lassi ₹70'], ['price of zinger cheese burger', 'Zinger Cheese Burger ₹120'], ['momos price', 'Paneer Momos ₹100'], ['cold coffee 8PM price', '8PM Coffee ₹60']]) {
+    const planned = await brain.plan({ question, language: 'en' });
+    assert.ok(planned.docs.slice(0, 3).some((d) => d.text.includes(expected)), `${question} -> ${top(planned)}`);
+  }
+});

@@ -409,9 +409,19 @@
       flatPoly(D.boundary, 0xd9d6c4, -0.35, {}, 'grass');
     }
 
+    // ---- colours read from the college's own photographs (campus photo set, Dec 2026) ----
+    // Academic blocks, civil, mechanical and the canteen building are painted olive-sage with paler columns and
+    // sunshades; paths and plazas are red-brown / pinkish interlocking pavers; the basketball court is red and yellow.
+    const PHOTO_WALL = {
+      'bldg-ab1': 0x868c5f, 'bldg-ab2': 0x838a5c, 'bldg-ab3': 0x82885b, 'bldg-ab4': 0x858b5e,
+      'bldg-civil-south': 0x868d5f, 'bldg-mech-complex': 0x868c5f, 'bldg-link-ab2-ab3': 0x838a5c, 'bldg-link-ab2-ab4': 0x838a5c,
+      'bldg-lab-sheds': 0xa2a67c, 'bldg-canteen-main': 0xa0a47a, 'bldg-canteen': 0xc9c2a2,
+    };
+    const PLAZA_COLOR = { 'plaza-student-square': 0xb06a55, 'plaza-ab3-entrance': 0xb58068, 'plaza-chapel-steps': 0xb8a89a };
+
     // ---- roads and paths ----
     D.roads.forEach((r) => {
-      if (r.ped) ribbon(r.pts, r.w, r.kind === 'steps' ? 0x9d968a : 0xa39a8b, 0.02, 'pavers');
+      if (r.ped) ribbon(r.pts, r.w, r.kind === 'steps' ? 0x9d968a : 0xa8917f, 0.02, 'pavers');
       else { ribbon(r.pts, r.w + 1.6, 0x8e6a52, -0.02, 'soil'); ribbon(r.pts, r.w, 0x55585a, 0.04, 'asphalt'); }   // laterite verge + asphalt
     });
 
@@ -419,9 +429,10 @@
     const order = { sports_ground: 0, parking: 0, running_track: 0, football_pitch: 1, plaza_pavement: 0, manicured_lawn: 2, sports_court_apron: 1, basketball_court: 2, volleyball_court: 2, court_marking_zone: 3, court_key_box: 3, court_center_circle: 4, court_circle: 4 };
     const LEVEL_G = /court|parking|sports_ground|pitch|track/;
     D.grounds.forEach((g) => {
+      if (g.id === 'plaza-student-square') studentSquareBeds(g.poly);
       const z = TER ? 0.05 + (order[g.type] ?? 1) * 0.04 : 0.12 + (order[g.type] ?? 1) * 0.22;
       if (TER && /manicured_lawn|plaza_pavement/.test(g.type)) {   // laid over the slope, not a level sheet
-        const col = { manicured_lawn: 0xc2cfa6, plaza_pavement: 0xa59c88 }[g.type], tx = { manicured_lawn: 'grass', plaza_pavement: 'pavers' }[g.type];
+        const col = PLAZA_COLOR[g.id] || { manicured_lawn: 0xc2cfa6, plaza_pavement: 0xa59c88 }[g.type], tx = { manicured_lawn: 'grass', plaza_pavement: 'pavers' }[g.type];
         drapePoly(g.poly, col, tx, g.type === 'plaza_pavement' ? 0.06 : 0.04);
         return;
       }
@@ -449,15 +460,38 @@
       if (g.type === 'parking') { flatPoly(g.poly, 0x8d8e88, z, {}, 'parking'); return; }
       if (g.fenced) fence(g.poly, 3.2);
       if (g.type === 'basketball_court' || g.type === 'volleyball_court') {
-        flatPoly(g.poly, 0x6f8a97, z + 0.1, {}, 'concrete');
+        if (g.type === 'basketball_court') {
+          flatPoly(g.poly, 0xc19a30, z + 0.1, {}, 'concrete');                                   // yellow apron
+          const [bx, by] = centroid(g.poly);
+          flatPoly(g.poly.map(([x, y]) => [bx + (x - bx) * 0.8, by + (y - by) * 0.8]), 0x93372a, z + 0.12, {}, 'concrete');   // red court
+        } else flatPoly(g.poly, 0x6f8a97, z + 0.1, {}, 'concrete');
         const P = g.poly, mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
         ribbon(P.concat([P[0]]), 0.12, 0xf3f1ea, z + 0.13, null, false);
         ribbon([mid(P[0], P[1]), mid(P[3], P[2])], 0.12, 0xf3f1ea, z + 0.13, null, false);          // half-way line
         return;
       }
-      const col = { football_pitch: 0x5f7a40, manicured_lawn: 0xc2cfa6, running_track: 0x8a5446, plaza_pavement: 0xa59c88 }[g.type] || new T.Color(g.color).lerp(new T.Color(0x8a8a80), 0.6).offsetHSL(0, -0.15, 0);
+      const col = PLAZA_COLOR[g.id] || { football_pitch: 0x5f7a40, manicured_lawn: 0xc2cfa6, running_track: 0x8a5446, plaza_pavement: 0xa59c88 }[g.type] || new T.Color(g.color).lerp(new T.Color(0x8a8a80), 0.6).offsetHSL(0, -0.15, 0);
       const tx = { football_pitch: 'pitch', manicured_lawn: 'grass', running_track: 'track', plaza_pavement: 'pavers' }[g.type] || 'concrete';
       flatPoly(g.poly, col, z, {}, tx);
+    }
+    // Student Square (photos): terracotta paving edged with low white raised beds of potted plants. The beds are drawn
+    // inside the traced plaza outline, in short runs with gaps, so every side stays open to walk in.
+    function studentSquareBeds(poly) {
+      const [cx, cy] = centroid(poly);
+      for (let i = 0; i < poly.length; i++) {
+        const a = poly[i], b = poly[(i + 1) % poly.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        if (L < 7) continue;
+        const ux = (b[0] - a[0]) / L, uy = (b[1] - a[1]) / L;
+        let nx = -uy, ny = ux; if ((cx - a[0]) * nx + (cy - a[1]) * ny < 0) { nx = -nx; ny = -ny; }
+        for (let t = 1.5; t + 3 < L - 1; t += 6.5) {
+          const p0 = [a[0] + ux * t + nx * 0.5, a[1] + uy * t + ny * 0.5], p1 = [p0[0] + ux * 3, p0[1] + uy * 3];
+          const rect = [p0, p1, [p1[0] + nx * 0.8, p1[1] + ny * 0.8], [p0[0] + nx * 0.8, p0[1] + ny * 0.8]];
+          const z0 = Math.max(groundH(p0[0], p0[1]), groundH(p1[0], p1[1])) + 0.04;
+          prism(rect, z0, z0 + 0.42, 0xe6e4dc, 'concrete');
+          const q0 = [p0[0] + ux * 0.12 + nx * 0.12, p0[1] + uy * 0.12 + ny * 0.12], q1 = [p1[0] - ux * 0.12 + nx * 0.12, p1[1] - uy * 0.12 + ny * 0.12];
+          prism([q0, q1, [q1[0] + nx * 0.56, q1[1] + ny * 0.56], [q0[0] + nx * 0.56, q0[1] + ny * 0.56]], z0 + 0.42, z0 + 0.5, 0x5f8a45, 'grass');   // planted top
+        }
+      }
     }
     // chain-link fence: posts and a see-through mesh panel along a polygon
     function fence(poly, h) {
@@ -486,8 +520,8 @@
       const a0 = seatMid - span, a1 = seatMid + span;
       for (let k = 0; k < tiers; k++) {
         const ri = r0 + k * dr, ro = r0 + (k + 1) * dr, h = 0.25 + (k + 1) * step;
-        prism(sector(ri, ro, a0, a1), 0, h, 0xbccaa0, 'grass');                                // grass terrace
-        prism(sector(ri, ri + 0.8, a0, a1), 0, h + 0.06, 0xd9d2c3);                            // stone step edge
+        prism(sector(ri, ro, a0, a1), 0, h, 0x8fb070, 'grass');                                // grass terrace
+        prism(sector(ri, ri + 0.8, a0, a1), 0, h + 0.06, 0x80888a);                            // concrete step edge (grey in the photos)
       }
       // stone aisles cutting through the terraces
       [-0.55, 0, 0.55].forEach((t) => {
@@ -495,19 +529,19 @@
         for (let k = 0; k < tiers; k++) {
           const ri = r0 + k * dr, h = 0.25 + (k + 1) * step;
           const w = 0.9 / (ri + dr / 2);
-          prism(sector(ri, ri + dr, a - w, a + w, 3), 0, h + 0.07, 0xd6cdbb);
+          prism(sector(ri, ri + dr, a - w, a + w, 3), 0, h + 0.07, 0xa9a9a2);
         }
       });
       const topH = 0.25 + tiers * step;
       // the bowl is cut into the ground: the top terrace, its kerb and the side retaining walls finish flush with
       // the surrounding ground (A.sunken), so nothing stands up above ground level
       const lip = A.sunken ? 0.12 : 1.1;
-      prism(sector(r1, r1 + 0.6, a0, a1, 36), 0, topH + lip, 0xcfc6b2);                           // top kerb
+      prism(sector(r1, r1 + 0.6, a0, a1, 36), 0, topH + lip, 0x8a8d8a);                           // top kerb
       prism(sector(r1 + 0.6, r1 + 2.2, a0, a1, 36), topH - 0.1, topH + 0.04, 0xd4ccbb);          // paved walk round the rim
-      [a0, a1].forEach((a) => { const w = 0.5 / r0; prism(sector(r0, r1 + 0.6, a - w, a + w, 2), 0, topH + lip, 0xcfc6b2); });  // retaining walls
+      [a0, a1].forEach((a) => { const w = 0.5 / r0; prism(sector(r0, r1 + 0.6, a - w, a + w, 2), 0, topH + lip, 0x7d817e); });  // retaining walls
       // stage: a half-round stone platform facing the seats
       const st = []; for (let i = 0; i <= 24; i++) { const a = sd - Math.PI / 2 + Math.PI * i / 24; st.push([A.x + Math.cos(a) * 6.5, A.y + Math.sin(a) * 6.5]); }
-      prism(st.map(([x, y]) => [A.x + (x - A.x) * 1.15, A.y + (y - A.y) * 1.15]), -0.5, 0.6, 0xeee8dc);
+      prism(st.map(([x, y]) => [A.x + (x - A.x) * 1.15, A.y + (y - A.y) * 1.15]), -0.5, 0.6, 0xc9c5ba);
       labels.push({ id: 'josarena', name: 'Josarena Amphitheatre', short: 'Josarena', cat: 'grounds', x: A.x, y: A.y, z: (A.rim ?? 0) + 4 });
       target = group;
     }
@@ -522,6 +556,7 @@
     const terracotta = (c, k = 0) => new T.Color(c).offsetHSL((k - 0.5) * 0.015, 0.16, -0.07 + (k - 0.5) * 0.04);
     const sage = (c, k = 0) => new T.Color(c).lerp(new T.Color(0x8f8c80), 0.18).offsetHSL(0, 0.04, -0.05 + (k - 0.5) * 0.03);
     const winSpots = [], pickables = [];
+
 
     // ---- signs: painted lettering on a facade (canvas texture) ----
     function sign(text, w, h, bg, fg, x, y, z, faceDeg = 0, font = 'bold') {
@@ -669,7 +704,7 @@
         labels.push({ id: b.id, name: b.name, short: b.short, cat: b.cat, x: centroid(b.poly)[0], y: centroid(b.poly)[1], z: base + r.top });
         target = group; return;
       }
-      const wall = b.roof === 'gabled_metal' ? new T.Color(0x80877f) : sage(b.wall, bk);
+      const wall = b.roof === 'gabled_metal' ? new T.Color(0x80877f) : PHOTO_WALL[b.id] ? new T.Color(PHOTO_WALL[b.id]).offsetHSL(0, 0, (bk - 0.5) * 0.03) : sage(b.wall, bk);
       const plinthH = b.cat === 'utility' || b.levels <= 1 ? 0.5 : 1.2;
       const isFlat = /flat|terraced/.test(b.roof);
       const bodyTop = isFlat ? H : H - (roofParts[b.id] ? 0 : 0);

@@ -95,22 +95,32 @@
 
   // ---------- three.js scene ----------
   const mapEl = $('map'), labelsEl = $('labels');
+  // Phones have very dense screens but small GPUs: cap the resolution there and skip multisampling (the main cost
+  // of "hanging" maps). Desktops keep full sharpness.
+  const COARSE = matchMedia('(pointer: coarse)').matches || Math.min(screen.width, screen.height) < 700;
+  const BASE_PR = Math.min(COARSE ? 1.5 : 2, window.devicePixelRatio || 1);
   const renderer = new THREE.WebGLRenderer({
-    antialias: !matchMedia('(prefers-reduced-motion: reduce)').matches,
+    antialias: !matchMedia('(prefers-reduced-motion: reduce)').matches && !(COARSE && (window.devicePixelRatio || 1) >= 2),
     alpha: true,
     powerPreference: 'high-performance'
   });
-  renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));   // sharp on full-HD and high-density screens
+  renderer.setPixelRatio(BASE_PR);
   mapEl.prepend(renderer.domElement);
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(42, 1, 0.5, 2000);
   const controls = new THREE.OrbitControls(camera, renderer.domElement);
-  const FRONT_MIN_POLAR = Math.PI * 0.25, FRONT_MAX_POLAR = Math.PI * 0.47, TOP_POLAR = 0.0001;
+  const FRONT_MIN_POLAR = Math.PI * 0.06, FRONT_MAX_POLAR = Math.PI * 0.48, TOP_POLAR = 0.0001;
   let cameraViewMode = 'front';
   controls.enableDamping = true;
-  controls.dampingFactor = 0.08;
-  controls.enableDamping = true; controls.dampingFactor = 0.08;
-  controls.minPolarAngle = FRONT_MIN_POLAR; controls.maxPolarAngle = FRONT_MAX_POLAR; controls.minDistance = 15; controls.maxDistance = Math.max(260, ((B.view && B.view.allDist) || 0) * 1.9);
+  controls.dampingFactor = 0.1;
+  // Like a normal map: one finger / left mouse drags the map across the campus, pinch / wheel zooms, two fingers
+  // twisting or right mouse turns it. (The old setup used one finger to spin the view around a fixed point.)
+  controls.screenSpacePanning = false;          // slide over the ground, not up into the sky
+  controls.mouseButtons = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN };   // as before: drag to spin, right-drag (or Shift+drag) to slide
+  controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };   // one finger spins, two fingers pinch-zoom + slide   // twisting two fingers turns the map (below)
+  controls.zoomSpeed = 1.3; controls.panSpeed = 1.2; controls.rotateSpeed = 0.7;
+  controls.enableZoom = false;   // zooming is done below, towards the point you are pointing at
+  controls.minPolarAngle = FRONT_MIN_POLAR; controls.maxPolarAngle = FRONT_MAX_POLAR; controls.minDistance = 8; controls.maxDistance = Math.max(260, ((B.view && B.view.allDist) || 0) * 1.9);
   if (window.SJEC_OUTDOOR && (!B.blocks || B.outdoorScene)) controls.maxDistance = 900;   // room to see the whole campus
   const hemi = new THREE.HemisphereLight(0xffffff, 0x8899aa, 0.85); scene.add(hemi);
   const sun = new THREE.DirectionalLight(0xffffff, 0.55); sun.position.set(-40, 80, 60); scene.add(sun);
@@ -1809,6 +1819,9 @@
       youPos = pos; you.visible = !!pos;
       updateNavigationVisual(pos, navigation);
     },   // pos = {fi, x, y} in metres, or null
+    // jump the camera to a map point (x east, y north in metres) at a given distance, looking from the south-west
+    flyTo(x, y, dist = 60, polar = 1.0, azimuth = 0.6) { const t = new THREE.Vector3(x - CX, 0, -(y - CY)); const h = Math.cos(polar) * dist, r = Math.sin(polar) * dist; transitionCamera(t, new THREE.Vector3(t.x + Math.sin(azimuth) * r, h, t.z + Math.cos(azimuth) * r), false); requestRender(); },
+    cameraState() { return { target: controls.target.toArray(), distance: camera.position.distanceTo(controls.target), polar: controls.getPolarAngle(), azimuth: controls.getAzimuthalAngle(), pixelRatio: currentPR }; },
     setFollow(on) { follow = !!on; if (!on) { state.browsing = false; state.wasFollowing = false; } },
     focusFloor(code, zoomIn) {
       if (state.browsing) return;   // the walker is looking at another block: leave the view alone
@@ -1931,6 +1944,88 @@
     }
   }
   controls.addEventListener('change', requestRender);
+  // Grabbing the map cancels any camera animation (it used to fight the finger), and while it is moving the
+  // resolution drops on phones so every frame is quick; it sharpens again 250 ms after you let go.
+  // Zoom towards whatever you point at (cursor, or the middle of your two fingers), like Google Maps, so you can
+  // dive straight into Student Square instead of zooming into the middle and dragging across the campus.
+  const zoomRay = new THREE.Raycaster(), zoomPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), zoomHit = new THREE.Vector3(), zoomNdc = new THREE.Vector2();
+  function zoomAt(clientX, clientY, factor) {
+    if (!isFinite(factor) || factor <= 0) return;
+    if (camGoal.t < 1) { camGoal.t = 1; cameraTransitionMode = null; setCameraControlMode(cameraViewMode); }
+    const rect = renderer.domElement.getBoundingClientRect();
+    zoomNdc.set(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1);
+    zoomRay.setFromCamera(zoomNdc, camera);
+    zoomPlane.constant = -controls.target.y;
+    const d = camera.position.distanceTo(controls.target);
+    const k = Math.max(controls.minDistance, Math.min(controls.maxDistance, d * factor)) / d;
+    if (Math.abs(k - 1) < 1e-4) return;
+    const hit = zoomRay.ray.intersectPlane(zoomPlane, zoomHit);
+    const anchor = hit && hit.distanceTo(camera.position) < controls.maxDistance * 3 ? hit : controls.target;
+    camera.position.sub(anchor).multiplyScalar(k).add(anchor);
+    controls.target.sub(anchor).multiplyScalar(k).add(anchor);
+    requestRender();
+  }
+  renderer.domElement.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1;
+    zoomAt(e.clientX, e.clientY, Math.exp(Math.max(-120, Math.min(120, e.deltaY * unit)) * 0.0016 * controls.zoomSpeed));
+  }, { passive: false });
+  renderer.domElement.addEventListener('dblclick', (e) => zoomAt(e.clientX, e.clientY, 0.45));
+
+  // Two fingers: pinch zooms at the point between them, twisting turns the map; a double tap zooms in there.
+  (() => {
+    const fingers = new Map();
+    let lastAngle = null, lastDist = null, tap = null;
+    const el = renderer.domElement;
+    const pair = () => { const [a, b] = [...fingers.values()]; return { angle: Math.atan2(b.y - a.y, b.x - a.x), dist: Math.hypot(b.x - a.x, b.y - a.y), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; };
+    el.addEventListener('pointerdown', (e) => {
+      if (e.pointerType !== 'touch') return;
+      fingers.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t0: performance.now() });
+      if (fingers.size === 2) { const q = pair(); lastAngle = q.angle; lastDist = q.dist; } else { lastAngle = lastDist = null; }
+    });
+    el.addEventListener('pointermove', (e) => {
+      const f = fingers.get(e.pointerId);
+      if (!f) return;
+      f.x = e.clientX; f.y = e.clientY;
+      if (fingers.size !== 2 || lastAngle === null) return;
+      const q = pair();
+      if (lastDist > 0 && q.dist > 0) zoomAt(q.x, q.y, lastDist / q.dist);
+      lastDist = q.dist;
+      let d = q.angle - lastAngle; d = Math.atan2(Math.sin(d), Math.cos(d)); lastAngle = q.angle;
+      if (cameraViewMode !== 'top' && Math.abs(d) > 0.002) {
+        const offset = camera.position.clone().sub(controls.target), c = Math.cos(-d), sn = Math.sin(-d);
+        camera.position.set(controls.target.x + offset.x * c - offset.z * sn, camera.position.y, controls.target.z + offset.x * sn + offset.z * c);
+        requestRender();
+      }
+    });
+    const up = (e) => {
+      const f = fingers.get(e.pointerId);
+      if (f && fingers.size === 1 && e.type === 'pointerup' && Math.hypot(f.x - f.x0, f.y - f.y0) < 12 && performance.now() - f.t0 < 300) {
+        const now = performance.now();
+        if (tap && now - tap.t < 320 && Math.hypot(tap.x - f.x, tap.y - f.y) < 30) { zoomAt(f.x, f.y, 0.45); tap = null; }
+        else tap = { t: now, x: f.x, y: f.y };
+      }
+      fingers.delete(e.pointerId); lastAngle = lastDist = null;
+    };
+    el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+  })();
+  let sharpTimer = 0, currentPR = BASE_PR;
+  function setRenderScale(pr) {
+    if (pr === currentPR) return;
+    currentPR = pr;
+    renderer.setPixelRatio(pr);
+    renderer.setSize(mapEl.clientWidth, mapEl.clientHeight, false);
+    renderer.render(scene, camera);
+  }
+  controls.addEventListener('start', () => {
+    clearTimeout(sharpTimer);
+    if (camGoal.t < 1) { camGoal.t = 1; cameraTransitionMode = null; setCameraControlMode(cameraViewMode); }
+    if (COARSE && BASE_PR > 1) setRenderScale(1);
+  });
+  controls.addEventListener('end', () => {
+    clearTimeout(sharpTimer);
+    if (COARSE && BASE_PR > 1) sharpTimer = setTimeout(() => { setRenderScale(BASE_PR); requestRender(); }, 250);
+  });
   Object.entries(cameraViewButtons).forEach(([mode, button]) => button.addEventListener('click', () => setCameraView(mode)));
 
   function tick(now) {
@@ -2090,7 +2185,7 @@
   })();
   let locating = false, watchId = null, lastAuto = null, lastAutoT = 0;
   function trackingOn() { const t = window.BlockNav && window.BlockNav.tracking; return !!(t && t.state && t.state.on); }
-  function useFix(pos, first) {
+  function useFix(pos, first, previewOnly) {
     const { latitude: la, longitude: lo, accuracy } = pos.coords;
     const L = geoToLocal(la, lo);
     const inside = L.x >= BOUNDS.x0 && L.x <= BOUNDS.x1 && L.y >= BOUNDS.y0 && L.y <= BOUNDS.y1;
@@ -2109,6 +2204,7 @@
       gpsDot.visible = false;
     }
     requestRender();
+    if (previewOnly) return;   // still improving: show the dot and its honest accuracy ring, but do not set the route start yet
     const fromIsGps = !state.from || state.from.type === 'here' || (state.from.id === (B.defaults || {}).from && first);
     if (inside) {
       // keep the start on the blue dot while you walk (unless you picked another start, or Start walking is on)
@@ -2119,7 +2215,15 @@
         const wait = first ? 0 : Math.max(0, 4000 - (Date.now() - lastAutoT));   // at most one re-route every 4 s
         if (wait === 0) apply(); else useFix.pending = setTimeout(() => { if (!trackingOn()) apply(); }, wait);
       }
-      if (first) note(`📍 You're here (±${Math.round(accuracy)} m) — the blue dot follows you. Upstairs? Scan the QR code on the nearest door to set your floor.`);
+      if (first) {
+        note(`📍 You're here (±${Math.round(accuracy)} m) — the blue dot follows you. Upstairs? Scan the QR code on the nearest door to set your floor.${accuracy <= 30 ? ' <button type="button" class="linkish" id="calibGate">Standing at the Main Gate but the dot is elsewhere? Calibrate</button>' : ''}`);
+        const c = $('calibGate');
+        if (c) c.onclick = () => {
+          try { localStorage.setItem(ANCHOR_KEY, JSON.stringify({ lat: la, lng: lo })); } catch (e) { /* ignore */ }
+          lastAuto = null; useFix(pos, true);
+          note('📍 Calibrated: this phone now treats where you stand as the Main Gate (accuracy ±' + Math.round(accuracy) + ' m). Reload with ?realgps=1 to undo.');
+        };
+      }
       return;
     }
     if (!first) return;
@@ -2149,36 +2253,48 @@
     if (!navigator.geolocation || !window.isSecureContext) { note('Location needs the https site and a phone with GPS. Scan a door QR code or pick your start.'); return; }
     if (locating) return;
     locating = true; if (btn) btn.classList.add('busy');
-    note('📍 Finding your location…');
-    let best = null;
-    const finish = (err) => {
-      navigator.geolocation.clearWatch(wid); clearTimeout(timer);
+    if (watchId !== null) { navigator.geolocation.clearWatch(watchId); watchId = null; }
+    // A phone's first location is often a rough one from Wi-Fi or mobile towers (hundreds of metres off, which is how
+    // you could end up "at the ground" while standing at the gate). So we keep listening until the GPS itself is
+    // accurate, show how accurate it is, and only then place you.
+    const GOOD = 30, ACCEPT = 80, GIVE_UP = 40000;
+    note('📍 Finding your location… step into the open for a better signal.');
+    let best = null, settled = false, wid = null;
+    const keepFollowing = () => {
+      if (watchId !== null) { navigator.geolocation.clearWatch(watchId); }
+      watchId = wid;   // the same watch keeps running as the live "follow me" watch
+    };
+    const settle = (approximate) => {
+      if (settled) return;
+      settled = true; clearTimeout(timer);
       locating = false; if (btn) btn.classList.remove('busy');
-      if (!best) {
-        clearGpsFix();
-        note(err && err.code === 1
-          ? 'Location is blocked. Tap the 🔒 next to the address → Permissions → Location → Allow, then tap 📍.'
-          : 'Couldn\'t get a GPS fix (common indoors). Step outside or near a window and tap 📍, or scan the QR code on the nearest door.');
-        return;
-      }
       lastAuto = null;
       useFix(best, true);
-      // then keep following you, like the blue dot in Google Maps
-      if (watchId === null) watchId = navigator.geolocation.watchPosition(
-        (p2) => { if (p2.coords.accuracy <= 40) useFix(p2, false); },
-        (err) => {
-          clearGpsFix();
-          note(err.code === 1 ? 'Location permission was revoked. Allow location access and try again.' : 'GPS updates are temporarily unavailable.');
-        },
-        { enableHighAccuracy: true, maximumAge: 3000, timeout: 20000 }
-      );
+      if (approximate) note(`📍 Approximate location (±${Math.round(best.coords.accuracy)} m) — GPS is still weak here. The blue dot will sharpen as the signal improves.`);
+      keepFollowing();
     };
-    // take the most accurate reading within 8 s (the first GPS fix is often rough)
-    const wid = navigator.geolocation.watchPosition((pos) => {
+    const fail = (err) => {
+      if (settled) return;
+      settled = true; clearTimeout(timer);
+      navigator.geolocation.clearWatch(wid);
+      locating = false; if (btn) btn.classList.remove('busy');
+      clearGpsFix();
+      note(err && err.code === 1
+        ? 'Location is blocked. Tap the 🔒 next to the address → Permissions → Location → Allow, then tap 📍.'
+        : 'Couldn\'t get an accurate GPS fix (common indoors or under cover). Step into the open and tap 📍, or scan the QR code on the nearest door.');
+    };
+    const onPos = (pos) => {
+      if (settled) { if (pos.coords.accuracy <= 40) useFix(pos, false); return; }
       if (!best || pos.coords.accuracy < best.coords.accuracy) best = pos;
-      if (best.coords.accuracy <= 15) finish();
-    }, (err) => { if (err.code === 1 || !best) finish(err); }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 8000 });
-    const timer = setTimeout(() => finish(), 8000);
+      const acc = Math.round(best.coords.accuracy);
+      if (best.coords.accuracy <= GOOD) { settle(false); return; }
+      useFix(best, true, true);   // dot + accuracy ring only
+      note(`📍 Improving GPS… currently ±${acc} m. Waiting for under ${GOOD} m so you are not placed in the wrong spot.`);
+    };
+    wid = navigator.geolocation.watchPosition(onPos, (err) => {
+      if (err.code === 1 || !best) { if (settled) { clearGpsFix(); note(err.code === 1 ? 'Location permission was revoked. Allow location access and try again.' : 'GPS updates are temporarily unavailable.'); } else fail(err); }
+    }, { enableHighAccuracy: true, maximumAge: 0, timeout: 30000 });
+    const timer = setTimeout(() => { if (best && best.coords.accuracy <= ACCEPT) settle(true); else fail(); }, GIVE_UP);
   }
   if (GEO) {
     const field = $('from').parentNode;

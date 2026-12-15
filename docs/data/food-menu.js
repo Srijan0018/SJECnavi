@@ -90,47 +90,169 @@ const foodMenuData = [
     sections: [
       {
         title: 'Lassi',
+        onBoard: true,
+        items: [
+          ['Mango Lassi', '₹70', 'mango_lassi'],
+          ['Black Currant Lassi', '₹70', 'mango_lassi'],
+          ['Butterscotch Lassi', '₹70', 'mango_lassi'],
+        ],
+      },
+      {
+        title: 'Milk Shakes',
+        onBoard: true,
+        items: [
+          ['Vanilla Milk Shake', '₹50', 'banana_milkshake'],
+          ['Banana Milk Shake', '₹60', 'banana_milkshake'],
+          ['Oreo Milk Shake', '₹60', 'banana_milkshake'],
+          ['Strawberry Milk Shake', '₹60', 'banana_milkshake'],
+          ['Black Currant Milk Shake', '₹60', 'banana_milkshake'],
+          ['Chocolate Milk Shake', '₹70', 'banana_milkshake'],
+        ],
+      },
+      {
+        title: 'Cold Coffee',
+        onBoard: true,
+        items: [
+          ['Hard Rock Coffee', '₹50', 'iced_coffee'],
+          ['8PM Coffee', '₹60', 'iced_coffee'],
+          ['Coffee Italia', '₹60', 'iced_coffee'],
+          ['Belgian Coffee', '₹70', 'iced_coffee'],
+        ],
+      },
+      {
+        title: 'Juice',
+        onBoard: true,
+        items: [
+          ['Lime Juice', '₹20', 'mojito'],
+          ['Mint Lime Juice', '₹30', 'mojito'],
+          ['Watermelon Juice', '₹40', 'mojito'],
+        ],
+      },
+      {
+        title: 'Wraps',
+        onBoard: true,
+        items: [
+          ['Veg Wrap', '₹60', 'wrap'],
+          ['Veg Schezwan Wrap', '₹70', 'wrap'],
+          ['Chicken Wrap', '₹70', 'wrap'],
+          ['Chicken Schezwan Wrap', '₹80', 'wrap'],
+          ['Zinger Wrap', '₹100', 'wrap'],
+        ],
+      },
+      {
+        title: 'Momos',
+        onBoard: true,
+        items: [
+          ['Chicken Peri Peri Momos', '₹100', 'samosa'],
+          ['Chicken Schezwan Momos', '₹100', 'samosa'],
+          ['Chicken Tikka Momos', '₹100', 'samosa'],
+          ['Paneer Momos', '₹100', 'samosa'],
+        ],
+      },
+      {
+        title: 'Sandwich',
+        onBoard: true,
+        items: [
+          ['Veg Sandwich', '₹60', 'grilled_sandwich'],
+          ['Veg Schezwan Sandwich', '₹70', 'grilled_sandwich'],
+          ['Paneer Sandwich', '₹70', 'grilled_sandwich'],
+          ['Chicken Sandwich', '₹70', 'grilled_sandwich'],
+          ['Chicken Schezwan Sandwich', '₹80', 'grilled_sandwich'],
+        ],
+      },
+      {
+        title: 'French Fries',
+        onBoard: true,
+        items: [
+          ['Salted Fries', '₹60', 'fries'],
+          ['Peri Peri Fries', '₹70', 'fries'],
+          ['Loaded Fries', '₹150', 'fries'],
+        ],
+      },
+      {
+        title: 'Burger',
+        onBoard: true,
+        items: [
+          ['Veg Classic Burger', '₹60', 'burger_fries'],
+          ['Veg Cheese Burger', '₹80', 'burger_fries'],
+          ['Chicken Classic Burger', '₹70', 'burger_fries'],
+          ['Chicken Cheese Burger', '₹90', 'burger_fries'],
+          ['Zinger Cheese Burger', '₹120', 'burger_fries'],
+          ['Jalapeno Cheese Burger', '₹130', 'burger_fries'],
+        ],
+      },
+      {
+        title: 'Extras',
+        onBoard: true,
+        items: [
+          ['Zinger Patty', '₹60', 'burger_fries'],
+          ['Burger Patty', '₹30', 'burger_fries'],
+          ['Cheese Slice', '₹20', 'burger_fries'],
+        ],
+      },
+      {
+        title: 'Veg Fried',
+        onBoard: true,
+        items: [
+          ['Cheese Pops', '₹70', 'nuggets'],
+          ['Cheese Fingers (5)', '₹70', 'nuggets'],
+          ['Pops Fingers (VPF)', '₹110', 'nuggets'],
+          ['Garlic Shots (15)', '₹70', 'nuggets'],
+        ],
+      },
+      {
+        title: 'Chicken Fried',
+        onBoard: true,
+        items: [
+          ['Chicken Cheese Pops', '₹70', 'nuggets'],
+          ['Chicken Fingers (6)', '₹80', 'nuggets'],
+          ['Pops Fingers (CPF)', '₹110', 'nuggets'],
+          ['Sausages (5)', '₹100', 'nuggets'],
+        ],
+      },
+      {
+        title: 'More Lassi (not on the menu board)',
         items: [
           ['Sweet Lassi / Salt Lassi', '₹40 / ₹60', 'sweet_lassi'],
-          ['Mango / Banana / Strawberry / Blueberry Lassi', '₹50 / ₹70', 'lassi_variety'],
+          ['Banana / Strawberry / Blueberry Lassi', '₹50 / ₹70', 'lassi_variety'],
           ['Roohafza / Paan / Kesar Pista Lassi', '₹50 / ₹70', 'roohafza_lassi'],
           ['Mango Mint Lassi (Seasonal)', '₹60 / ₹80', 'mango_lassi'],
           ['Fruit Lassi', '₹65 / ₹85', 'strawberry_lassi'],
-          ['Dry Fruit / Butterscotch / Kesar Badam Lassi', '₹70 / ₹90', 'dry_fruit_lassi'],
+          ['Dry Fruit / Kesar Badam Lassi', '₹70 / ₹90', 'dry_fruit_lassi'],
           ['Lassi with Ice Cream (Vanilla / Strawberry / Paan / Fig & Honey)', '₹90–₹130', 'lassi_icecream'],
         ],
       },
       {
-        title: 'Milkshakes, Cold Coffee & Coolers',
+        title: 'More Shakes, Coffee & Coolers (not on the menu board)',
         items: [
           ['Rose Milk / Bornvita Shake / Chikku Shake', '₹75–₹90', 'banana_milkshake'],
-          ['Oreo / KitKat / Chocolate / Belgium Dark Chocolate Shake', '₹80–₹100', 'chocolate_milkshake'],
+          ['KitKat / Belgium Dark Chocolate Shake', '₹80–₹100', 'chocolate_milkshake'],
           ['Banana Dates Shake / Dry Fruit Shake', '₹105–₹120', 'banana_milkshake'],
-          ['Hard Rock Coffee / Mud Coffee / Coffee with Ice Cream', '₹80–₹110', 'iced_coffee'],
+          ['Mud Coffee / Coffee with Ice Cream', '₹80–₹110', 'iced_coffee'],
           ['Mint Lime Crusher / Lychee Cooler / Guava Soda', '₹75', 'mojito'],
           ['Blue Curacao / Virgin Mojito / Fresh Fruit Juices', '₹60–₹85', 'mojito'],
         ],
       },
       {
-        title: 'Snacks, Fries & Maggi',
+        title: 'More Snacks & Maggi (not on the menu board)',
         items: [
-          ['French Fries / Peri Peri Fries / Cheese Fries', '₹60–₹75', 'fries'],
-          ['Loaded Fries / Veg Sticks / Crispy Veg Pops', '₹90–₹100', 'burger_fries'],
+          ['Cheese Fries', '₹60–₹75', 'fries'],
+          ['Veg Sticks / Crispy Veg Pops', '₹90–₹100', 'burger_fries'],
           ['Veg Nuggets / Chicken Nuggets / Chicken Popcorn', '₹80–₹115', 'nuggets'],
           ['Veg Maggi / Peri Peri Maggi / Cheese Maggi', '₹70–₹90', 'maggi'],
           ['Egg Maggi / Chicken Maggi', '₹85–₹105', 'maggi'],
         ],
       },
       {
-        title: 'Sandwiches, Burgers & Wraps',
+        title: 'More Sandwiches, Burgers & Wraps (not on the menu board)',
         items: [
-          ['Sandwiches & Toasts (Veg, Corn, Paneer Tikka, Club)', '₹60–₹110', 'grilled_sandwich'],
-          ['Burgers (Aloo, Veg, Paneer, Mushroom, Chicken)', '₹50–₹100', 'burger_fries'],
-          ['Wraps & Quesadillas (Veg, Paneer, Chicken)', '₹80–₹120', 'wrap'],
+          ['Toasts, Corn & Club Sandwiches', '₹60–₹110', 'grilled_sandwich'],
+          ['Aloo / Paneer / Mushroom Burgers', '₹50–₹100', 'burger_fries'],
+          ['Paneer Wrap & Quesadillas', '₹80–₹120', 'wrap'],
         ],
       },
       {
-        title: 'Pasta, French Toast & Combos',
+        title: 'More: Pasta, French Toast & Combos (not on the menu board)',
         items: [
           ['Pasta & Fettuccine Selections', '₹90–₹140', 'pasta'],
           ['French Toast (Classic, Masala, Nutella)', '₹79–₹99', 'french_toast'],
@@ -149,6 +271,7 @@ const foodMenuData = [
       photo,
       photoAlt: FOOD_PHOTO_ALT[photo],
       estimated: true,
+      onBoard: section.onBoard === true,
     })),
   })),
 }));
