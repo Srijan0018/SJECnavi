@@ -1222,7 +1222,11 @@
       if (B.blocks && !indoorStart) {
         // Cross-building trips stay in a campus context so both buildings and the connecting walkway remain visible.
         const end = state.res.path[state.res.path.length - 1];
-        if (CAMPUS_OD && spansCampusRoute()) {
+        const bridged = state.res.path.some((n) => n.kind === 'bridge') && !state.res.path.some((n) => n.zone === 'walkway');
+        if (CAMPUS_OD && bridged) {   // indoors all the way, through the passage between two blocks: begin on the first floor of the trip
+          state.outside = false; state.all = false; state.floor = startNode.floor;
+          state.focusBlock = (startNode.ref && startNode.ref.block) || startNode.zone || null; state.focusPoint = [startNode.x, startNode.y];
+        } else if (CAMPUS_OD && spansCampusRoute()) {
           state.outside = true; state.all = false; state.focusBlock = null; state.focusPoint = null;
         } else if (spansCampusRoute()) {
           state.all = true;
@@ -1300,10 +1304,10 @@
     const walk = NG.totalWalk(state.res);
     const P = state.res.path;
     let floorsMoved = 0, usedLift = null, usedStairs = null;
-    for (let i = 1; i < P.length; i++) if (P[i].floor !== P[i - 1].floor) { floorsMoved++; if (P[i].kind === 'lift') usedLift = P[i].ref.name; else usedStairs = P[i].ref.name; }
+    for (let i = 1; i < P.length; i++) if (P[i].floor !== P[i - 1].floor && P[i].kind !== 'bridge') { floorsMoved++; if (P[i].kind === 'lift') usedLift = P[i].ref.name; else usedStairs = P[i].ref.name; }
     const secs = walk / 1.2 + (usedLift ? 40 + floorsMoved * 4 : 0) + (usedStairs ? floorsMoved * 15 : 0);
     $('sumMetres').textContent = `${Math.round(walk)} m`;
-    const via = usedLift ? `via ${usedLift}` : usedStairs ? `via the ${usedStairs.toLowerCase()}` : 'same floor';
+    const via = usedLift ? `via ${usedLift}` : usedStairs ? `via the ${usedStairs.toLowerCase()}` : P.some((n) => n.kind === 'bridge') ? 'via the passage between the blocks' : 'same floor';
     const offMap = NG.unmappedWalk ? NG.unmappedWalk(state.res) : 0;
     const mapNote = B.outdoorScene
       ? (offMap >= 1 ? ` · ${Math.round(offMap)} m of this route is not on the map (marked in the directions)` : ' · paths from OpenStreetMap; entrances not surveyed')

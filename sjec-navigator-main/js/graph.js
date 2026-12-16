@@ -151,6 +151,17 @@ window.NavGraph = (function () {
       }
     });
 
+    // Level passages between two blocks whose floors are numbered differently (6th floor here = 4th floor there).
+    (B.bridges || []).forEach((bridge) => {
+      const ids = bridge.ends.map((end) => {
+        const key = `${end.floor}:${end.at[0].toFixed(2)},${end.at[1].toFixed(2)}`, id = `${bridge.id}@${end.floor}`;
+        addNode({ id, floor: end.floor, fi: B.floors.findIndex((F) => F.code === end.floor), x: end.at[0], y: end.at[1], kind: 'bridge', ref: { id, name: bridge.name, kind: 'bridge', block: end.block } });
+        if (nodes.has(key)) link(key, id, 0, 'walk', end.block);
+        return id;
+      });
+      link(ids[0], ids[1], dist(nodes.get(ids[0]), nodes.get(ids[1])), 'bridge', null);
+    });
+
     const graph = { nodes, adj, places, blockIds: new Set((B.blocks || []).map((block) => block.id)), approaches: [] };
     if (B.outdoorScene && B.approach) addApproaches(graph, B, B.approach);
     return graph;
@@ -450,7 +461,7 @@ window.NavGraph = (function () {
       } else if (stopAt >= 1) {
         heading = dirOf(pts[0], pts[1]);
         const c = compass(heading);
-        const lead = isFirst ? 'Head' : `Come out of the ${moves[li - 1].conn.kind === 'lift' ? 'lift' : 'stairs'} and head`;
+        const lead = isFirst ? 'Head' : `Come out of the ${{ lift: 'lift', bridge: 'passage' }[moves[li - 1].conn.kind] || 'stairs'} and head`;
         if (isFirst && !isLast && stopAt === 1) {
           const cn = moves[li].conn;
           steps.push({ icon: 'walk', text: `Walk to ${cn.kind === 'lift' ? cn.name : 'the ' + cn.name} (about ${m(len(pts[0], pts[1]))}).`, floor, at: pts[0] });
@@ -470,7 +481,7 @@ window.NavGraph = (function () {
 
       if (isLast && endRoom && !heading && pts.length >= 2) {
         const h = dirOf(pts[pts.length - 2], pts[pts.length - 1]), c = compass(h);
-        const lead = isFirst ? 'Head' : `Come out of the ${moves[li - 1].conn.kind === 'lift' ? 'lift' : 'stairs'} and head`;
+        const lead = isFirst ? 'Head' : `Come out of the ${{ lift: 'lift', bridge: 'passage' }[moves[li - 1].conn.kind] || 'stairs'} and head`;
         steps.push({ icon: 'walk', text: `${lead} ${c} (${hint[c]}) for about ${m(len(pts[pts.length - 2], pts[pts.length - 1]))}.`, floor, at: pts[pts.length - 2] });
       }
       if (isLast && endRoom) {
@@ -484,6 +495,11 @@ window.NavGraph = (function () {
         steps.push({ icon: 'end', text: `You have arrived at ${last.ref ? rn(last.ref) : 'your destination'}.`, floor, at: pts[pts.length - 1] });
       } else {
         const mv = moves[li];
+        const across = legs[li + 1][0];
+        if (mv.conn.kind === 'bridge') {
+          steps.push({ icon: 'walk', text: `Go straight across the passage into ${theB(across.ref.block)}. You are now on ${floorName(mv.to, across.ref.block)} there, with no stairs to climb.`, floor: mv.to, at: across, vertical: true, toFloor: mv.to });
+          return;
+        }
         const up = fidx(mv.to) > fidx(mv.from) ? 'up' : 'down';
         const what = mv.conn.kind === 'lift' ? mv.conn.name : `the ${mv.conn.name}`;
         steps.push({ icon: mv.conn.kind, text: `Take ${what} ${up} to ${floorName(mv.to, mv.conn.block)}.`, floor: mv.to, at: pts[pts.length - 1], vertical: true, toFloor: mv.to });

@@ -9,6 +9,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { ROOMS as AB2_ROOMS, PASSAGES, PASSAGE, entrance } from './block2_site.js';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 global.window = global;
 const DOCS = path.join(__dirname, '..');
@@ -147,6 +148,16 @@ Object.values(PLANS).forEach((pb) => {
       let name = rm.name.replace(/\bClass Room\b/g, 'Classroom');
       if (used.has(name)) { const base = name.replace(/ \d+$/, ''); let k = 2; while (used.has(`${base} ${k}`)) k++; name = `${base} ${k}`; }
       used.add(name);
+      if (pb.id === 'AB2') {   // names, numbers and furniture from tools/block2_site.js
+        const site = (AB2_ROOMS[F.code] || {})[i + 1] || {};
+        const room = { id: `AB2-${F.code}-${String(i + 1).padStart(2, '0')}`, name, type: rm.type, block: 'AB2', rect: rm.rect, door: P(rm.door), verify: true, ...site };
+        const look = room.look || (rm.rect[3] < 3 ? null : B3.lookFor(room));
+        if (look) room.look = look;
+        if (look && !site.door) room.door = P(entrance(rm, F.corridors, look === 'cabins'));
+        if (!room.verify) delete room.verify;
+        floorsG[F.code].push(room);
+        return;
+      }
       floorsG[F.code].push({ id: `${pb.id}-${F.code}-${String(i + 1).padStart(2, '0')}`, name, type: rm.type, block: pb.id, rect: rm.rect, door: P(rm.door), verify: true });
     });
     // corridors that cross in the middle become a proper junction: split both at the crossing
@@ -181,6 +192,24 @@ Object.values(PLANS).forEach((pb) => {
     floorsG.G.push({ id: k ? `${pb.id}-ENT${k + 1}` : `${pb.id}-ENT`, name: `${pb.short} entrance${k ? ' ' + (k + 1) : ''}`, type: 'lobby', block: pb.id, rect: [r2(e[0] - 1.5), r2(e[1] - 1.5), 3, 3], door: P(e), landmark: true });
     linkToRoad(e);
   });
+});
+
+// ---------- Block III <-> Block II: the passage at the north-west stairs ----------
+const bridges = [], passageFinish = {};
+PASSAGES.forEach(({ ab3, ab2, stated }) => {
+  const floorOf2 = PLANS.AB2.floors.find((F) => F.code === ab2).label, at = [PASSAGE.meet, PASSAGE.turn], at2 = [r2(PASSAGE.meet - 0.2), PASSAGE.turn], mark = stated ? {} : { verify: true };
+  const hall = floorsG[ab2].find((rm) => rm.look === 'auditorium');
+  corrBy[ab3].push({ a: [PASSAGE.x, PASSAGE.from], b: [PASSAGE.x, PASSAGE.turn], zone: 'AB3' }, { a: [PASSAGE.x, PASSAGE.turn], b: at, zone: 'AB3' });
+  const inner = Math.max(...PLANS.AB2.floors.find((F) => F.code === ab2).corridors.flat().filter((p) => p[1] === PASSAGE.turn).map((p) => p[0]), -Infinity);
+  corrBy[ab2].push({ a: [Number.isFinite(inner) ? inner : PASSAGE.door, PASSAGE.turn], b: at2, zone: 'AB2' });
+  // `~` in the id keeps these waypoint signs out of name search (see findRoom in js/voice.js), so searching
+  // "Kalam Auditorium" always lands on the real hall (AB2-6-01), never on this sign that merely names it.
+  floorsG[ab3].push({ id: `${ab3}-TO-AB2~`, name: hall ? `To ${hall.name} (AB-II)` : `To AB-II, ${floorOf2}`, alt: 'passage academic block 2', type: 'lobby', block: 'AB3', rect: [17.9, 46, 2.1, 3], door: [PASSAGE.x, 47.5], ...mark });
+  floorsG[ab2].push({ id: `AB2-${ab2}-TO-AB3~`, name: `To AB-III, Floor ${ab3}`, alt: 'passage academic block 3', type: 'lobby', block: 'AB2', rect: [13.5, 54.2, 1.9, 2], door: [14.4, PASSAGE.turn], ...mark });
+  // The two ends are kept 20 cm apart: one floor code (say 5) holds AB-III's 5th and AB-II's 4th floor, which are not level.
+  bridges.push({ id: `BR${ab3}`, name: 'passage between AB-III and AB-II', kind: 'bridge', ends: [{ floor: ab3, block: 'AB3', at }, { floor: ab2, block: 'AB2', at: at2 }] });
+  (passageFinish[ab3] = passageFinish[ab3] || []).push({ kind: 'passage', block: 'AB3' });
+  (passageFinish[ab2] = passageFinish[ab2] || []).push({ kind: 'passage', block: 'AB2' });
 });
 
 const gateB = OD.buildings.find((b) => b.id === 'bldg-main-gate'), gateDoor = gateB && gateB.gate ? gateB.gate.at : [0, 0];
@@ -349,7 +378,7 @@ corrBy.G.push(...walk);
 
 const floorLabel = { G: 'Ground', 1: 'First', 2: 'Second', 3: 'Third', 4: 'Fourth', 5: 'Fifth', 6: 'Sixth', 7: 'Seventh' };
 const floors = Object.keys(floorsG).sort((a, b) => (a === 'G' ? -1 : b === 'G' ? 1 : a - b)).map((code) => ({ code, label: floorLabel[code], rooms: floorsG[code], corridors: corrBy[code],
-  finish: ((B3.floors.find((F) => F.code === code) || {}).finish || []).map((item) => ({ ...item, block: 'AB3' })) }));
+  finish: ((B3.floors.find((F) => F.code === code) || {}).finish || []).map((item) => ({ ...item, block: 'AB3' })).concat(passageFinish[code] || []) }));
 
 const all = blocks.flatMap((b) => b.outline);
 const cx = (Math.min(...all.map((p) => p[0])) + Math.max(...all.map((p) => p[0]))) / 2;
@@ -365,7 +394,7 @@ Object.keys(floorsG).forEach((code) => {
   floorsG[code].forEach((rm) => { if (BLOCK_NO[rm.block] && (rm.type === 'classroom' || rm.type === 'lab')) (byBlock[rm.block] = byBlock[rm.block] || []).push(rm); });
   Object.entries(byBlock).forEach(([bid, list]) => {
     // Real door numbers are known on this floor (`no`, or a room named by its number, in the plan data): do not mix made-up ones in with them.
-    if (floorsG[code].some((rm) => rm.block === bid && (rm.no || /^\d{4}$/.test(rm.name)))) return;
+    if (floorsG[code].some((rm) => rm.block === bid && (rm.no || /^\d[0-9UM]\d{2}$/.test(rm.name)))) return;
     const bk = blocks.find((b) => b.id === bid);
     const lab = (bk && bk.floorNames && bk.floorNames[code]) || (code === 'G' ? 'Ground Floor' : null);
     const fl = lab ? ({ 'Ground Floor': '0', 'Lower Ground Floor': '0', 'Upper Ground Floor': 'U', 'Mezzanine': 'M', 'First Floor': '1', 'Second Floor': '2', 'Third Floor': '3', 'Fourth Floor': '4', 'Fifth Floor': '5' }[lab] || code) : code;
@@ -390,7 +419,7 @@ const BUILDING = {
   defaults: { from: 'G-MAINGATE', to: null }, geo: gateGeo,
   brand: { eyebrow: 'St Joseph Engineering College', title: 'SJEC Campus Navigator', caption: 'SJEC Campus', qrBase: '' },
   view: { dist: 80, distNarrow: 105, allDist: 150 },
-  blocks, floors, connectors, outline: B3.outline, corridors: [],
+  blocks, floors, connectors, bridges, outline: B3.outline, corridors: [],
   // Outdoor path data provenance, and how places off the mapped paths are reached (see js/graph.js).
   paths: { source: 'OpenStreetMap (ODbL), tools/sjec/sjec_real_highways.json', ways: osmPath.ways, metres: Math.round(osmPath.metres) },
   approach: { maxDistance: 45 },
