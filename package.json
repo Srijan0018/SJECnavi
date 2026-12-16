@@ -7,6 +7,7 @@
     "test": "npm --prefix ./sjec-navigator-main run test",
     "start": "npm --prefix ./sjec-navigator-main run dev",
     "dev": "npm --prefix ./sjec-navigator-main run dev",
+    "dev:phone": "npm --prefix ./sjec-navigator-main run dev:phone",
     "build": "npm --prefix ./sjec-navigator-main run build",
     "preview": "npm --prefix ./sjec-navigator-main run preview"
   },

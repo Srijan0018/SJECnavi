@@ -1857,7 +1857,14 @@
     highlightStep(i) {
       const ol = $('steps'); state.activeStep = i;
       [...ol.children].forEach((c, k) => c.classList.toggle('active', k === i));
-      const li = ol.children[i]; if (li) li.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      // scroll only the directions list: scrollIntoView would also scroll the whole page and shift the map up
+      const li = ol.children[i], box = li && li.closest('.steps-wrap');
+      if (li && box) {
+        const r = li.getBoundingClientRect(), b = box.getBoundingClientRect();
+        if (r.top < b.top) box.scrollBy({ top: r.top - b.top, behavior: 'smooth' });
+        else if (r.bottom > b.bottom) box.scrollBy({ top: r.bottom - b.bottom, behavior: 'smooth' });
+      }
+      if (document.scrollingElement && document.scrollingElement.scrollTop) document.scrollingElement.scrollTop = 0;
     },
   };
 

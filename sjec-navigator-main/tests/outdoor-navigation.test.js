@@ -88,3 +88,28 @@ test('simulation: route-matched GPS beats raw GPS on a real campus route', () =>
   const within5 = (a) => a.filter((v) => v <= 5).length / a.length;
   assert.ok(within5(matched) > within5(raw) + 0.1, `matched ${within5(matched).toFixed(2)} vs raw ${within5(raw).toFixed(2)}`);
 });
+
+test('every place on the campus can be reached from the Main Gate', () => {
+  const places = [...graph.nodes.values()].filter((n) => n.ref && !n.id.endsWith('#door'));
+  const missing = places.filter((p) => !NG.route(graph, 'G-MAINGATE', p.id)).map((p) => p.id);
+  assert.deepEqual(missing, [], `unreachable: ${missing.join(', ')}`);
+});
+
+test('rooms whose door is a few metres from the corridor still connect (regression: AB-I stores, Admin dining)', () => {
+  for (const id of ['AB1-G-01', 'AB1-G-02', 'AB1-G-09', 'AB1-G-12', 'ADMIN-G-01', 'ADMIN-G-02']) {
+    assert.ok(NG.route(graph, 'G-MAINGATE', id), `${id} should be reachable`);
+    assert.ok(NG.route(graph, id, 'G-MAINGATE'), `${id} should reach the gate`);
+  }
+});
+
+test('open-air places are reached without huge detours (regression: statue 642 m, parking out of the gate)', () => {
+  const straight = (a, b) => { const A = graph.nodes.get(a), C = graph.nodes.get(b); return Math.hypot(A.x - C.x, A.y - C.y); };
+  for (const [a, b] of [['G-BASKETBALL', 'G-STATUE'], ['G-JOSARENA', 'G-STUDENT-PARKING'], ['G-SQUARE', 'G-STUDENT-PARKING']]) {
+    const r = NG.route(graph, a, b);
+    assert.ok(r, `${a} -> ${b}`);
+    assert.ok(r.distance < 3 * straight(a, b) + 80, `${a} -> ${b} is ${Math.round(r.distance)} m for ${Math.round(straight(a, b))} m apart`);
+  }
+  // a route between two places inside the campus never leaves through the Main Gate road
+  const r = NG.route(graph, 'G-JOSARENA', 'G-STUDENT-PARKING');
+  assert.ok(!r.path.some((n) => n.id === 'G-MAINGATE#door' || n.id === 'G-MAINGATE'));
+});

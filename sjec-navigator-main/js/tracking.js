@@ -244,9 +244,9 @@
     const steps = NAV.getRoute().steps;
     const cur = currentStepIndex();
     NAV.highlightStep(cur);
-    let head = '', main = '';
+    let head = '', main = '', shown = cur;   // shown: index of the step the instruction is about
     if (T.arrived) {
-      head = 'Arrived'; main = steps[steps.length - 1].text;
+      head = 'Arrived'; shown = steps.length - 1; main = steps[shown].text;
     } else if (T.holding) {
       head = T.holding.kind === 'lift' ? 'In the lift' : 'On the stairs';
       main = `${steps[cur].text} Tap the button when you get there.`;
@@ -256,11 +256,14 @@
       if (next < steps.length) {
         const left = Math.max(0, route.stepDist[next] - T.d);
         head = left < 2 ? 'Now' : `In ${Math.round(left)} m`;
-        main = steps[next].text;
+        main = steps[next].text; shown = next;
       } else {
         head = `In ${Math.max(1, Math.round(route.total - T.d))} m`; main = steps[cur].text;
       }
     }
+    // for the camera Live View (js/ar.js): this instruction, its icon kind and the step after it
+    const after = !T.arrived && steps[shown + 1];
+    T.view = { head, main, icon: T.arrived ? 'end' : (steps[shown].icon || 'walk'), then: after ? after.text : '', arrived: !!T.arrived };
     $('wkHead').textContent = head;
     $('wkText').textContent = main;
     $('wkCount').textContent = `${T.steps} steps · ${Math.round(T.d)} of ${Math.round(route.total)} m`;
@@ -307,7 +310,7 @@
     // sensor rate, shown so you can see the sensor is alive
     det.n++; if (!det.t0) det.t0 = now;
     if (now - det.t0 > 1000) { det.hz = Math.round(det.n * 1000 / (now - det.t0)); det.n = 0; det.t0 = now; render(); }
-    if (!T.gotSensor) { T.gotSensor = true; $('wkSim').hidden = true; render(); }
+    if (!T.gotSensor) { T.gotSensor = true; render(); }
     if (Math.abs(det.lp) > 15) return;                           // a shake or a drop, not a step
     const thr = SENS[sens];
     if (det.armed) {
@@ -396,6 +399,8 @@
       return;
     }
     G.offCount = 0; G.match = { d: m.d, t: now }; G.active = true; T.gps = true;
+    // standing still (the motion sensor felt no step for a few seconds): GPS wobble must not move you along the route
+    if (T.gotSensor && now - lastStepT > 3000) { $('wkSensor').textContent = `Following GPS (±${G.status.radius} m) and your steps · standing still`; return; }
     // trust GPS more when it is good; blend with the footstep estimate when it is only fair
     const w = Math.max(0.35, Math.min(1, 6 / Math.max(1, est.radius)));
     let target = Math.max(stageStart(), m.d);
@@ -447,9 +452,8 @@
     if (NAV.closeDrawer) NAV.closeDrawer();
     $('wkSensor').textContent = 'Waiting for motion sensor…';
     T.gotSensor = false; T.gps = false; det.base = null; det.armed = true; det.n = 0; det.t0 = 0; det.hz = 0;
-    $('wkSim').hidden = true;
     setTimeout(() => {
-      if (T.on && !T.gotSensor) { if (!T.gps) $('wkSensor').textContent = 'No motion sensor found. Use "+1 step" to test.'; $('wkSim').hidden = false; }
+      if (T.on && !T.gotSensor && !T.gps) $('wkSensor').textContent = 'No motion sensor found: open the app on your phone, the route moves as you walk.';
     }, 2500);
     NAV.setFollow(true);
     reset();
@@ -473,6 +477,7 @@
   function stop() {
     const idlePosition = route ? positionAt(T.d, T.stage) : null;
     T.on = false;
+    try { NAV.ar && NAV.ar.close(); } catch (e) { /* ignore */ }   // the camera view ends with the navigation
     if (gpsWatch !== null) { try { navigator.geolocation.clearWatch(gpsWatch); } catch (e) { /* ignore */ } gpsWatch = null; }
     window.removeEventListener('devicemotion', onMotion);
     window.removeEventListener('deviceorientationabsolute', onOrient);
@@ -502,7 +507,6 @@
   $('wkFloor').onclick = passStop;
   $('wcFloor').onclick = passStop;
   $('wcStop').onclick = NAV.cancelNavigation;
-  $('wkSim').onclick = () => addSteps(1);
   $('wkDir').onclick = toggleDir;
   $('wcDir').onclick = toggleDir;
   $('wkMinus').onclick = () => { stride = Math.max(0.4, +(stride - 0.05).toFixed(2)); store.set('nav.stride', stride); render(); };
@@ -528,5 +532,5 @@
 
   NAV.onRoute(reset);
   reset();
-  window.BlockNav.tracking = { start, stop, addSteps, toggleDir, state: T, det, C, gps: gpsStatus, _onGps: onGps, _gpsLog: () => G.log, _seg: () => route && segsAround(), _bearing: bearingOf, route: () => route, positionAt: (d, s) => route && positionAt(d, s) };
+  window.BlockNav.tracking = { start, stop, addSteps, toggleDir, state: T, view: () => T.view, det, C, gps: gpsStatus, _onGps: onGps, _gpsLog: () => G.log, _seg: () => route && segsAround(), _bearing: bearingOf, route: () => route, positionAt: (d, s) => route && positionAt(d, s) };
 })();

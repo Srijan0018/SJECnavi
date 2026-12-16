@@ -7,14 +7,14 @@ const classicScripts = [
   'data/sjec_outdoor.js?v=38',
   'data/sjec_voice.js?v=35',
   'data/sjec_campus.js?v=45',
-  'js/graph.js?v=39',
+  'js/graph.js?v=40',
   'js/outdoor.js?v=48',
   'js/interior-floor.js?v=2',
   'js/room-models.js?v=3',
-  'js/app.js?v=68',
+  'js/app.js?v=69',
   'js/gps-engine.js?v=1',
-  'js/tracking.js?v=36',
-  'js/ar.js?v=34',
+  'js/tracking.js?v=39',
+  'js/ar.js?v=44',
   'js/voice.js?v=35',
 ];
 

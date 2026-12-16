@@ -49,11 +49,30 @@ QR codes
 - Scanning one opens the site with that place as the start and lists every building and place to pick as the
   destination. Links are readable: `?from=boys-hostel`, `?from=josarena-amphitheatre`, `?from=main-gate`.
 
-AR view
-- While walking a route, tap "AR view": the phone camera opens with arrows drawn on the floor along the next
-  ~35 m, a big arrow at the next turn and a red pin at the destination. It uses the step counter (and GPS
-  outdoors) for position and the compass for direction. Indoors the compass can drift: drag left/right to line
-  the arrows up with the corridor. Needs the https site, camera permission and a phone with a compass.
+AR view (`js/ar.js`)
+- While walking a route (pick a destination, tap Start Navigation), tap **Live View** (in the walking card on a
+  phone, or in the directions panel). The screen splits: the back camera fills the top quarter with arrows on the
+  floor and the current step (turn icon, "In 12 m", what to do, then the step after it), and the campus map with
+  your position fills the rest. ✕ closes it; it also closes when you cancel navigation.
+- The route line moves only with your real steps (motion sensor) and GPS outdoors, and stops when you stop.
+  A laptop has no motion sensor, so test walking on a phone.
+- Live View guidance: blue arrows on the floor and a big arrow at the next turn (the same blue as the route line);
+  when the phone points away from the path, a round dial says "Turn left / right / around". The card shows the
+  next step, a progress bar and the distance and time left, and turns green on arrival. With no camera or compass
+  (a laptop) it shows a preview that faces along the route.
+- ⤢ in Live View opens full-screen AR: arrows on the floor along the next ~35 m, a big arrow at the next turn and
+  a red pin near the destination. "Back to Live View" returns. The badge at the top says which mode is running:
+  - **AR · tracked** (WebXR, Chrome on Android phones with ARCore / Google Play Services for AR): the phone tracks
+    its own movement through the camera, so the arrows stay pinned to the real floor as you walk. The route is
+    anchored once at your map position and compass direction; drag left/right to fine-tune, or face along the
+    path and tap **Re-centre** to anchor again (do this if your map position was off when you started).
+  - **AR · compass** (all other phones, e.g. iPhone): camera video with the arrows placed from the step counter
+    (and GPS outdoors) and the compass. Indoors the compass can drift: drag left/right to line them up.
+- Phones only allow the camera, compass and WebXR on **https** pages. Test on a phone with either:
+  - the published GitHub Pages site (`npm run build`, then push `docs/`), or
+  - `npm run dev:phone` on a laptop on the same Wi-Fi: it prints a `Network: https://<laptop-ip>:5173/` link.
+    Open it on the phone and accept the certificate warning once (it is a self-signed development certificate).
+    If the phone cannot connect, allow Node.js through the Windows firewall for private networks.
 
 Files
 - `data/block3.js`        Academic Block III floors (edit this for room names)

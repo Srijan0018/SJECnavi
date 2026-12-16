@@ -192,6 +192,8 @@ li[data-icon="lift"] .ico, li[data-icon="stairs"] .ico { background: var(--ink);
   body:has(.panel.open) .topbar > :not(.map-back) { display: none; } }
 .outside-hint { position: absolute; left: 50%; bottom: 110px; transform: translateX(-50%); background: var(--ink); color: var(--panel); padding: 8px 14px; border-radius: 999px; font-size: 13px; font-weight: 500; white-space: nowrap; box-shadow: var(--shadow); pointer-events: none; }
 .walkchip { display: none; }
+.live-btn { display: inline-flex; align-items: center; gap: 6px; font-weight: 650; }
+.live-btn.on { background: #1a73e8; border-color: #1a73e8; color: #fff; }
 .backdrop { display: none; }
 @media (max-width: 760px) {
   .app { grid-template-columns: 1fr; grid-template-rows: 1fr; }
@@ -784,14 +786,13 @@ li[data-icon="end"] .ico { background: linear-gradient(135deg, #347fe8, #218eb8)
     <div class="walk" id="walk" hidden aria-live="polite">
       <div class="walk-top">
         <span class="walk-head" id="wkHead">In 8 m</span>
-        <span class="walk-btns"><button class="btn" id="wkAR" title="Optional: see the route through your camera">AR (optional)</button><button class="btn" id="wkStop">Cancel Navigation</button></span>
+        <span class="walk-btns"><button class="btn live-btn" id="wkAR" type="button" title="Camera view with the route on top, map below"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M4 8h3l2-2.5h6L17 8h3v11H4z M12 16.5a3.3 3.3 0 1 0 0-6.6 3.3 3.3 0 0 0 0 6.6z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/></svg><span>Live View</span></button><button class="btn" id="wkStop">Cancel Navigation</button></span>
       </div>
       <p class="walk-text" id="wkText"></p>
       <button class="btn primary walk-floor" id="wkFloor" hidden>I'm on floor 6</button>
       <div class="walk-meta">
         <span id="wkCount">0 steps</span>
         <button class="btn small dirbtn" id="wkDir" aria-label="Change walking direction">▲ Forward</button>
-        <button class="btn small" id="wkSim" hidden>+1 step</button>
       </div>
       <div class="walk-meta">
         <span>Step length</span>
@@ -857,6 +858,7 @@ li[data-icon="end"] .ico { background: linear-gradient(135deg, #347fe8, #218eb8)
       <div class="wc-row"><b id="wcHead"></b><span id="wcText"></span><span class="wc-gps" id="wcGps" hidden data-level="none"></span></div>
       <div class="wc-row wc-btns">
         <button class="btn primary" id="wcFloor" hidden>I'm on floor 3</button>
+        <button class="btn live-btn" id="wcLive" type="button" title="Camera view with the route on top, map below"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M4 8h3l2-2.5h6L17 8h3v11H4z M12 16.5a3.3 3.3 0 1 0 0-6.6 3.3 3.3 0 0 0 0 6.6z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/></svg><span>Live View</span></button>
         <button class="btn" id="wcIndicatorOpen" type="button" aria-label="Choose Navigation Icon">Icon</button>
         <button class="btn dirbtn" id="wcDir" aria-label="Change walking direction">▲ Forward</button>
         <button class="btn" id="wcStop">Cancel Navigation</button>

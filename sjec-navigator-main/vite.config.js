@@ -1,6 +1,7 @@
 import { defineConfig } from 'vite';
 import { cpSync, existsSync, mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
+import basicSsl from '@vitejs/plugin-basic-ssl';
 
 const pagesOutput = resolve('..', 'docs');
 
@@ -17,7 +18,9 @@ const copyApplicationAssets = () => ({
   }
 });
 
-export default defineConfig({
+// `npm run dev:phone` (mode "phone"): HTTPS with a self-signed certificate, reachable from other devices on the
+// same Wi-Fi. Phones only allow the camera, compass and WebXR AR on https pages.
+export default defineConfig(({ mode }) => ({
   base: './',
   root: '.',
   publicDir: false,
@@ -25,9 +28,9 @@ export default defineConfig({
     outDir: '../docs',
     emptyOutDir: true
   },
-  plugins: [copyApplicationAssets()],
+  plugins: [copyApplicationAssets(), ...(mode === 'phone' ? [basicSsl({ name: 'sjecnavi-dev' })] : [])],
   server: {
-    host: '127.0.0.1',
+    host: mode === 'phone' ? '0.0.0.0' : '127.0.0.1',
     port: 5173,
     strictPort: false
   },
@@ -36,4 +39,4 @@ export default defineConfig({
     port: 4173,
     strictPort: false
   }
-});
+}));

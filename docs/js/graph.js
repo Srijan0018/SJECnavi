@@ -66,10 +66,30 @@ window.NavGraph = (function () {
       // things on this floor that must connect to a corridor
       const attach = [];
       const SEGS = segsOf(F);
+      // a corridor tagged with a building but lying wholly outside that building's outline (ends and middle) is an
+      // outdoor link between buildings, e.g. AB-I to the Admin block: treat it as a walkway, so routes may use it
+      if (B.outdoorScene && F.code === 'G') {
+        SEGS.forEach((s, i) => {
+          const bk = s.zone && (B.blocks || []).find((b) => b.id === s.zone);
+          if (!bk || !bk.outline || bk.outline.length < 3) return;
+          const mid = [(s.a[0] + s.b[0]) / 2, (s.a[1] + s.b[1]) / 2];
+          if (![s.a, s.b, mid].some((p) => insidePoly(p, bk.outline))) SEGS[i] = Object.assign({}, s, { zone: 'walkway' });
+        });
+      }
       F.rooms.forEach((rm) => {
         const [rx, ry, rw, rh] = rm.rect;
         const centre = addNode({ id: `${rm.id}`, floor: F.code, fi, x: rx + rw / 2, y: ry + rh / 2, kind: 'room', ref: rm });
         const door = addNode({ id: `${rm.id}#door`, floor: F.code, fi, x: rm.door[0], y: rm.door[1], kind: 'door', ref: rm });
+        // an open-air place inside a building's footprint (a courtyard, like the statue in AB-I) is reached
+        // through the buildings around it, so routes to and from it may use their corridors
+        if (!rm.block && B.outdoorScene) {
+          const host = (B.blocks || []).find((b) => b.outline && b.outline.length > 2 && insidePoly(rm.door, b.outline));
+          if (host) {
+            const near = (B.blocks || []).filter((b) => b.outline && b.outline.length > 2 && outlineDistance(rm.door, b.outline) <= 20).map((b) => b.id);
+            centre.block = door.block = host.id;
+            centre.blocks = door.blocks = [host.id, ...near.filter((id) => id !== host.id)];
+          }
+        }
         link(centre.id, door.id, dist(centre, door), 'inside', rm.block);
         attach.push(door);
         if (rm.door2) {   // a room with two entrances
@@ -89,14 +109,33 @@ window.NavGraph = (function () {
       const cuts = SEGS.map((seg) => [{ x: seg.a[0], y: seg.a[1], t: 0 }, { x: seg.b[0], y: seg.b[1], t: 1 }]);
       const attachTo = []; // [nodeId, corridorIndex, point]
       const maxSnapDistance = B.outdoorScene && F.code === 'G' ? 3 : Infinity;
+      const blockIdSet = new Set((B.blocks || []).map((b) => b.id));
+      const outdoorZone = (z) => !z || z === 'walkway' || z === 'outer';
       attach.forEach((n) => {
+        const own = (n.ref && n.ref.block) || n.block;
+        // an open-air place (no building) must join a path, never a building's own corridor: routes may not
+        // pass through a building that is not their start or end, so it would be cut off (the statue was)
+        const allowed = (seg) => own || !blockIdSet.has(seg.zone);
         let best = null;
         SEGS.forEach((seg, ci) => {
+          if (!allowed(seg)) return;
           const p = projectOnSeg([n.x, n.y], seg.a, seg.b);
           const d = Math.hypot(p.x - n.x, p.y - n.y);
           if (!best || d < best.d) best = { d, ci, p };
         });
-        if (!best || best.d > maxSnapDistance) return;
+        // a room whose mapped door sits a little further from the corridor still opens onto its own building's
+        // corridor (or the path right outside it), rather than being left unreachable
+        if (B.outdoorScene && own && best && best.d > maxSnapDistance) {
+          let near = null;
+          SEGS.forEach((seg, ci) => {
+            if (seg.zone !== own && !outdoorZone(seg.zone)) return;
+            const p = projectOnSeg([n.x, n.y], seg.a, seg.b);
+            const d = Math.hypot(p.x - n.x, p.y - n.y);
+            if (d <= 12 && (!near || d < near.d)) near = { d, ci, p };
+          });
+          if (near) best = near;
+        }
+        if (!best || best.d > Math.max(maxSnapDistance, own && B.outdoorScene ? 12 : 0)) return;
         cuts[best.ci].push(best.p);
         attachTo.push([n.id, best.ci, best.p]);
       });
@@ -177,6 +216,14 @@ window.NavGraph = (function () {
       count++;
     });
     return comp;
+  }
+  function outlineDistance(pt, poly) {
+    let best = Infinity;
+    for (let i = 0; i < poly.length; i++) {
+      const p = projectOnSeg(pt, poly[i], poly[(i + 1) % poly.length]);
+      best = Math.min(best, Math.hypot(p.x - pt[0], p.y - pt[1]));
+    }
+    return best;
   }
   function insidePoly(pt, poly) {
     let c = false;
@@ -278,6 +325,41 @@ window.NavGraph = (function () {
       doors.forEach((n) => { if (join(n)) linked++; });
       if (!linked) ends.some((n) => join(n));
     });
+
+    // Open-air places that are connected, but only the long way round: Student Parking sits on a road that joins
+    // the campus paths only outside the Main Gate, so every route from inside campus went out of the gate, along the
+    // public road and back in. When a nearby path (within reach, crossing no building) is much further away along
+    // the network than in a straight line, add the same kind of short "not on the map" approach to it.
+    const networkFrom = (start) => {
+      const D = new Map([[start, 0]]), pq = [];
+      push(pq, { distance: 0, id: start });
+      while (pq.length) {
+        const { distance: d, id: u } = pop(pq);
+        if (d > D.get(u)) continue;
+        for (const e of g.adj.get(u)) {
+          const nd = d + (Number.isFinite(e.cost) ? e.cost : e.distance);
+          if (nd < (D.get(e.to) ?? Infinity)) { D.set(e.to, nd); push(pq, { distance: nd, id: e.to }); }
+        }
+      }
+      return D;
+    };
+    g.nodes.forEach((n, id) => {
+      if (n.floor !== 'G' || n.kind !== 'door' || !n.ref || n.ref.block || n.blocks || n.ref.type !== 'outdoor') return;
+      const reach = reachOf(n), D = networkFrom(id);
+      let best = null;
+      segs.forEach((s, k) => {
+        const A = g.nodes.get(s.a), Bn = g.nodes.get(s.b), p = projectOnSeg([n.x, n.y], [A.x, A.y], [Bn.x, Bn.y]);
+        const d = Math.hypot(p.x - n.x, p.y - n.y);
+        if (d < 3 || d > reach) return;
+        const around = Math.min(D.get(s.a) ?? Infinity, D.get(s.b) ?? Infinity);
+        if (around < 3 * d + 60) return;                 // the network already gets there sensibly
+        if ((!best || d < best.d) && clear([n.x, n.y], [p.x, p.y], null)) best = { d, k, p };
+      });
+      if (!best) return;
+      const target = pointOn(best), t = g.nodes.get(target), d = dist(n, t);
+      linkNodes(id, target, d, 'approach', null, d * penalty);
+      g.approaches.push({ from: id, to: target, distance: d, place: n.ref.name, shortcut: true });
+    });
   }
 
   // Dijkstra with options: {avoidStairs, avoidLifts}
@@ -287,11 +369,11 @@ window.NavGraph = (function () {
     let target = destination.kind === 'room' && g.nodes.has(`${to}#door`) ? `${to}#door` : to;
     const otherDoor = destination.kind === 'room' && g.nodes.has(`${to}#door2`) ? `${to}#door2` : null;
     const D = new Map([[from, 0]]), prev = new Map(), prevEdge = new Map();
-    const endpointBlocks = new Set([from, target].map((id) => {
+    const endpointBlocks = new Set([from, target].flatMap((id) => {
       const n = g.nodes.get(id);
-      const block = (n.zone && n.zone !== 'walkway' ? n.zone : null) || (n.ref && n.ref.block);
-      return block && g.blockIds && g.blockIds.has(block) ? block : null;
-    }).filter(Boolean));
+      const block = (n.zone && n.zone !== 'walkway' ? n.zone : null) || (n.ref && n.ref.block) || n.block;
+      return [block, ...(n.blocks || [])];
+    }).filter((block) => block && g.blockIds && g.blockIds.has(block)));
     const pq = [];
     push(pq, { distance: 0, id: from });
     while (pq.length) {
