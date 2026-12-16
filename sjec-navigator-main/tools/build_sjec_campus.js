@@ -126,7 +126,10 @@ B3.floors.forEach((F) => {
 // the main entrance on the west side: inside piece (part of the block) + path out to the road
 corrBy.G.push({ a: [0, 14.8], b: [5.5, 14.8], zone: 'AB3' });
 walk.push({ a: [0, 14.8], b: [-4, 14.8], zone: 'walkway' });
-linkToRoad([-4, 14.8]);
+// The steps in front of the main entrance reach the road. Joined here because js/graph.js only bridges blocks that have
+// no other way out, and Block III also has the AB-II passage below.
+walk.push({ a: [-4, 14.8], b: P(nearestOnRoads([-4, 14.8]).p), zone: 'walkway' });
+linkToRoad([17.7, 40.21]);   // ground-floor passage towards AB-II: joins the mapped path between the blocks
 
 // Academic Blocks I and II and the Administrative Block: floors digitised from the architect's plans (tools/plans, tools/sjec_plans.json)
 const PLANS = JSON.parse(fs.readFileSync(path.join(__dirname, 'sjec_plans.json'), 'utf8'));
@@ -345,7 +348,8 @@ const networkComponents = components(walk);
 corrBy.G.push(...walk);
 
 const floorLabel = { G: 'Ground', 1: 'First', 2: 'Second', 3: 'Third', 4: 'Fourth', 5: 'Fifth', 6: 'Sixth', 7: 'Seventh' };
-const floors = Object.keys(floorsG).sort((a, b) => (a === 'G' ? -1 : b === 'G' ? 1 : a - b)).map((code) => ({ code, label: floorLabel[code], rooms: floorsG[code], corridors: corrBy[code] }));
+const floors = Object.keys(floorsG).sort((a, b) => (a === 'G' ? -1 : b === 'G' ? 1 : a - b)).map((code) => ({ code, label: floorLabel[code], rooms: floorsG[code], corridors: corrBy[code],
+  finish: ((B3.floors.find((F) => F.code === code) || {}).finish || []).map((item) => ({ ...item, block: 'AB3' })) }));
 
 const all = blocks.flatMap((b) => b.outline);
 const cx = (Math.min(...all.map((p) => p[0])) + Math.max(...all.map((p) => p[0]))) / 2;
@@ -360,6 +364,8 @@ Object.keys(floorsG).forEach((code) => {
   const byBlock = {};
   floorsG[code].forEach((rm) => { if (BLOCK_NO[rm.block] && (rm.type === 'classroom' || rm.type === 'lab')) (byBlock[rm.block] = byBlock[rm.block] || []).push(rm); });
   Object.entries(byBlock).forEach(([bid, list]) => {
+    // Real door numbers are known on this floor (`no` in the plan data): do not mix made-up ones in with them.
+    if (floorsG[code].some((rm) => rm.block === bid && rm.no)) return;
     const bk = blocks.find((b) => b.id === bid);
     const lab = (bk && bk.floorNames && bk.floorNames[code]) || (code === 'G' ? 'Ground Floor' : null);
     const fl = lab ? ({ 'Ground Floor': '0', 'Lower Ground Floor': '0', 'Upper Ground Floor': 'U', 'Mezzanine': 'M', 'First Floor': '1', 'Second Floor': '2', 'Third Floor': '3', 'Fourth Floor': '4', 'Fifth Floor': '5' }[lab] || code) : code;

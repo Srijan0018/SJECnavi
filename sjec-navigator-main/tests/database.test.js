@@ -134,7 +134,7 @@ test('food outlets are linked to mapped buildings', () => {
 });
 
 test('data matches what the app knows', () => {
-  assert.equal(tables.places.length, 276);
+  assert.equal(tables.places.length, 278);
   assert.ok(tables.staff.length >= 290, 'staff merged by name and designation');
   // The staff directory lists 373 rows; a person under several departments must still be one staff row.
   assert.equal(tables.staff_departments.length, 373);

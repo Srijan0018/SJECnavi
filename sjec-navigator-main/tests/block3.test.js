@@ -63,3 +63,30 @@ test('the unpictured fifth-floor labels are explicitly provisional', () => {
   assert.ok(rooms.some((room) => room.name === 'Provisional Laboratory'));
   assert.ok(campusFloor5.rooms.some((room) => room.block === 'AB3' && room.name === 'Provisional Tutorial Room 01'));
 });
+
+test('the ground floor follows the fire-escape plan and the door boards', () => {
+  const building = campusContext.window.BUILDING;
+  const rooms = building.floors.find((floor) => floor.code === 'G').rooms.filter((room) => room.block === 'AB3');
+  const byName = (name) => { const room = rooms.find((item) => item.name === name); assert.ok(room, `${name} is on the ground floor`); return room; };
+  assert.equal(byName('Prerana Hall').no, '3012');
+  assert.equal(byName('Applied Engineering (AECAL)').no, '3003');
+  // only numbers read from a door or the plan may appear on this floor
+  assert.equal(rooms.filter((room) => room.no || /^3\d{3}$/.test(room.name)).length, 2);
+  // south side of the corridor, walking away from the lobby
+  const x = ['Melodium & Jam Room', 'Student Lounge', 'Applied Engineering (AECAL)', 'Chemistry HOD & Staff Room', 'Chemistry Research Center'].map((name) => byName(name).rect[0]);
+  assert.ok(x.every((value, i) => i === 0 || value > x[i - 1]));
+  // Army Wing first, then Naval & Air, then the ladies' washroom
+  assert.ok(byName('NCC Army Wing').rect[1] < byName('NCC Naval & Air Wing').rect[1] && byName('NCC Naval & Air Wing').rect[1] < byName("Girls' Toilet").rect[1]);
+  // no stairs on this floor where the plan shows the passage to AB-II, and that passage is the way there
+  assert.equal(building.connectors.find((item) => item.id === 'STB').floors.includes('G'), false);
+  vm.runInContext(readFileSync(new URL('../js/graph.js', import.meta.url), 'utf8'), campusContext);
+  const Graph = campusContext.window.NavGraph, graph = Graph.build(building);
+  const route = Graph.route(graph, 'G-NE', 'AB2-ENT');
+  assert.ok(route && route.path.some((node) => node.id === 'G:17.70,40.21'), 'AB-III to AB-II goes through the passage');
+  const fromGate = Graph.route(graph, 'G-MAINGATE', 'G-W1');
+  assert.ok(fromGate.distance < 330 && !fromGate.path.some((node) => node.id === 'G:17.70,40.21'), 'from the gate you still use the main entrance');
+  rooms.forEach((room) => assert.ok(Graph.route(graph, 'G-LOBBY', room.id) || room.id === 'G-LOBBY', `${room.name} can be reached`));
+
+  vm.runInContext(readFileSync(new URL('../js/room-models.js', import.meta.url), 'utf8'), campusContext);
+  rooms.filter((room) => room.look).forEach((room) => assert.ok(campusContext.window.RoomModels.has(room), `${room.name} has a 3D model`));
+});

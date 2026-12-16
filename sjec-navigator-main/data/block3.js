@@ -11,6 +11,7 @@
  * HOW TO EDIT
  *  - Change a room's name:      edit `name`
  *  - Add the real room number:  fill `no` (e.g. '3602'); it becomes searchable
+ *  - Photographed room:         `look` picks its 3D model from js/room-models.js
  *  - Add a room:                copy a line in that floor's `rooms` list
  *  - `verify: true` means the plan label may not match the room's current use.
  *  - Fifth-floor rooms are provisional because no fifth-floor plan was supplied.
@@ -106,14 +107,38 @@ window.BLOCK3 = (function () {
     index === 1 ? 43.28 : G.hallE[1],
     G.mid[0], G.mid[1], 'south',
   );
+  // A room checked on site: real rectangle, door position and 3D model (js/room-models.js).
+  const site = (id, name, type, rect, door, look, more = {}) => ({ id, name, type, rect, door, look, ...more });
+  const SW = (G.xE - G.xW) / 5;                                  // width of one south-side room
+  const south = (i) => r(G.xW + i * SW, G.xW + (i + 1) * SW, 0, G.bandS[1]);
   const pad = (n) => String(n).padStart(2, '0');
   const floors = [
     {
-      code: 'G', label: 'Ground', rooms: [
-        ...upperWing('G', 'HOD Room', 'Staff Room'),
-        midWest('G', 1, 'Physics Lab 01', 'lab'),
-        midEast('G', 1, 'Physics Lab 02', 'lab'),
-        ...southBand('G', 5, (n) => `1st Year Classroom ${pad(n)}`),
+      // From the fire-escape plan on this floor, door photos and a site check (Dec 2026).
+      // Where they differ the door boards win: the plan's "Tinkering Lab-1" is now the two NCC rooms.
+      code: 'G', label: 'Ground',
+      corridors: [...corridors, [[17.7, 35.7], [17.7, 40.21]]],   // the passage marked "Connected to AB II"
+      finish: [
+        { kind: 'redTile', rect: r(0, 13.2, G.corr[0], G.corr[1]) },
+        { kind: 'redTile', rect: r(0, 7.6, G.corr[1], 19.5) },
+        { kind: 'creamTile', rect: r(13.2, G.xEast, G.corr[0], G.corr[1]) },
+        { kind: 'creamTile', rect: r(G.cc[0], G.cc[1], G.corr[1], G.ncorr[1]) },
+        { kind: 'creamTile', rect: r(15.38, G.cc[0], G.ncorr[0], G.ncorr[1]) },
+        { kind: 'creamTile', rect: r(15.38, 20.09, G.ncorr[1], 40.21) },
+        { kind: 'lifts', at: [7.6, 13.4, 18.8] },        // x of the lift doors, from y to y
+      ],
+      rooms: [
+        site('G-W1', 'Prerana Hall', 'hall', r(G.hallW[0], G.hallW[1], G.mid[0], G.mid[1]), [11.3, G.mid[0]], 'prerana', { no: '3012' }),
+        site('G-E1', 'Chemistry Lab', 'lab', r(G.hallE[0], G.hallE[1], G.mid[0], G.mid[1]), [34.6, G.mid[0]], 'chemlab'),
+        site('G-NW', 'Physical Education Department', 'office', r(G.roomNW[0], G.roomNW[1], 24.6, G.north[1]), [G.roomNW[1], 25.7], 'pe', { alt: 'PE cabin sports' }),
+        site('G-NE', 'NCC Army Wing', 'office', r(G.roomNE[0], G.roomNE[1], G.north[0], 28.55), [G.roomNE[0], 24.6], 'nccArmy'),
+        site('G-NE2', 'NCC Naval & Air Wing', 'office', r(G.roomNE[0], G.roomNE[1], 28.55, G.north[1]), [G.roomNE[0], 32.6], 'nccNavalAir', { alt: 'navy airwing' }),
+        site('G-C1', 'Melodium & Jam Room', 'hall', south(0), [G.xW + 1.75, G.bandS[1]], 'melodium', { alt: 'SJEC music studio jam room' }),
+        site('G-C2', 'Student Lounge', 'hall', south(1), [G.xW + 2 * SW - 2.4, G.bandS[1]], 'lounge', { alt: 'studio lounge' }),
+        site('G-C3', 'Applied Engineering (AECAL)', 'lab', south(2), [G.xW + 2 * SW + 1.3, G.bandS[1]], 'workshop', { no: '3003' }),
+        site('G-C4', 'Chemistry HOD & Staff Room', 'office', south(3), [G.xW + 3 * SW + 1.3, G.bandS[1]], 'staff'),
+        site('G-C5', 'Chemistry Research Center', 'lab', south(4), [G.xW + 4 * SW + 1.3, G.bandS[1]], 'chemlab'),
+        { id: 'G-EXIT-AB2', name: 'Exit to Academic Block II', type: 'lobby', rect: r(15.6, 19.8, 38.2, 40.21), door: [17.7, 40.21], landmark: true },
         ...fixedRooms('G'),
       ],
     },
@@ -208,9 +233,10 @@ window.BLOCK3 = (function () {
   // `door` = where you enter it on each floor. `cost` = metres-equivalent per floor.
   const connectors = [
     { id: 'STA', name: 'Main Staircase', kind: 'stairs', rect: r(3.0, 9.8, 19.5, 23.41), door: [5.5, 19.5], costPerFloor: 14 },
-    { id: 'STB', name: 'North-west Staircase', kind: 'stairs', rect: r(15.38, 20.09, 33.7, 40.21), door: [17.7, 35.7], costPerFloor: 14, verify: true },
-    { id: 'L1', name: 'Lift 1', kind: 'lift', rect: r(7.6, 9.8, 13.4, 16.1), door: [7.6, 14.75], costPerFloor: 3, waitCost: 24 },
-    { id: 'L2', name: 'Lift 2', kind: 'lift', rect: r(7.6, 9.8, 16.1, 18.8), door: [7.6, 17.45], costPerFloor: 3, waitCost: 24 },
+    { id: 'STB', name: 'North-west Staircase', kind: 'stairs', rect: r(15.38, 20.09, 33.7, 40.21), door: [17.7, 35.7], costPerFloor: 14, verify: true,
+      floors: ['1', '2', '3', '4', '5', '6', '7'] },   // the ground-floor plan shows an open passage to AB-II here, no stairs,
+    { id: 'L1', name: 'Lift B', kind: 'lift', rect: r(7.6, 9.8, 13.4, 16.1), door: [7.6, 14.75], costPerFloor: 3, waitCost: 24 },
+    { id: 'L2', name: 'Lift A', kind: 'lift', rect: r(7.6, 9.8, 16.1, 18.8), door: [7.6, 17.45], costPerFloor: 3, waitCost: 24 },
   ];
 
   return { name: 'Academic Block III', campus: 'St Joseph Engineering College', FLOOR_HEIGHT, grid: G, corridors, outline, floors, connectors };
