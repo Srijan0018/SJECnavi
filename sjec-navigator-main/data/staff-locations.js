@@ -29,6 +29,10 @@ export const departmentSpots = {
     head: [spot('2-NW', 'Physics HOD & staff room')],
     staff: [spot('2-NW', 'Physics HOD & staff room')],
   },
+  'Chemistry': {
+    head: [spot('G-C4', 'Chemistry HOD & staff room', 'Fire-escape plan, ground floor')],
+    staff: [spot('G-C4', 'Chemistry HOD & staff room', 'Fire-escape plan, ground floor')],
+  },
   'Mechanical': {
     head: [spot('3-NW', 'Mechanical HOD room')],
     staff: [spot('MECHCOMPLEX-ENT', 'Mechanical Dept & Faculty Complex', 'Campus map'), spot('3-NE', 'Mechanical staff room')],

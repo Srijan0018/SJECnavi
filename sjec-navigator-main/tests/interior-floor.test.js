@@ -11,7 +11,7 @@ const interior = context.window.Interior;
 const adminPlans = JSON.parse(readFileSync(new URL('../tools/sjec_plans.json', import.meta.url), 'utf8')).ADMIN;
 const adminGround = adminPlans.floors.find((floor) => floor.code === 'G');
 const adminRooms = adminGround.rooms;
-const classroom = context.window.BLOCK3.floors.find((floor) => floor.code === 'G').rooms.find((room) => room.id === 'G-C1');
+const classroom = context.window.BLOCK3.floors.find((floor) => floor.code === '1').rooms.find((room) => room.id === '1-C4');
 classroom.block = 'AB3';
 
 function assertPlanFits(room) {
@@ -34,7 +34,7 @@ function assertPlanFits(room) {
 
 test('provisional classroom furnishings preserve room bounds and its door approach', () => {
   const plan = assertPlanFits(classroom);
-  assert.equal(plan.roomId, 'G-C1');
+  assert.equal(plan.roomId, '1-C4');
   assert.equal(plan.category, 'classroom');
   assert.equal(plan.provisional, true);
   assert.ok(plan.items.some((item) => item.material === 'boardGreen'));
