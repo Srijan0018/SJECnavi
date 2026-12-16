@@ -822,7 +822,7 @@ insert into public.buildings (id, name, short_name, category, is_indoor) values
   ('CHAPEL', 'Saint Pio Chapel', 'St Pio Chapel', 'landmark', false),
   ('GENTSHOSTEL', 'Saint Joseph Gents Hostel', 'Boys Hostel', 'hostel', false),
   ('GIRLSHOSTEL', 'Saint Joseph Girls Hostel (Ladies Residence)', 'Girls Hostel', 'hostel', false),
-  ('CANTEEN', 'Lassi Corner (Food Court)', 'Lassi Corner', 'amenity', false),
+  ('CANTEEN', 'Lassi Corner', 'Lassi Corner', 'amenity', false),
   ('BETHANIA', 'Bethania House', 'Bethania House', 'administrative', false),
   ('GUESTHOUSE', 'SJEC Guest House & VIP Suites', 'Guest House', 'amenity', false),
   ('CANTEENMAIN', 'Canteen (with Punjab National Bank)', 'Canteen', 'amenity', false),
@@ -835,6 +835,7 @@ insert into public.buildings (id, name, short_name, category, is_indoor) values
   ('CANARA', 'Canara Bank & ATM', 'Canara Bank & ATM', 'amenity', false),
   ('SHEDCANTEEN', 'Shed by the canteen car park', 'Shed', 'utility', false),
   ('LABSHEDS', 'Lab sheds east of AB-IV', 'Lab sheds', 'academic', false),
+  ('CAFE', 'Cafe (beside the Lassi Corner)', 'Cafe', 'amenity', false),
   ('CAMPUS', 'Campus grounds', 'Campus', 'outdoor', false)
 on conflict (id) do update set name = excluded.name, short_name = excluded.short_name, category = excluded.category, is_indoor = excluded.is_indoor;
 
@@ -881,6 +882,7 @@ insert into public.floors (id, building_id, code, name, level_no) values
   ('CANARA-G', 'CANARA', 'G', 'Ground Floor', 0),
   ('SHEDCANTEEN-G', 'SHEDCANTEEN', 'G', 'Ground Floor', 0),
   ('LABSHEDS-G', 'LABSHEDS', 'G', 'Ground Floor', 0),
+  ('CAFE-G', 'CAFE', 'G', 'Ground Floor', 0),
   ('CAMPUS-G', 'CAMPUS', 'G', 'Ground Floor', 0)
 on conflict (id) do update set building_id = excluded.building_id, code = excluded.code, name = excluded.name, level_no = excluded.level_no;
 
@@ -967,7 +969,7 @@ insert into public.places (id, building_id, floor_id, name, type_code, is_landma
   ('CHAPEL-ENT', 'CHAPEL', 'CHAPEL-G', 'St Pio Chapel entrance', 'lobby', true, false, -23.39, 81.71, 3, 3),
   ('GENTSHOSTEL-ENT', 'GENTSHOSTEL', 'GENTSHOSTEL-G', 'Boys Hostel entrance', 'lobby', true, false, 109.7, 122.56, 3, 3),
   ('GIRLSHOSTEL-ENT', 'GIRLSHOSTEL', 'GIRLSHOSTEL-G', 'Girls Hostel entrance', 'lobby', true, false, 34, -85, 3, 3),
-  ('CANTEEN-ENT', 'CANTEEN', 'CANTEEN-G', 'Lassi Corner entrance', 'lobby', true, false, 75.1, 41.73, 3, 3),
+  ('CANTEEN-ENT', 'CANTEEN', 'CANTEEN-G', 'Lassi Corner entrance', 'lobby', true, false, 21.75, 120.7, 3, 3),
   ('BETHANIA-ENT', 'BETHANIA', 'BETHANIA-G', 'Bethania House entrance', 'lobby', true, false, -24.79, 147.16, 3, 3),
   ('GUESTHOUSE-ENT', 'GUESTHOUSE', 'GUESTHOUSE-G', 'Guest House entrance', 'lobby', true, false, -26.59, 153.92, 3, 3),
   ('CANTEENMAIN-ENT', 'CANTEENMAIN', 'CANTEENMAIN-G', 'Canteen entrance', 'lobby', true, false, -198.28, 20.11, 3, 3),
@@ -990,6 +992,7 @@ insert into public.places (id, building_id, floor_id, name, type_code, is_landma
   ('G-JOSARENA', 'CAMPUS', 'CAMPUS-G', 'Josarena Amphitheatre', 'outdoor', true, false, 11.28, 124.54, 4, 4),
   ('G-STATUE', 'CAMPUS', 'CAMPUS-G', 'St Joseph Statue (roundabout)', 'outdoor', true, false, -76.92, 22.55, 4, 4),
   ('G-STUDENT-PARKING', 'CAMPUS', 'CAMPUS-G', 'Student Parking', 'outdoor', true, false, -4.6, 216.2, 4, 4),
+  ('CAFE-ENT', 'CAFE', 'CAFE-G', 'Cafe entrance', 'lobby', true, false, 29.76, 100.34, 3, 3),
   ('1-NW', 'AB3', 'AB3-1', 'Maths HOD', 'office', false, true, 30.16, 28.56, 10.07, 10.29),
   ('1-NE', 'AB3', 'AB3-1', 'Maths Staff Room', 'office', false, true, 33.21, 28.56, 10.07, 10.29),
   ('1-W1', 'AB3', 'AB3-1', '3106', 'classroom', false, true, 11.1, 13.12, 10.29, 10.29),

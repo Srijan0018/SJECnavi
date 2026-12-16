@@ -116,8 +116,8 @@
   // Like a normal map: one finger / left mouse drags the map across the campus, pinch / wheel zooms, two fingers
   // twisting or right mouse turns it. (The old setup used one finger to spin the view around a fixed point.)
   controls.screenSpacePanning = false;          // slide over the ground, not up into the sky
-  controls.mouseButtons = { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE };
-  controls.touches = { ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_PAN };   // twisting two fingers turns the map (below)
+  controls.mouseButtons = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN };   // as before: drag to spin, right-drag (or Shift+drag) to slide
+  controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };   // one finger spins, two fingers pinch-zoom + slide   // twisting two fingers turns the map (below)
   controls.zoomSpeed = 1.3; controls.panSpeed = 1.2; controls.rotateSpeed = 0.7;
   controls.enableZoom = false;   // zooming is done below, towards the point you are pointing at
   controls.minPolarAngle = FRONT_MIN_POLAR; controls.maxPolarAngle = FRONT_MAX_POLAR; controls.minDistance = 8; controls.maxDistance = Math.max(260, ((B.view && B.view.allDist) || 0) * 1.9);
