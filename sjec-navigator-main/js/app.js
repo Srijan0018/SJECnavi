@@ -193,7 +193,7 @@
       }
       // rooms as low blocks
       const flat = new Set(B.flatTypes || ['lobby']);
-      const blocks = F.rooms.filter((rm) => !RM || !RM.has(rm)).map((rm) => ({ rects: [rm.rect, ...(rm.extra || [])], type: rm.type, id: rm.id, doors: rm.door2 ? [rm.door, rm.door2] : null, block: B.blocks ? (rm.block || '-') : undefined }))
+      const blocks = F.rooms.filter((rm) => !RM || !RM.has(rm)).map((rm) => ({ rects: [rm.rect, ...(rm.extra || [])], type: rm.type, id: rm.id, block: B.blocks ? (rm.block || '-') : undefined }))
         .concat(B.connectors.filter((c) => !c.floors || c.floors.indexOf(F.code) >= 0).map((c) => ({ rects: [c.rect], type: c.kind, id: `${c.id}@${F.code}`, block: B.blocks ? (c.block || '-') : undefined })));
       blocks.forEach((b) => {
         b.rects.forEach(([x, y, w, h]) => {
@@ -202,10 +202,6 @@
           const mesh = new THREE.Mesh(geo, mat(typeColor[b.type] || 0xcccccc, flat.has(b.type) ? 0.6 : 0.82, fi, 'room', b.block));
           mesh.position.set(x + w / 2 - CX, hgt / 2, -(y + h / 2 - CY));
           mesh.userData.placeId = b.id; grp.add(mesh);
-          if (b.doors) b.doors.forEach(([dx, dy]) => {   // show both entrances of a room that has two
-            const door = new THREE.Mesh(new THREE.BoxGeometry(1.5, hgt + 0.25, 0.16), mat(0x6e3a28, 1, fi, 'room', b.block));
-            door.position.set(dx - CX, (hgt + 0.25) / 2, -(dy + 0.1 - CY)); door.userData.placeId = b.id; grp.add(door);
-          });
           const e = new THREE.LineSegments(new THREE.EdgesGeometry(geo), lineMat(ink, fi, b.block));
           e.position.copy(mesh.position); grp.add(e);
         });
