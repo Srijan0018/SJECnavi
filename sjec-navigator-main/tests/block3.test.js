@@ -45,6 +45,17 @@ test('upper-floor room numbers are unique, as given, and survive the campus buil
   });
 });
 
+test('classrooms, integrated labs, faculty cabins and water points are furnished', () => {
+  vm.runInContext(readFileSync(new URL('../js/room-models.js', import.meta.url), 'utf8'), campusContext);
+  const models = campusContext.window.RoomModels;
+  const rooms = campusContext.window.BUILDING.floors.flatMap((floor) => floor.rooms).filter((room) => room.block === 'AB3');
+  rooms.filter((room) => !['toilet', 'lobby'].includes(room.type)).forEach((room) => assert.ok(models.has(room), `${room.id} ${room.name} has a model`));
+  rooms.filter((room) => room.type === 'classroom').forEach((room) => assert.equal(room.look, 'classroom'));
+  rooms.filter((room) => room.name === 'Integrated Lab').forEach((room) => assert.equal(room.look, 'computers'));
+  rooms.filter((room) => /Faculty Cabin/.test(room.name)).forEach((room) => assert.equal(room.look, 'cabins'));
+  assert.equal(rooms.filter((room) => room.look === 'water').length, 8, 'one machine on each floor');
+});
+
 test('a room with two doors is entered by the nearer one', () => {
   const graph = NavGraph.build(block);
   assert.equal(NavGraph.route(graph, '5-LOBBY', '5-E1').path.at(-1).id, '5-E1#door');

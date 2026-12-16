@@ -61,7 +61,7 @@ window.BLOCK3 = (function () {
     // `label: true` shows the name on the map (toilets are otherwise drawn without one)
     { id: `${f}-GT`, name: 'Ladies Washroom', alt: 'girls toilet restroom', type: 'toilet', rect: r(35.5, 44.6, 33.7, 37.46), door: [35.6, 35.7], label: true },
     { id: `${f}-BT`, name: 'Boys Washroom', alt: 'gents toilet restroom', type: 'toilet', rect: r(G.xE, G.xEast, 2.5, 9.2), door: [55.6, 9.2], label: true },
-    { id: `${f}-WATER`, name: 'Drinking Water', alt: 'water cooler filter', type: 'water', rect: r(22.6, 24.4, 33.75, 34.55), door: [23.5, 34.55], label: true },   // in the corridor, reached before the north-west stairs
+    { id: `${f}-WATER`, name: 'Drinking Water', alt: 'water cooler filter', type: 'water', rect: r(23.0, 24.8, 36.85, 37.6), door: [23.9, 36.85], label: true, labelY: 34.6, look: 'water' },   // in the corridor, reached before the north-west stairs
     { id: `${f}-LOBBY`, name: f === 'G' ? 'Main Lobby (entrance)' : 'Lift Lobby', type: 'lobby', rect: r(0, 7.6, 10.07, 19.5), door: [3.0, 15.0], landmark: true },
   ];
 
@@ -228,6 +228,23 @@ window.BLOCK3 = (function () {
       ],
     },
   ];
+  // ---- furniture for floors 1-7 (models in js/room-models.js) ----
+  // Chosen from the room's type and name, so a renamed or added room is furnished by itself. Set `look` to override.
+  const lookFor = ({ type, name }) => {
+    if (type === 'classroom') return 'classroom';
+    if (type === 'lab') return /^Lab$|maths|research/i.test(name) ? 'labTables' : 'computers';
+    if (type === 'office') return /faculty (cabin|room)|staff room/i.test(name) ? 'cabins' : 'office';
+    if (type === 'hall') return /meeting/i.test(name) ? 'meeting' : 'hall';
+    return null;
+  };
+  floors.filter((F) => F.code !== 'G').forEach((F) => F.rooms.forEach((rm) => {
+    const look = rm.look || lookFor(rm);
+    if (!look) return;
+    rm.look = look;
+    // classrooms, labs and halls are entered near the end closest to the lobby, as on the ground-floor plan
+    const [x, , w] = rm.rect, middle = Math.abs(rm.door[0] - (x + w / 2)) < 0.01;
+    if (middle && ['classroom', 'labTables', 'computers', 'hall'].includes(look)) rm.door = [x + 1.3, rm.door[1]];
+  }));
   // keep floors in vertical order
   const order = ['G', '1', '2', '3', '4', '5', '6', '7'];
   floors.sort((a, b) => order.indexOf(a.code) - order.indexOf(b.code));
