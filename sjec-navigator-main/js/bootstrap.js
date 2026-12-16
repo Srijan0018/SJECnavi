@@ -4,19 +4,11 @@ const classicScripts = [
   'vendor/three.min.js',
   'vendor/OrbitControls.js',
   'vendor/qrcode.min.js',
-<<<<<<< Updated upstream
-  'data/sjec_outdoor.js?v=36',
+  'data/sjec_outdoor.js?v=38',
   'data/sjec_voice.js?v=35',
   'data/sjec_campus.js?v=45',
   'js/graph.js?v=39',
-  'js/outdoor.js?v=43',
-=======
-  'data/sjec_outdoor.js?v=38',
-  'data/sjec_voice.js?v=34',
-  'data/sjec_campus.js?v=40',
-  'js/graph.js?v=38',
   'js/outdoor.js?v=48',
->>>>>>> Stashed changes
   'js/interior-floor.js?v=2',
   'js/room-models.js?v=3',
   'js/app.js?v=68',

@@ -574,7 +574,7 @@ const INCLUDED_FOOD_PHOTOS = new Map(
         customerPhone.autocomplete = 'tel';
         customerPhone.placeholder = 'Contact number';
         customerPhone.setAttribute('aria-label', 'Contact number');
-        const checkout = make('button', 'btn primary', 'Pay securely with Razorpay');
+        const checkout = make('button', 'btn primary', 'Confirm order and pay');
         checkout.type = 'submit';
         const checkoutStatus = make('p', 'portal-empty', '');
         checkoutStatus.setAttribute('role', 'status');

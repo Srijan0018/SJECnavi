@@ -27,7 +27,11 @@ export const departmentSpots = {
   },
   'Physics': {
     head: [spot('2-NW', 'Physics HOD & staff room')],
-    staff: [spot('2-NW', 'Physics HOD & staff room')],
+    staff: [spot('2-NE', 'Physics faculty cabin'), spot('2-NW', 'Physics HOD & staff room')],
+  },
+  'Chemistry': {
+    head: [spot('G-C4', 'Chemistry HOD & staff room', 'Fire-escape plan, ground floor')],
+    staff: [spot('G-C4', 'Chemistry HOD & staff room', 'Fire-escape plan, ground floor')],
   },
   'Mechanical': {
     head: [spot('3-NW', 'Mechanical HOD room')],
@@ -39,9 +43,9 @@ export const departmentSpots = {
   },
   // The college site lists these three under "Intelligent Computing and Business Systems" (ICBS);
   // the 6th floor of AB-III is marked as the ICBS HOD office on the plan.
-  'Artificial Intelligence & Machine Learning': { head: [spot('6-NW', 'ICBS HOD office')], staff: [spot('6-NE', 'ICBS staff room')] },
-  'Computer Science & Engineering (Data Science)': { head: [spot('6-NW', 'ICBS HOD office')], staff: [spot('6-NE', 'ICBS staff room')] },
-  'Computer Science & Business Systems': { head: [spot('6-NW', 'ICBS HOD office')], staff: [spot('6-NE', 'ICBS staff room')] },
+  'Artificial Intelligence & Machine Learning': { head: [spot('6-NW', 'ICBS HOD office')], staff: [spot('6-NE', 'ICBS faculty cabin')] },
+  'Computer Science & Engineering (Data Science)': { head: [spot('6-NW', 'ICBS HOD office')], staff: [spot('6-NE', 'ICBS faculty cabin')] },
+  'Computer Science & Business Systems': { head: [spot('6-NW', 'ICBS HOD office')], staff: [spot('6-NE', 'ICBS faculty cabin')] },
   'Master of Business Administration': {
     head: [spot('7-DEAN', 'MBA Dean room')],
     dean: [spot('7-DEAN', 'MBA Dean room')],

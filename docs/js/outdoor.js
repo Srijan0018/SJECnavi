@@ -67,6 +67,25 @@
         speckle(g, S, 225, 200, 3, 10, 30, 0.2); const n = 8, w = S / n;
         for (let r = 0; r < n * 2; r++) for (let k = -1; k < n; k++) { const v = 200 + rand() * 45; g.fillStyle = `rgba(${v},${v},${v},0.55)`; g.fillRect(k * w + (r % 2) * w / 2 + 1.5, r * w / 2 + 1.5, w - 3, w / 2 - 3); }
       }, 2.4),
+      // red-brown interlocking pavers (Student Square, the walkways and the paving by the canteen in the photographs)
+      redpavers: canvasTex(256, (g, S) => {
+        g.fillStyle = '#5b3f36'; g.fillRect(0, 0, S, S);
+        const cols = 8, w = S / cols, h = S / 16;
+        for (let r = 0; r < 16; r++) for (let k = -1; k < cols; k++) {
+          const t = rand(), rr = 152 + rand() * 40 + (t < 0.18 ? -34 : 0), gg = 66 + rand() * 22 + (t < 0.18 ? -10 : 0), bb = 58 + rand() * 16;
+          g.fillStyle = `rgb(${rr | 0},${gg | 0},${bb | 0})`; g.fillRect(k * w + (r % 2) * w / 2 + 1.2, r * h + 1.2, w - 2.4, h - 2.4);
+        }
+        speckle0(g, S, 2500, 0.5, 1.8, 60, 0.35);
+      }, 2.4),
+      stonewall: canvasTex(256, (g, S) => {   // dark grey squared stone cladding laid in neat courses (amphitheatre and compound walls in the photographs)
+        g.fillStyle = '#2f3234'; g.fillRect(0, 0, S, S);
+        const cols = 12, rows = 16, w = S / cols, h = S / rows;
+        for (let r = 0; r < rows; r++) for (let k = 0; k < cols; k++) {
+          const v = 96 + rand() * 46 + (rand() < 0.12 ? -26 : 0), warm = rand() * 6;
+          g.fillStyle = `rgb(${(v + warm) | 0},${v | 0},${(v + 3) | 0})`; g.fillRect(k * w + 1, r * h + 1, w - 2, h - 2);
+        }
+        speckle0(g, S, 1800, 0.4, 1.3, 55, 0.3);
+      }, 2.4),
       concrete: canvasTex(256, (g, S) => { speckle(g, S, 230, 400, 3, 22, 34, 0.16); speckle0(g, S, 1500, 0.4, 1.2, 50, 0.4); }, 5),
       plaster: canvasTex(512, (g, S) => {
         speckle(g, S, 236, 700, 6, 40, 26, 0.14);
@@ -114,7 +133,7 @@
   function speckle0(g, S, n, r0, r1, spread, alpha) {
     for (let i = 0; i < n; i++) { const v = Math.round(128 + (rand() - 0.5) * 2 * spread); g.fillStyle = `rgba(${v},${v},${v},${alpha * rand()})`; g.fillRect(rand() * S, rand() * S, r0 + rand() * (r1 - r0), r0 + rand() * (r1 - r0)); }
   }
-  const ROUGH = { solar: 0.25, parking: 0.92, soil: 1, asphalt: 0.92, concrete: 0.9, plaster: 0.95, tiles: 0.8, metal: 0.55, grass: 1, pitch: 1, laterite: 0.95, pavers: 0.9, track: 0.95 };
+  const ROUGH = { solar: 0.25, parking: 0.92, soil: 1, asphalt: 0.92, concrete: 0.9, plaster: 0.95, tiles: 0.8, metal: 0.55, grass: 1, pitch: 1, laterite: 0.95, stonewall: 0.95, pavers: 0.9, redpavers: 0.85, track: 0.95 };
   const matCache = new Map();
   function mat(color, tex, extra) {
     const c = color instanceof T.Color ? color : new T.Color(color);
@@ -417,11 +436,12 @@
       'bldg-civil-south': 0x868d5f, 'bldg-mech-complex': 0x868c5f, 'bldg-link-ab2-ab3': 0x838a5c, 'bldg-link-ab2-ab4': 0x838a5c,
       'bldg-lab-sheds': 0xa2a67c, 'bldg-canteen-main': 0xa0a47a, 'bldg-canteen': 0xc9c2a2,
     };
-    const PLAZA_COLOR = { 'plaza-student-square': 0xb06a55, 'plaza-ab3-entrance': 0xb58068, 'plaza-chapel-steps': 0xb8a89a };
+    const PLAZA_COLOR = { 'plaza-student-square': 0xf2e6e0, 'plaza-ab3-entrance': 0xe9d8d0, 'plaza-chapel-steps': 0xb8a89a };
+    const PLAZA_TEX = { 'plaza-student-square': 'redpavers', 'plaza-ab3-entrance': 'redpavers' };
 
     // ---- roads and paths ----
     D.roads.forEach((r) => {
-      if (r.ped) ribbon(r.pts, r.w, r.kind === 'steps' ? 0x9d968a : 0xa8917f, 0.02, 'pavers');
+      if (r.ped) ribbon(r.pts, r.w, r.kind === 'steps' ? 0x9d968a : 0xe6d2c8, 0.02, r.kind === 'steps' ? 'pavers' : 'redpavers');
       else { ribbon(r.pts, r.w + 1.6, 0x8e6a52, -0.02, 'soil'); ribbon(r.pts, r.w, 0x55585a, 0.04, 'asphalt'); }   // laterite verge + asphalt
     });
 
@@ -432,7 +452,7 @@
       if (g.id === 'plaza-student-square') studentSquareBeds(g.poly);
       const z = TER ? 0.05 + (order[g.type] ?? 1) * 0.04 : 0.12 + (order[g.type] ?? 1) * 0.22;
       if (TER && /manicured_lawn|plaza_pavement/.test(g.type)) {   // laid over the slope, not a level sheet
-        const col = PLAZA_COLOR[g.id] || { manicured_lawn: 0xc2cfa6, plaza_pavement: 0xa59c88 }[g.type], tx = { manicured_lawn: 'grass', plaza_pavement: 'pavers' }[g.type];
+        const col = PLAZA_COLOR[g.id] || { manicured_lawn: 0xc2cfa6, plaza_pavement: 0xa59c88 }[g.type], tx = PLAZA_TEX[g.id] || { manicured_lawn: 'grass', plaza_pavement: 'pavers' }[g.type];
         drapePoly(g.poly, col, tx, g.type === 'plaza_pavement' ? 0.06 : 0.04);
         return;
       }
@@ -471,7 +491,7 @@
         return;
       }
       const col = PLAZA_COLOR[g.id] || { football_pitch: 0x5f7a40, manicured_lawn: 0xc2cfa6, running_track: 0x8a5446, plaza_pavement: 0xa59c88 }[g.type] || new T.Color(g.color).lerp(new T.Color(0x8a8a80), 0.6).offsetHSL(0, -0.15, 0);
-      const tx = { football_pitch: 'pitch', manicured_lawn: 'grass', running_track: 'track', plaza_pavement: 'pavers' }[g.type] || 'concrete';
+      const tx = PLAZA_TEX[g.id] || { football_pitch: 'pitch', manicured_lawn: 'grass', running_track: 'track', plaza_pavement: 'pavers' }[g.type] || 'concrete';
       flatPoly(g.poly, col, z, {}, tx);
     }
     // Student Square (photos): terracotta paving edged with low white raised beds of potted plants. The beds are drawn
@@ -487,11 +507,48 @@
           const p0 = [a[0] + ux * t + nx * 0.5, a[1] + uy * t + ny * 0.5], p1 = [p0[0] + ux * 3, p0[1] + uy * 3];
           const rect = [p0, p1, [p1[0] + nx * 0.8, p1[1] + ny * 0.8], [p0[0] + nx * 0.8, p0[1] + ny * 0.8]];
           const z0 = Math.max(groundH(p0[0], p0[1]), groundH(p1[0], p1[1])) + 0.04;
-          prism(rect, z0, z0 + 0.42, 0xe6e4dc, 'concrete');
+          prism(rect, z0, z0 + 0.42, 0x8f918d, 'laterite');                                  // grey stone-clad planter wall
           const q0 = [p0[0] + ux * 0.12 + nx * 0.12, p0[1] + uy * 0.12 + ny * 0.12], q1 = [p1[0] - ux * 0.12 + nx * 0.12, p1[1] - uy * 0.12 + ny * 0.12];
           prism([q0, q1, [q1[0] + nx * 0.56, q1[1] + ny * 0.56], [q0[0] + nx * 0.56, q0[1] + ny * 0.56]], z0 + 0.42, z0 + 0.5, 0x5f8a45, 'grass');   // planted top
+          for (let q = 0; q < 3; q++) { const f = (q + 0.5) / 3, px = (q0[0] + q1[0]) / 2 + (q1[0] - q0[0]) * (f - 0.5) + nx * 0.3, py = (q0[1] + q1[1]) / 2 + (q1[1] - q0[1]) * (f - 0.5) + ny * 0.3;   // potted red-leaved plants on top
+            const pl = new T.Mesh(new T.SphereGeometry(0.34, 8, 6), new T.MeshLambertMaterial({ color: q === 1 ? 0xa83a2c : 0x3f7a3a })); pl.scale.y = 0.8; pl.position.copy(V(px, py, z0 + 0.82)); target.add(pl); }
         }
       }
+    }
+    // a wall run along a polyline as one mesh: neat stone cladding on both faces and the top, following the ground (or the
+    // heights zf gives), with gaps wherever skip() says (gates and road crossings)
+    function wallRun(pts, closed, thick, zf, skip, color = 0xcfd2d3) {
+      const pos = [], uvs = [], nrm = [], n = closed ? pts.length : pts.length - 1;
+      const quad = (A, B, C, D, ua, ub, vA, vB, vC, vD, N) => {
+        for (let i = 0; i < 6; i++) nrm.push(N[0], N[1], N[2]);   // A,B: bottom/top at one end; C,D: bottom/top at the other
+        [A, B, D, A, D, C].forEach((p) => pos.push(p.x, p.y, p.z));
+        uvs.push(ua, vA, ua, vB, ub, vD, ua, vA, ub, vD, ub, vC);
+      };
+      const S = [];   // samples about every 1.5 m along the whole run
+      let run = 0;
+      for (let i = 0; i < n; i++) {
+        const a = pts[i], b = pts[(i + 1) % pts.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 1e-3) continue;
+        const m = Math.max(1, Math.round(L / 1.5));
+        for (let k = 0; k < m; k++) S.push({ x: a[0] + (b[0] - a[0]) * k / m, y: a[1] + (b[1] - a[1]) * k / m, u: run + L * k / m });
+        run += L;
+      }
+      if (!closed && n > 0) { const e = pts[pts.length - 1]; S.push({ x: e[0], y: e[1], u: run }); }
+      const cnt = S.length, last = closed ? cnt : cnt - 1;
+      S.forEach((p, i) => {   // mitred offset from the direction between the neighbouring samples, so adjoining pieces meet without gaps
+        const pr = S[closed ? (i + cnt - 1) % cnt : Math.max(0, i - 1)], nx2 = S[closed ? (i + 1) % cnt : Math.min(cnt - 1, i + 1)];
+        let dx = nx2.x - pr.x, dy = nx2.y - pr.y; const d = Math.hypot(dx, dy) || 1; dx /= d; dy /= d; p.ox = -dy * thick / 2; p.oy = dx * thick / 2; });
+      for (let i = 0; i < last; i++) {
+        const p = S[i], q = S[(i + 1) % cnt]; let u1 = q.u; if (closed && i === cnt - 1) u1 = run;
+        const dxs = q.x - p.x, dys = q.y - p.y, dl = Math.hypot(dxs, dys) || 1, dx = dxs / dl, dy = dys / dl;
+        if (skip && (skip(p.x, p.y) || skip(q.x, q.y) || skip((p.x + q.x) / 2, (p.y + q.y) / 2))) continue;
+        const [lo0, hi0] = zf(p.x, p.y), [lo1, hi1] = zf(q.x, q.y), P = (x, y, z) => V(x, y, z);
+        quad(P(p.x + p.ox, p.y + p.oy, lo0), P(p.x + p.ox, p.y + p.oy, hi0), P(q.x + q.ox, q.y + q.oy, lo1), P(q.x + q.ox, q.y + q.oy, hi1), p.u, u1, lo0, hi0, lo1, hi1, [-dy, 0, -dx]);
+        quad(P(p.x - p.ox, p.y - p.oy, lo0), P(p.x - p.ox, p.y - p.oy, hi0), P(q.x - q.ox, q.y - q.oy, lo1), P(q.x - q.ox, q.y - q.oy, hi1), p.u, u1, lo0, hi0, lo1, hi1, [dy, 0, dx]);
+        quad(P(p.x + p.ox, p.y + p.oy, hi0), P(p.x - p.ox, p.y - p.oy, hi0), P(q.x + q.ox, q.y + q.oy, hi1), P(q.x - q.ox, q.y - q.oy, hi1), p.u, u1, 0, thick, 0, thick, [0, 1, 0]);
+      }
+      if (!pos.length) return null;
+      const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uvs, 2)); g.setAttribute('normal', new T.Float32BufferAttribute(nrm, 3));
+      const m = new T.Mesh(g, mat(color, 'stonewall', { side: T.DoubleSide })); target.add(m); return m;
     }
     // chain-link fence: posts and a see-through mesh panel along a polygon
     function fence(poly, h) {
@@ -521,7 +578,7 @@
       for (let k = 0; k < tiers; k++) {
         const ri = r0 + k * dr, ro = r0 + (k + 1) * dr, h = 0.25 + (k + 1) * step;
         prism(sector(ri, ro, a0, a1), 0, h, 0x8fb070, 'grass');                                // grass terrace
-        prism(sector(ri, ri + 0.8, a0, a1), 0, h + 0.06, 0x80888a);                            // concrete step edge (grey in the photos)
+        prism(sector(ri, ri + 0.8, a0, a1), 0, h + 0.06, 0x555b5d);                            // dark charcoal concrete step edge (photos)
       }
       // stone aisles cutting through the terraces
       [-0.55, 0, 0.55].forEach((t) => {
@@ -532,18 +589,39 @@
           prism(sector(ri, ri + dr, a - w, a + w, 3), 0, h + 0.07, 0xa9a9a2);
         }
       });
+      prism(sector(r0 - 1.1, r0 - 0.15, a0, a1, 30), 0, 0.06, 0x23272a);                      // drain grille along the foot of the seating
       const topH = 0.25 + tiers * step;
       // the bowl is cut into the ground: the top terrace, its kerb and the side retaining walls finish flush with
       // the surrounding ground (A.sunken), so nothing stands up above ground level
       const lip = A.sunken ? 0.12 : 1.1;
       prism(sector(r1, r1 + 0.6, a0, a1, 36), 0, topH + lip, 0x8a8d8a);                           // top kerb
       prism(sector(r1 + 0.6, r1 + 2.2, a0, a1, 36), topH - 0.1, topH + 0.04, 0xd4ccbb);          // paved walk round the rim
-      [a0, a1].forEach((a) => { const w = 0.5 / r0; prism(sector(r0, r1 + 0.6, a - w, a + w, 2), 0, topH + lip, 0x7d817e); });  // retaining walls
+      [a0, a1].forEach((a) => { const w = 0.5 / r0; prism(sector(r0, r1 + 0.6, a - w, a + w, 2), -0.4, topH + lip, 0xcfd2d3, 'stonewall'); });  // retaining walls, stone-clad (photo)
+      {   // the compound wall round the back of the stage (photo): a curved dark stone wall as high as the bowl is deep, with the college crest, then a wire fence on top of the side walls
+        const wt = topH + lip, ring = []; for (let i = 0; i <= 40; i++) { const a = a1 + (a0 + 2 * Math.PI - a1) * i / 40; ring.push([A.x + Math.cos(a) * 8.9, A.y + Math.sin(a) * 8.9]); }
+        wallRun(ring, false, 0.7, () => [-0.5, wt + 0.6], null);
+        const crest = new T.Mesh(new T.CylinderGeometry(0.42, 0.42, 0.06, 16), new T.MeshStandardMaterial({ color: 0xc9a23a, roughness: 0.4, metalness: 0.6 }));
+        crest.rotation.x = Math.PI / 2; crest.position.copy(V(A.x + Math.cos(sd) * 8.58, A.y + Math.sin(sd) * 8.58, wt * 0.62)); crest.rotation.z = 0; crest.rotation.y = 0;
+        crest.lookAt(V(A.x, A.y, wt * 0.62)); crest.rotateX(Math.PI / 2); target.add(crest);
+        const netM = new T.MeshBasicMaterial({ color: 0x8b9095, transparent: true, opacity: 0.3, side: T.DoubleSide, depthWrite: false }), postM = mat(0x6f7478, 'metal');
+        [a0, a1].forEach((a) => { const p0 = [A.x + Math.cos(a) * r0, A.y + Math.sin(a) * r0], p1 = [A.x + Math.cos(a) * (r1 + 0.6), A.y + Math.sin(a) * (r1 + 0.6)], L = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]), fh = 1.2, z0f = wt;
+          for (let k = 0; k <= Math.round(L / 3); k++) { const t = k / Math.round(L / 3), pp = new T.Mesh(new T.CylinderGeometry(0.04, 0.04, fh, 6), postM); pp.position.copy(V(p0[0] + (p1[0] - p0[0]) * t, p0[1] + (p1[1] - p0[1]) * t, z0f + fh / 2)); target.add(pp); }
+          const net = new T.Mesh(new T.PlaneGeometry(L, fh), netM); net.position.copy(V((p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2, z0f + fh / 2)); net.rotation.y = Math.atan2(p1[1] - p0[1], p1[0] - p0[0]); target.add(net); });
+      }
       // stage: a half-round stone platform facing the seats
       const st = []; for (let i = 0; i <= 24; i++) { const a = sd - Math.PI / 2 + Math.PI * i / 24; st.push([A.x + Math.cos(a) * 6.5, A.y + Math.sin(a) * 6.5]); }
       prism(st.map(([x, y]) => [A.x + (x - A.x) * 1.15, A.y + (y - A.y) * 1.15]), -0.5, 0.6, 0xc9c5ba);
       labels.push({ id: 'josarena', name: 'Josarena Amphitheatre', short: 'Josarena', cat: 'grounds', x: A.x, y: A.y, z: (A.rim ?? 0) + 4 });
       target = group;
+    }
+
+    // ---- the compound wall round the campus: dark grey stone-clad wall along the traced boundary, open where a road or path
+    // runs through it (those are the gates). Wall height 1.9 m, as in the photographs of the gate and the road-side wall.
+    if (D.boundary && D.boundary.length > 2) {
+      const gates = D.roads.map((r) => ({ pts: r.pts, w: Math.max(r.w || 4, 3) }));
+      const nearRoad = (x, y) => gates.some((r) => r.pts.some((p, i) => { if (!i) return false; const a = r.pts[i - 1], dx = p[0] - a[0], dy = p[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1))); return Math.hypot(x - a[0] - dx * t, y - a[1] - dy * t) < r.w / 2 + 2.5; }));
+      target = group;
+      wallRun(D.boundary, true, 0.45, (x, y) => { const g = groundH(x, y); return [g - 0.5, g + 1.9]; }, nearRoad);
     }
 
     D.marks.forEach((mk) => ribbon(mk.pts, Math.max(0.1, (mk.w || 0.3) * 0.3), new T.Color(mk.color).lerp(new T.Color(0xb8b4a8), 0.45), 1.15));
@@ -692,6 +770,106 @@
       void lily;
       target = group;
     }
+
+    // ---- The Lassi Corner and the cafe beside it, from the photographs, placed where the team marked them on the map.
+    // Lassi Corner: a small single-storey kiosk clad in beige stone with a dark timber-slat roof, a black "THE LASSI CORNER"
+    // board with red lettering and a service window, a round red-brick planter at its corner and a corrugated-roofed
+    // seating bay on slim steel posts. Cafe: a low open-fronted pavilion under a dark-red corrugated roof with glass display
+    // cabinets, a green bin, red-brick paving with yellow guide strips, and teal umbrellas over tables on the forecourt and
+    // in the seating court beside it. Sizes come from the marked rectangles; the details are arranged from the photos.
+    const frameOf = (P) => {
+      const O = P[1], eu = [P[2][0] - O[0], P[2][1] - O[1]], ev = [P[0][0] - O[0], P[0][1] - O[1]];
+      const Lu = Math.hypot(eu[0], eu[1]), Lv = Math.hypot(ev[0], ev[1]), u = [eu[0] / Lu, eu[1] / Lu], v = [ev[0] / Lv, ev[1] / Lv];
+      const loc = (a, c) => [O[0] + u[0] * a + v[0] * c, O[1] + u[1] * a + v[1] * c];
+      return { O, Lu, Lv, u, v, loc, at: (a, c, z) => V(...loc(a, c), z), yaw: Math.atan2(u[0], -u[1]),
+        faceS: Math.atan2(-v[0], v[1]) * 180 / Math.PI, box: (a0, a1, c0, c1, z0, z1, color, tex) => prism([loc(a0, c0), loc(a1, c0), loc(a1, c1), loc(a0, c1)], z0, z1, color, tex) };
+    };
+    const umbMat = new T.MeshStandardMaterial({ color: 0x1f9a96, roughness: 0.85, side: T.DoubleSide });
+    const chairMat = new T.MeshLambertMaterial({ color: 0x141517 }), tableMat = new T.MeshStandardMaterial({ color: 0x23282b, roughness: 0.2, metalness: 0.3 });
+    // a pad that sits at the highest ground under the points, with the lower side built up to it
+    const padFor = (pts) => { const cb = Math.max(...pts.map((q) => groundH(q[0], q[1]))) + 0.04; return { cb, low: Math.min(...pts.map((q) => groundH(q[0], q[1]) - cb)) }; };
+    const sampleArea = (F, a0, a1, c0, c1) => { const pts = []; for (let i = 0; i <= 4; i++) for (let j = 0; j <= 4; j++) pts.push(F.loc(a0 + (a1 - a0) * i / 4, c0 + (c1 - c0) * j / 4)); return pts; };
+    function addTable(F, a, c, umbrella) {
+      const top = new T.Mesh(new T.BoxGeometry(0.95, 0.06, 0.95), tableMat); top.position.copy(F.at(a, c, 0.78)); top.rotation.y = F.yaw; target.add(top);
+      const leg = new T.Mesh(new T.BoxGeometry(0.08, 0.64, 0.08), chairMat); leg.position.copy(F.at(a, c, 0.45)); target.add(leg);
+      [[-0.78, 0], [0.78, 0], [0, -0.78], [0, 0.78]].forEach(([da, dc]) => {
+        const ch = new T.Group(); const seat = new T.Mesh(new T.BoxGeometry(0.42, 0.05, 0.42), chairMat); seat.position.y = 0.45; ch.add(seat);
+        const back = new T.Mesh(new T.BoxGeometry(0.42, 0.45, 0.04), chairMat); back.position.set(0, 0.7, -0.2); ch.add(back);
+        ch.position.copy(F.at(a + da, c + dc, 0.14)); { const wx = F.u[0] * -da + F.v[0] * -dc, wy = F.u[1] * -da + F.v[1] * -dc; ch.rotation.y = Math.atan2(wx, -wy); } target.add(ch);
+      });
+      if (umbrella) {
+        const pole = new T.Mesh(new T.CylinderGeometry(0.03, 0.03, 2.4, 6), new T.MeshLambertMaterial({ color: 0x555555 })); pole.position.copy(F.at(a, c, 1.35)); target.add(pole);
+        const can = new T.Mesh(new T.ConeGeometry(1.55, 0.55, 12, 1, true), umbMat); can.position.copy(F.at(a, c, 2.7)); target.add(can);
+      }
+    }
+    function drawLassiCorner(b, base, bk) {
+      void base; void bk;
+      const P = b.poly, F = frameOf(P), { Lu, Lv, box, at } = F;
+      const ext = [F.loc(-0.5, -1.2), F.loc(Lu + 0.5, -1.2), F.loc(Lu + 0.5, Lv + 3.3), F.loc(-0.5, Lv + 3.3)];     // footprint plus paving; the umbrella tables go on the open side away from the amphitheatre
+      const { cb, low } = padFor(sampleArea(F, -0.5, Lu + 0.5, -1.2, Lv + 3.3));
+      const saved = target; target = padGroup(cb);
+      const floor = prism(ext, low - 0.8, 0.14, 0xefe0d8, 'redpavers'); floor.userData.building = b.id; pickables.push(floor);
+      const k0 = 0.3, k1 = Math.min(4.4, Lu * 0.5), kc0 = 2.0, kc1 = Lv - 0.4;                       // kiosk, at the west end
+      const kiosk = box(k0, k1, kc0, kc1, 0.14, 3.7, 0xd9cdb2, 'laterite'); kiosk.userData.building = b.id; pickables.push(kiosk);
+      box(k0, k1, kc0, kc1, 0.14, 0.9, 0xb9ad98, 'laterite');
+      box(k0 - 0.6, k1 + 0.6, kc0 - 0.7, kc1 + 0.6, 3.7, 4.0, 0x7a4c33, 'plaster');                    // wide timber-slat roof
+      box(k0 - 0.5, k1 + 0.5, kc0 - 0.6, kc1 + 0.5, 4.0, 4.12, 0x6e4a36, 'plaster');
+      const wa = (k0 + k1) / 2;
+      box(wa - 1.5, wa + 1.5, kc0 - 0.06, kc0 + 0.02, 1.15, 3.0, 0x1b1f22);                            // service window, dark inside
+      box(wa - 1.7, wa + 1.7, kc0 - 0.12, kc0 - 0.02, 1.0, 1.15, 0xbdb3a0, 'laterite');                // counter ledge
+      box(wa - 1.7, wa + 1.7, kc0 - 0.1, kc0, 3.0, 3.1, 0x3a2a20);                                     // lintel
+      const SG = sign('THE LASSI CORNER', 3.6, 1.0, '#111214', '#e8394d', 0, 0, 3.45, F.faceS, 'bold'); SG.position.copy(at(wa, kc0 - 0.22, 3.45)); target.add(SG);
+      const pa = k1 + 1.4, pc = 1.2;                                                                    // round red-brick planter with a small tree
+      const pl = new T.Mesh(new T.CylinderGeometry(0.85, 0.95, 0.55, 18), mat(0x9a4a38, 'laterite')); pl.position.copy(at(pa, pc, 0.4)); target.add(pl);
+      const soil = new T.Mesh(new T.CylinderGeometry(0.7, 0.7, 0.06, 14), new T.MeshLambertMaterial({ color: 0x4b3a2a })); soil.position.copy(at(pa, pc, 0.7)); target.add(soil);
+      const trunk = new T.Mesh(new T.CylinderGeometry(0.07, 0.1, 1.3, 6), new T.MeshLambertMaterial({ color: 0x4a3a2b })); trunk.position.copy(at(pa, pc, 1.2)); target.add(trunk);
+      const tree = new T.Mesh(new T.SphereGeometry(0.7, 9, 7), new T.MeshLambertMaterial({ color: 0x3f6b36 })); tree.position.copy(at(pa, pc, 1.9)); target.add(tree);
+      const a0 = k1 + 0.9, a1 = Lu - 0.2, c0 = 2.4, c1 = Lv - 0.3, roofZ = 3.3;                         // covered seating bay: corrugated roof on steel posts
+      if (a1 - a0 > 2) {
+        box(a0, a1, c0, c1, roofZ, roofZ + 0.1, 0x9a7f63, 'metal');
+        [[a0, c0], [a1, c0], [a0, c1], [a1, c1]].forEach(([a, c]) => box(a - 0.06, a + 0.06, c - 0.06, c + 0.06, 0.14, roofZ, 0x4c5255));
+        addTable(F, (a0 + a1) / 2, (c0 + c1) / 2, false);
+      }
+      [[1.6, Lv + 1.6], [Lu - 1.8, Lv + 1.7]].forEach(([a, c]) => addTable(F, a, c, true));            // teal umbrellas
+      target = saved;
+      labels.push({ id: b.id, name: b.name, short: b.short, cat: b.cat, x: centroid(P)[0], y: centroid(P)[1], z: cb + 5.4 });
+    }
+    function drawCafe(b, base, bk) {
+      void base; void bk;
+      const P = b.poly, F = frameOf(P), { Lu, Lv, box, at } = F;
+      const CF = b.court ? frameOf(b.court) : null;
+      const ext = [F.loc(-0.4, -3.4), F.loc(Lu + 0.4, -3.4), F.loc(Lu + 0.4, Lv + 0.4), F.loc(-0.4, Lv + 0.4)];
+      const { cb, low } = padFor(sampleArea(F, -0.4, Lu + 0.4, -3.4, Lv + 0.4));
+      const saved = target; target = padGroup(cb);
+      const floor = prism(ext, low - 0.8, 0.12, 0xefe0d8, 'redpavers'); floor.userData.building = b.id; pickables.push(floor);
+      box(0.6, Lu - 0.6, 0.3, 0.5, 0.12, 0.14, 0xd9b13a);                                               // yellow guide strip
+      box(0.6, Lu - 0.6, 0.0, 0.15, 0.12, 0.14, 0xa8392e);
+      const bc = Lv - 1.2;                                                                               // back wall
+      const wall = box(0.6, Lu - 0.6, bc, bc + 0.35, 0.12, 3.15, 0xcfc5ad, 'plaster'); wall.userData.building = b.id; pickables.push(wall);
+      [0.6, Lu - 0.95].forEach((a) => box(a, a + 0.35, 1.5, bc + 0.35, 0.12, 3.15, 0xcfc5ad, 'plaster'));
+      box(0.9, Lu - 0.9, 1.9, 2.4, 0.12, 1.0, 0xcdbfa4, 'laterite');                                    // counter
+      box(0.8, Lu - 0.8, 1.8, 2.5, 1.0, 1.08, 0x3a312b);
+      const glassM = new T.MeshStandardMaterial({ color: 0xbfd6de, transparent: true, opacity: 0.5, roughness: 0.1, metalness: 0.2 });
+      const n = Math.max(2, Math.floor((Lu - 2) / 2.3)), w = (Lu - 2) / n;
+      for (let i = 0; i < n; i++) {
+        const a0 = 1 + i * w + 0.1, a1 = 1 + (i + 1) * w - 0.1;
+        const cab = new T.Mesh(new T.BoxGeometry(a1 - a0, 0.9, 0.6), glassM); cab.position.copy(at((a0 + a1) / 2, 2.15, 1.55)); cab.rotation.y = F.yaw; target.add(cab);
+        box(a0 + 0.1, a1 - 0.1, 1.95, 2.35, 1.35, 1.4, 0xd9a35f);
+      }
+      for (let a = 0.9; a <= Lu - 0.8; a += (Lu - 1.8) / 3) box(a - 0.06, a + 0.06, 1.5 - 0.06, 1.5 + 0.06, 0.12, 3.15, 0x4a4f52);   // front posts
+      hipRoof([F.loc(0.1, 1.0), F.loc(Lu - 0.1, 1.0), F.loc(Lu - 0.1, Lv - 0.4), F.loc(0.1, Lv - 0.4)], 3.15, 4.05, new T.Color(0x7d2f2a), 0.86, 0.5, 'metal');
+      const cs = sign('CAFE', 2.6, 0.62, '#3b2a22', '#f1e7d6', 0, 0, 2.6, F.faceS, 'bold'); cs.position.copy(at(Lu / 2, 1.45, 2.7)); target.add(cs);
+      const bin = new T.Mesh(new T.BoxGeometry(0.55, 0.95, 0.55), new T.MeshLambertMaterial({ color: 0x2f8a46 })); bin.position.copy(at(0.5, 0.7, 0.6)); bin.rotation.y = F.yaw; target.add(bin);
+      target = saved;
+      if (CF) {   // the seating court beside the cafe: red pavers with teal-umbrella tables
+        const cx = frameOf(b.court), { cb: cc, low: cl } = padFor(sampleArea(cx, 0, cx.Lu, 0, cx.Lv));
+        const sv = target; target = padGroup(cc);
+        prism(b.court, cl - 0.8, 0.12, 0xefe0d8, 'redpavers');
+        [[cx.Lu * 0.28, cx.Lv * 0.3], [cx.Lu * 0.72, cx.Lv * 0.3], [cx.Lu * 0.28, cx.Lv * 0.72], [cx.Lu * 0.72, cx.Lv * 0.72]].forEach(([a, c]) => addTable(cx, a, c, true));
+        target = sv;
+      }
+      labels.push({ id: b.id, name: b.name, short: b.short, cat: b.cat, x: centroid(P)[0], y: centroid(P)[1], z: cb + 5.4 });
+    }
     D.buildings.forEach((b) => {
       if (b.id === D.host && !opt.drawHost) return;   // Block 3 itself is drawn by app.js on the single-block page
       const blockId = (opt.blockOf || {})[b.id] || null;
@@ -699,6 +877,8 @@
       const base = Number.isFinite(b.base) ? b.base : 0;                 // the building's level pad on the terrain
       target = padGroup(base);
       const bk = ((b.id.length * 7919 + b.id.charCodeAt(b.id.length - 1) * 31) % 100) / 100;   // stable per-building variation
+      if (b.id === 'bldg-canteen') { drawLassiCorner(b, base, bk); target = group; return; }
+      if (b.id === 'bldg-cafe') { drawCafe(b, base, bk); target = group; return; }
       if (b.id === 'bldg-admin' && TER) {
         const r = drawAdmin(b, base, bk, blockId);
         labels.push({ id: b.id, name: b.name, short: b.short, cat: b.cat, x: centroid(b.poly)[0], y: centroid(b.poly)[1], z: base + r.top });
@@ -822,6 +1002,13 @@
           if (S && Math.hypot(x - S.sx, y - S.sy) < S.R + 1) return false; return true; };
         D.trees = D.trees.filter((t) => clear(t[0], t[1]));
       }
+    }
+    {   // nothing grows through the Lassi Corner, the cafe or its seating court
+      const zones = ['bldg-canteen', 'bldg-cafe'].map((id) => D.buildings.find((q) => q.id === id)).filter(Boolean).flatMap((q) => [{ P: q.poly, m: 4.5 }, q.court ? { P: q.court, m: 1.5 } : null]).filter(Boolean);
+      const inside = (x, y) => zones.some(({ P, m }) => { const O = P[1], eu = [P[2][0] - O[0], P[2][1] - O[1]], ev = [P[0][0] - O[0], P[0][1] - O[1]];
+        const Lu = Math.hypot(eu[0], eu[1]), Lv = Math.hypot(ev[0], ev[1]), dx = x - O[0], dy = y - O[1], a = (dx * eu[0] + dy * eu[1]) / Lu, c = (dx * ev[0] + dy * ev[1]) / Lv;
+        return a > -m && a < Lu + m && c > -m && c < Lv + m; });
+      D.trees = D.trees.filter((t) => !inside(t[0], t[1])); D.palms = (D.palms || []).filter((t) => !inside(t[0], t[1]));
     }
     if (D.trees.length) {
       const variants = [crownGeometry(1), crownGeometry(6), crownGeometry(8), crownGeometry(2, true)];
