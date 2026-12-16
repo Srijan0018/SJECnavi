@@ -72,6 +72,11 @@ window.NavGraph = (function () {
         const door = addNode({ id: `${rm.id}#door`, floor: F.code, fi, x: rm.door[0], y: rm.door[1], kind: 'door', ref: rm });
         link(centre.id, door.id, dist(centre, door), 'inside', rm.block);
         attach.push(door);
+        if (rm.door2) {   // a room with two entrances
+          const second = addNode({ id: `${rm.id}#door2`, floor: F.code, fi, x: rm.door2[0], y: rm.door2[1], kind: 'door', ref: rm });
+          link(centre.id, second.id, dist(centre, second), 'inside', rm.block);
+          attach.push(second);
+        }
         places.push({ id: rm.id, floor: F.code, fi, name: rm.name, no: rm.no || '', type: rm.type, verify: !!rm.verify, landmark: !!rm.landmark, dept: rm.dept || null, names: rm.names || null, block: rm.block || null, alt: rm.alt || '' });
       });
       B.connectors.filter((c) => servesFloor(c, F.code)).forEach((c) => {
@@ -279,7 +284,8 @@ window.NavGraph = (function () {
   function route(g, from, to, opts = {}) {
     if (!g.nodes.has(from) || !g.nodes.has(to)) return null;
     const destination = g.nodes.get(to);
-    const target = destination.kind === 'room' && g.nodes.has(`${to}#door`) ? `${to}#door` : to;
+    let target = destination.kind === 'room' && g.nodes.has(`${to}#door`) ? `${to}#door` : to;
+    const otherDoor = destination.kind === 'room' && g.nodes.has(`${to}#door2`) ? `${to}#door2` : null;
     const D = new Map([[from, 0]]), prev = new Map(), prevEdge = new Map();
     const endpointBlocks = new Set([from, target].map((id) => {
       const n = g.nodes.get(id);
@@ -291,6 +297,7 @@ window.NavGraph = (function () {
     while (pq.length) {
       const current = pop(pq), { distance: d, id: u } = current;
       if (d > D.get(u)) continue;
+      if (u === otherDoor) target = otherDoor;   // the second door turned out to be nearer
       if (u === target) break;
       for (const e of g.adj.get(u)) {
         if (opts.avoidStairs && e.kind === 'stairs') continue;

@@ -193,7 +193,7 @@
       }
       // rooms as low blocks
       const flat = new Set(B.flatTypes || ['lobby']);
-      const blocks = F.rooms.filter((rm) => !RM || !RM.has(rm)).map((rm) => ({ rects: [rm.rect, ...(rm.extra || [])], type: rm.type, id: rm.id, block: B.blocks ? (rm.block || '-') : undefined }))
+      const blocks = F.rooms.filter((rm) => !RM || !RM.has(rm)).map((rm) => ({ rects: [rm.rect, ...(rm.extra || [])], type: rm.type, id: rm.id, doors: rm.door2 ? [rm.door, rm.door2] : null, block: B.blocks ? (rm.block || '-') : undefined }))
         .concat(B.connectors.filter((c) => !c.floors || c.floors.indexOf(F.code) >= 0).map((c) => ({ rects: [c.rect], type: c.kind, id: `${c.id}@${F.code}`, block: B.blocks ? (c.block || '-') : undefined })));
       blocks.forEach((b) => {
         b.rects.forEach(([x, y, w, h]) => {
@@ -202,6 +202,10 @@
           const mesh = new THREE.Mesh(geo, mat(typeColor[b.type] || 0xcccccc, flat.has(b.type) ? 0.6 : 0.82, fi, 'room', b.block));
           mesh.position.set(x + w / 2 - CX, hgt / 2, -(y + h / 2 - CY));
           mesh.userData.placeId = b.id; grp.add(mesh);
+          if (b.doors) b.doors.forEach(([dx, dy]) => {   // show both entrances of a room that has two
+            const door = new THREE.Mesh(new THREE.BoxGeometry(1.5, hgt + 0.25, 0.16), mat(0x6e3a28, 1, fi, 'room', b.block));
+            door.position.set(dx - CX, (hgt + 0.25) / 2, -(dy + 0.1 - CY)); door.userData.placeId = b.id; grp.add(door);
+          });
           const e = new THREE.LineSegments(new THREE.EdgesGeometry(geo), lineMat(ink, fi, b.block));
           e.position.copy(mesh.position); grp.add(e);
         });
@@ -996,7 +1000,7 @@
     if (state.outside) return;
     const f = fidx(state.floor);
     const fl = B.floors[f];
-    const show = state.all ? [] : fl.rooms.filter((rm) => !B.blocks || (rm.type !== 'toilet' && rm.type !== 'staff' && (!state.focusBlock || rm.block === state.focusBlock))).map((rm) => ({ id: rm.id, name: rm.name, no: rm.no, x: rm.rect[0] + rm.rect[2] / 2, y: rm.rect[1] + rm.rect[3] / 2, fi: f }));
+    const show = state.all ? [] : fl.rooms.filter((rm) => !B.blocks || ((rm.type !== 'toilet' || rm.label) && rm.type !== 'staff' && (!state.focusBlock || rm.block === state.focusBlock))).map((rm) => ({ id: rm.id, name: rm.name, no: rm.no, x: rm.rect[0] + rm.rect[2] / 2, y: rm.labelY || rm.rect[1] + rm.rect[3] / 2, fi: f }));
     if (!state.all) B.connectors.filter((c) => c.kind === 'stairs' && (!c.floors || c.floors.indexOf(fl.code) >= 0) && !/Fire Exit/.test(c.name) && (!B.blocks || !state.focusBlock || c.block === state.focusBlock)).forEach((c) => show.push({ id: `${c.id}@${fl.code}`, name: c.name.replace(' Staircase', ' stairs'), x: c.rect[0] + c.rect[2] / 2, y: c.rect[1] + c.rect[3] / 2, fi: f }));
     // the lift doors themselves, where the lift front is modelled
     if (!state.all && (fl.finish || []).some((x) => x.kind === 'lifts' && x.block === state.focusBlock)) B.connectors.filter((c) => c.kind === 'lift' && c.block === state.focusBlock).forEach((c) => show.push({ id: `${c.id}@${fl.code}`, name: c.name, x: c.door[0] - 0.1, y: c.door[1], fi: f, up: 2.95 }));
@@ -1014,7 +1018,7 @@
       if (s.no) { const sm = document.createElement('small'); sm.textContent = s.no; d.appendChild(sm); }
       labelsEl.appendChild(d);
       const rm = roomById.get(s.id);
-      const prio = (s.id === toId ? 1e6 : 0) + (s.id === fromId ? 5e5 : 0) + (rm ? rm.rect[2] * rm.rect[3] : 10);
+      const prio = (s.id === toId ? 1e6 : 0) + (s.id === fromId ? 5e5 : 0) + (rm ? (rm.label ? 60 : 0) + rm.rect[2] * rm.rect[3] : 10);
       addLabelNode({ el: d, prio, must: s.id === toId || s.id === fromId }, V(s.x, s.y, s.fi, s.up || (s.id && s.id.includes('LOBBY') ? 0.4 : 1.4)));
     });
     labelNodes.sort((a, b) => b.prio - a.prio);

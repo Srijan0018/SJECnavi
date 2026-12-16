@@ -364,8 +364,8 @@ Object.keys(floorsG).forEach((code) => {
   const byBlock = {};
   floorsG[code].forEach((rm) => { if (BLOCK_NO[rm.block] && (rm.type === 'classroom' || rm.type === 'lab')) (byBlock[rm.block] = byBlock[rm.block] || []).push(rm); });
   Object.entries(byBlock).forEach(([bid, list]) => {
-    // Real door numbers are known on this floor (`no` in the plan data): do not mix made-up ones in with them.
-    if (floorsG[code].some((rm) => rm.block === bid && rm.no)) return;
+    // Real door numbers are known on this floor (`no`, or a room named by its number, in the plan data): do not mix made-up ones in with them.
+    if (floorsG[code].some((rm) => rm.block === bid && (rm.no || /^\d{4}$/.test(rm.name)))) return;
     const bk = blocks.find((b) => b.id === bid);
     const lab = (bk && bk.floorNames && bk.floorNames[code]) || (code === 'G' ? 'Ground Floor' : null);
     const fl = lab ? ({ 'Ground Floor': '0', 'Lower Ground Floor': '0', 'Upper Ground Floor': 'U', 'Mezzanine': 'M', 'First Floor': '1', 'Second Floor': '2', 'Third Floor': '3', 'Fourth Floor': '4', 'Fifth Floor': '5' }[lab] || code) : code;
@@ -384,7 +384,7 @@ const BUILDING = {
   name: 'SJEC Campus', campus: 'St Joseph Engineering College', FLOOR_HEIGHT: B3.FLOOR_HEIGHT || 3.6,
   center: [28.75, 20], interior: false, outdoorScene: true,
   walkwayPhrase: 'along the campus path',
-  types: { utility: { name: 'Service room', color: 0xc9c2b5 } },
+  types: { utility: { name: 'Service room', color: 0xc9c2b5 }, water: { name: 'Drinking water', color: 0x3fa7e0 } },
   floorSpoken: { G: 'the ground floor' },
   hints: { west: 'towards the west side', east: 'towards the east side', north: 'towards the north side', south: 'towards the south side' },
   defaults: { from: 'G-MAINGATE', to: null }, geo: gateGeo,
