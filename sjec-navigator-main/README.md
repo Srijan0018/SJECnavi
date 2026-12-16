@@ -13,10 +13,10 @@ web server (GitHub Pages works). Pick a start and destination, or tap a building
   have not been comprehensively field-verified.
 - Inside: Academic Block I (LG, UG, 1, 2), Administrative Block (LG, UG, 1), Academic Block II (G, Mezzanine, 1 to 5)
   and Academic Block III (G to 7). The other buildings have their entrance for now.
-- Academic Block III room partitions and labels are laid out per floor from the supplied architectural and
-  fire-escape plan photos in `data/block3.js`; floor 5 had no supplied plan, so its rooms remain explicitly
-  provisional and marked for confirmation. Room coordinates align to the existing campus-map grid and are
-  illustrative rather than a measured survey.
+- Academic Block III room layouts are in `data/block3.js`. The ground floor follows the fire-escape plan and door
+  boards, and floors 1-7 use names and numbers from a site check (December 2026). Rooms marked `verify: true` still
+  need confirming. Coordinates are illustrative rather than a measured survey. Rooms with a `look` are drawn by
+  `js/room-models.js`.
 - Rooms in AB-I, AB-II and the Admin Block were traced from the architect's drawings; names are as written on
   the drawings (`verify: true`), so check them on site and fix them in `tools/sjec_plans.json`.
 - Walking: the red directional arrow is the first-use default. "Choose Navigation Icon" also offers the

@@ -6,7 +6,7 @@ import { departments, initials, locate, offices, officeOf, prepare, search } fro
 
 const records = JSON.parse(readFileSync(new URL('../data/staff-directory.json', import.meta.url), 'utf8')).records;
 const people = prepare(records);
-const MAP = new Set(['G-C4', '1-NW', '1-NE', '2-E2', '2-NW', '3-NW', '3-NE', 'MECHCOMPLEX-ENT', 'AB4-ENT', 'CIVILSOUTH-ENT', '6-NW', '6-NE', '7-DEAN', '7-C2', '7-C3', 'ADMIN-ENT', 'ADMIN-1-10', 'ADMIN-1-07']);
+const MAP = new Set(['G-C4', '2-NE', '1-NW', '1-NE', '2-E2', '2-NW', '3-NW', '3-NE', 'MECHCOMPLEX-ENT', 'AB4-ENT', 'CIVILSOUTH-ENT', '6-NW', '6-NE', '7-DEAN', '7-C2', '7-C3', 'ADMIN-ENT', 'ADMIN-1-10', 'ADMIN-1-07']);
 const lookup = (id) => (MAP.has(id) ? { name: id, block: 'AB3', floor: '1' } : null);
 
 test('every staff record is prepared with a unique id and sensible groups', () => {

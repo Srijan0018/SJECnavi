@@ -13,27 +13,55 @@ const floorByCode = new Map(block.floors.map((floor) => [floor.code, floor]));
 const campusContext = { window: {} };
 vm.createContext(campusContext);
 vm.runInContext(readFileSync(new URL('../data/sjec_campus.js', import.meta.url), 'utf8'), campusContext);
-const campusFloor5 = campusContext.window.BUILDING.floors.find((floor) => floor.code === '5');
 
 test('Academic Block III plans contain distinct floor-specific rooms', () => {
   assert.deepEqual(Array.from(floorByCode.keys()), ['G', '1', '2', '3', '4', '5', '6', '7']);
 
   const expectedRooms = {
-    '1': ['Maths HOD', 'Maths Staff Room', 'Faculty Amenities', 'Sophia Chamber', 'Physics Research Center'],
-    '2': ['Physics HOD & Staff Room', 'Physics Research Center', 'Physics Lab', 'Maths Lab', 'Mathematics Faculty Cabin'],
-    '3': ['Mechanical HOD', 'Computer Aided Manufacturing Lab', 'Project Lab', 'CAD Lab'],
-    '4': ['Computer Integrated Manufacturing Lab', 'Mechanical Measurements & Metrology Lab', 'Design Lab', 'Industrial Automation & PLC Lab', 'Heat Transfer Lab'],
-    '6': ['ICBS HOD Office', 'Webinar Hall', 'DBA Lab', 'Artificial Intelligence Lab'],
-    '7': ['MBA Dean', 'Meeting Room', 'HR Faculty Room', 'Research Lab', 'Computer Lab', 'Sports Hall'],
+    '1': ['Maths HOD', 'Maths Staff Room', 'Faculty Amenities', 'Lab', '3106'],
+    '2': ['Physics HOD & Staff Room', 'Physics Faculty Cabin', 'Integrated Lab', 'Maths Lab', 'Mathematics Faculty Cabin'],
+    '3': ['Mechanical HOD', 'CAED Lab'],
+    '4': ['CS Faculty Cabins', 'Integrated Lab'],
+    '5': ['HOD Cabin', 'Faculty Cabin', 'Lab 1', 'Lab 2', 'Laboratory'],
+    '6': ['ICBS HOD Office', 'ICBS Faculty Cabin', 'Faculty Cabin', 'DBA Lab', 'Artificial Intelligence Lab'],
+    '7': ['MBA Dean', 'Meeting Room', 'HR Faculty Room', 'Research Lab', 'Computer Lab', 'Spoorthi Hall'],
   };
-
   Object.entries(expectedRooms).forEach(([code, names]) => {
     const rooms = floorByCode.get(code).rooms;
     names.forEach((name) => assert.ok(rooms.some((room) => room.name === name), `floor ${code} includes ${name}`));
   });
-  assert.ok(floorByCode.get('4').rooms.some((room) => room.name === 'Lecture Hall 01'));
-  assert.ok(floorByCode.get('6').rooms.filter((room) => room.name.startsWith('Tutorial Room')).length === 6);
-  assert.ok(floorByCode.get('7').rooms.some((room) => room.name === 'Faculty Cabin 01'));
+});
+
+test('upper-floor room numbers are unique, as given, and survive the campus build', () => {
+  const given = { 1: 7, 2: 6, 3: 8, 4: 5, 5: 6, 6: 9, 7: 6 };   // highest number running without a gap
+  Object.entries(given).forEach(([code, last]) => {
+    const rooms = campusContext.window.BUILDING.floors.find((floor) => floor.code === code).rooms.filter((room) => room.block === 'AB3');
+    const numbers = rooms.flatMap((room) => [room.name, room.no || ''].join(' ').match(/\b3\d{3}\b/g) || []);
+    assert.equal(new Set(numbers).size, numbers.length, `floor ${code} repeats a number`);
+    for (let n = 1; n <= last; n++) assert.ok(numbers.includes(`3${code}0${n}`), `3${code}0${n} exists`);
+    const planned = floorByCode.get(code).rooms.flatMap((room) => [room.name, room.no || ''].join(' ').match(/\b3\d{3}\b/g) || []);
+    assert.equal(numbers.length, planned.length, `floor ${code} shows no made-up numbers`);
+    assert.ok(rooms.every((room) => !/Provisional/.test(room.name)));
+  });
+});
+
+test('a room with two doors is entered by the nearer one', () => {
+  const graph = NavGraph.build(block);
+  assert.equal(NavGraph.route(graph, '5-LOBBY', '5-E1').path.at(-1).id, '5-E1#door');
+  assert.equal(NavGraph.route(graph, '5-BT', '5-E1').path.at(-1).id, '5-E1#door2');
+  assert.equal(NavGraph.route(graph, '5-E1', '5-BT').path.at(-1).id, '5-BT#door');
+});
+
+test('every floor has drinking water and both washrooms, in the right places', () => {
+  campusContext.window.BUILDING.floors.forEach((floor) => {
+    const rooms = floor.rooms.filter((room) => room.block === 'AB3');
+    const get = (name) => { const room = rooms.find((item) => item.name === name); assert.ok(room && room.label, `${name} on ${floor.code}`); return room; };
+    const water = get('Drinking Water').door;
+    assert.ok(water[0] > 20.09 && water[0] < 25 && water[1] > 33.7, 'in the corridor just before the north-west stairs');
+    assert.ok(get('Ladies Washroom').rect[1] >= 33.7, 'after the faculty rooms');
+    const lastRoom = Math.max(...rooms.filter((room) => /-C\d$/.test(room.id)).map((room) => room.rect[0] + room.rect[2]));
+    assert.ok(get('Boys Washroom').rect[0] >= lastRoom - 0.01, 'after the last south-side room');
+  });
 });
 
 test('Academic Block III rooms have unique ids, valid doors, and connected routes', () => {
@@ -56,14 +84,6 @@ test('Academic Block III rooms have unique ids, valid doors, and connected route
   assert.equal(NavGraph.route(graph, 'STA@G', '7-SPORTS')?.path.at(-1)?.id, '7-SPORTS#door');
 });
 
-test('the unpictured fifth-floor labels are explicitly provisional', () => {
-  const rooms = floorByCode.get('5').rooms;
-  assert.ok(rooms.length > 0);
-  assert.ok(rooms.every((room) => room.verify), 'all fifth-floor rooms are marked for confirmation');
-  assert.ok(rooms.some((room) => room.name === 'Provisional Laboratory'));
-  assert.ok(campusFloor5.rooms.some((room) => room.block === 'AB3' && room.name === 'Provisional Tutorial Room 01'));
-});
-
 test('the ground floor follows the fire-escape plan and the door boards', () => {
   const building = campusContext.window.BUILDING;
   const rooms = building.floors.find((floor) => floor.code === 'G').rooms.filter((room) => room.block === 'AB3');
@@ -76,7 +96,7 @@ test('the ground floor follows the fire-escape plan and the door boards', () => 
   const x = ['Melodium & Jam Room', 'Student Lounge', 'Applied Engineering (AECAL)', 'Chemistry HOD & Staff Room', 'Chemistry Research Center'].map((name) => byName(name).rect[0]);
   assert.ok(x.every((value, i) => i === 0 || value > x[i - 1]));
   // Army Wing first, then Naval & Air, then the ladies' washroom
-  assert.ok(byName('NCC Army Wing').rect[1] < byName('NCC Naval & Air Wing').rect[1] && byName('NCC Naval & Air Wing').rect[1] < byName("Girls' Toilet").rect[1]);
+  assert.ok(byName('NCC Army Wing').rect[1] < byName('NCC Naval & Air Wing').rect[1] && byName('NCC Naval & Air Wing').rect[1] < byName('Ladies Washroom').rect[1]);
   // no stairs on this floor where the plan shows the passage to AB-II, and that passage is the way there
   assert.equal(building.connectors.find((item) => item.id === 'STB').floors.includes('G'), false);
   vm.runInContext(readFileSync(new URL('../js/graph.js', import.meta.url), 'utf8'), campusContext);
