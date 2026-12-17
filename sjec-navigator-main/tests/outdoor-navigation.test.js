@@ -24,7 +24,8 @@ test('outdoor paths come from the OpenStreetMap ways, at their GPS positions', (
   // every OSM vertex near the campus is a vertex of the routing network (within rounding)
   const keys = new Set(walk.flatMap((seg) => [seg.a, seg.b]).map((p) => `${Math.round(p[0])},${Math.round(p[1])}`));
   let checked = 0, missing = 0;
-  osm.features.forEach((f) => f.geometry.coordinates.forEach(([lng, lat]) => {
+  // the outside road behind the Boys Hostel was taken off the map on purpose (tools/place_parking_area.js)
+  osm.features.filter((f) => String(f.properties.osm_id) !== '1376961165').forEach((f) => f.geometry.coordinates.forEach(([lng, lat]) => {
     const p = geoToLocal(lat, lng);
     if (Math.abs(p.x) > 300 || Math.abs(p.y) > 300) return;
     checked++;
@@ -112,4 +113,42 @@ test('open-air places are reached without huge detours (regression: statue 642 m
   // a route between two places inside the campus never leaves through the Main Gate road
   const r = NG.route(graph, 'G-JOSARENA', 'G-STUDENT-PARKING');
   assert.ok(!r.path.some((n) => n.id === 'G-MAINGATE#door' || n.id === 'G-MAINGATE'));
+});
+
+test('the amphitheatre is reached past the Chapel and Bethania and the route ends on its curved arc', () => {
+  const amphi = graph.nodes.get('G-JOSARENA');
+  for (const from of ['G-MAINGATE', '7-C4', 'G-SQUARE', 'CANTEEN-ENT', 'ADMIN-1-10']) {
+    const path = NG.route(graph, from, 'G-JOSARENA').path;
+    const end = path[path.length - 1], before = path.filter((n) => Math.hypot(n.x - end.x, n.y - end.y) > 1).pop();
+    assert.ok(Math.hypot(end.x - amphi.x, end.y - amphi.y) < 0.1, `${from}: ends at the arc`);
+    assert.ok(Math.abs(before.x + 26.07) < 0.1 && Math.abs(before.y - 133.81) < 0.1, `${from}: comes in from the road beside Bethania`);
+  }
+  const fromGate = NG.route(graph, 'G-MAINGATE', 'G-JOSARENA').path;
+  assert.ok(fromGate.some((n) => Math.abs(n.x + 28.95) < 0.1 && Math.abs(n.y - 126.13) < 0.1), 'the Main Gate route passes between the Chapel and Bethania');
+});
+
+test('north-east corner: Parking, Substation and the road between them; no Maintenance Depot, yard or outside road', () => {
+  const OD = context.window.SJEC_OUTDOOR, G = B.floors.find((f) => f.code === 'G');
+  // removed on purpose
+  assert.ok(!OD.buildings.some((b) => b.id === 'bldg-depot') && !OD.grounds.some((g) => g.id === 'parking-depot'));
+  assert.ok(!B.blocks.some((b) => b.id === 'DEPOT') && !G.rooms.some((r) => /^DEPOT/.test(r.id)));
+  assert.ok(!OD.roads.some((r) => r.osm === '1376961165') && !G.corridors.some((c) => c.osm === '1376961165'), 'the road behind the Boys Hostel is gone');
+  // "Student Parking" is now plain "Parking", on the grey car park, at the end of the new road
+  const lot = OD.grounds.find((g) => g.id === 'parking-north').poly, parking = G.rooms.find((r) => r.id === 'G-STUDENT-PARKING');
+  assert.equal(parking.name, 'Parking');
+  const inside = (p, poly) => poly.reduce((c, a, i) => { const b = poly[(i + 1) % poly.length]; return (a[1] > p[1]) !== (b[1] > p[1]) && p[0] < (b[0] - a[0]) * (p[1] - a[1]) / (b[1] - a[1]) + a[0] ? !c : c; }, false);
+  assert.ok(inside(parking.door, lot), 'the Parking is on the car park');
+  for (const from of ['G-MAINGATE', '7-C4', 'CHAPEL-ENT', 'G-JOSARENA']) {
+    const r = NG.route(graph, from, 'G-STUDENT-PARKING'), end = r.path[r.path.length - 1];
+    assert.ok(r && NG.unmappedWalk(r) === 0, `${from} reaches the Parking on mapped roads`);
+    assert.ok(Math.hypot(end.x - parking.door[0], end.y - parking.door[1]) < 0.1);
+    assert.ok(r.path.some((n) => Math.abs(n.x + 7.84) < 0.1 && Math.abs(n.y - 174.1) < 0.1), `${from}: comes down the new road from the end of the Bethania road`);
+  }
+  // the Substation stands north-south, one corner on the car park's slanted edge, and keeps its size
+  const sub = OD.buildings.find((b) => b.id === 'bldg-substation').poly, xs = sub.map((p) => p[0]), ys = sub.map((p) => p[1]);
+  assert.ok(Math.abs((Math.max(...xs) - Math.min(...xs)) - 17.2) < 0.1 && Math.abs((Math.max(...ys) - Math.min(...ys)) - 43.4) < 0.1);
+  const corner = [Math.max(...xs), Math.max(...ys)], A = lot[4], C = lot[5];
+  const dist = Math.abs((C[0] - A[0]) * (A[1] - corner[1]) - (A[0] - corner[0]) * (C[1] - A[1])) / Math.hypot(C[0] - A[0], C[1] - A[1]);
+  assert.ok(dist < 0.1, 'its south-west corner touches the car park edge');
+  assert.ok(!sub.some((p) => inside(p, lot)), 'and it does not overlap the car park');
 });

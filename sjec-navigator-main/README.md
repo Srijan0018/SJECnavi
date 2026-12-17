@@ -136,7 +136,8 @@ Indoor interior rollout (provisional)
   remain future work.
 
 Rebuild after changing data:  `python tools/build_sjec_outdoor.py`  then  `npm run build:campus-data`
-(the first needs `pip install shapely`).
+(the first needs `pip install shapely`), followed by `node tools/place_parking_area.js` and
+`node tools/place_amphi_path.js` to reapply the campus-specific parking and amphitheatre routes.
 To re-trace the plans: put the Admin/AB-I plans PDF as `tools/plans/admin_ab1_plans.pdf` and the AB-II one as `tools/plans/ab2_plans.pdf`, then `cd tools/plans && python build_blocks.py`
 (needs `pdftotext`/`pdftoppm`, `pip install opencv-python shapely`) (it rewrites `tools/sjec_plans.json`).
 
@@ -146,7 +147,7 @@ To re-trace the plans: put the Admin/AB-I plans PDF as `tools/plans/admin_ab1_pl
 - Traced from Esri World Imagery (georeferenced, about 0.5 m per pixel; `tools/sjec/traced_esri.json` keeps the
   pixel and lon/lat coordinates): the canteen building near the highway (the Punjab National Bank branch's
   official location falls inside it, so the bank and the stationery shop are now places inside that building,
-  not separate blocks), car parks (by the canteen, the north car park, the maintenance depot yard, the AB-I
+  not separate blocks), car parks (by the canteen, the north car park and the AB-I
   forecourt), the AB-II / AB-IV and AB-II / AB-III link blocks, the lab sheds east of AB-IV, the shed by the
   canteen car park, the sports ground outline, the AB-I basketball court and the Josarena amphitheatre
   (stage just north-east of the chapel, seats facing east).

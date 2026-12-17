@@ -933,7 +933,7 @@
       B.floors[0].rooms.filter((r) => !r.block).forEach((r) => {
         const parking = r.id === 'G-STUDENT-PARKING';
         pills.push({
-          html: parking ? '<b>P</b>Student Parking' : r.name,
+          html: parking ? `<b>P</b>${r.name}` : r.name,
           x: r.rect[0] + r.rect[2] / 2,
           y: r.rect[1] + r.rect[3] / 2,
           z: r.id === 'G-JOSARENA' ? 5 : 1.5,
