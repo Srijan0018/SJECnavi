@@ -206,7 +206,11 @@
 
   function update(force, back) {
     const stop = route.stops[T.stage];
-    if (!back && stop && T.d >= stop.d) { T.d = stop.d; T.holding = stop; }
+    if (!back && stop && T.d >= stop.d) {
+      T.d = stop.d;
+      if (stop.kind === 'bridge') T.stage++;   // level passage into the next block: nothing to wait for
+      else T.holding = stop;
+    }
     if (!back && !stop && T.d >= route.total - 0.8) {
       T.d = route.total;
       if (!T.arrived) { T.arrived = true; try { navigator.vibrate && navigator.vibrate([120, 80, 120]); } catch (e) { /* ignore */ } }

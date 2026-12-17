@@ -1012,8 +1012,14 @@
       const ic = s.icon || (s.id && byId.get(s.id) && window.Interior ? window.Interior.iconFor(roomById.get(s.id) || {}) : '');
       d.textContent = (ic ? ic + ' ' : '') + s.name;
       if (s.no) { const sm = document.createElement('small'); sm.textContent = s.no; d.appendChild(sm); }
-      labelsEl.appendChild(d);
       const rm = roomById.get(s.id);
+      if (rm && rm.target) {
+        // A bridge/waypoint sign: its 3D hitbox can sit far from where the text floats at an oblique
+        // angle, so make the text itself tappable too, going straight to the real room it names.
+        d.classList.add('tapsign');
+        d.onclick = (e) => { e.stopPropagation(); const p = byId.get(s.id); if (p) selectPlace(p); };
+      }
+      labelsEl.appendChild(d);
       const prio = (s.id === toId ? 1e6 : 0) + (s.id === fromId ? 5e5 : 0) + (rm ? (rm.label ? 60 : 0) + rm.rect[2] * rm.rect[3] : 10);
       addLabelNode({ el: d, prio, must: s.id === toId || s.id === fromId }, V(s.x, s.y, s.fi, s.up || (s.id && s.id.includes('LOBBY') ? 0.4 : 1.4)));
     });
@@ -1222,7 +1228,11 @@
       if (B.blocks && !indoorStart) {
         // Cross-building trips stay in a campus context so both buildings and the connecting walkway remain visible.
         const end = state.res.path[state.res.path.length - 1];
-        if (CAMPUS_OD && spansCampusRoute()) {
+        const bridged = state.res.path.some((n) => n.kind === 'bridge') && !state.res.path.some((n) => n.zone === 'walkway');
+        if (CAMPUS_OD && bridged) {   // indoors all the way, through the passage between two blocks: begin on the first floor of the trip
+          state.outside = false; state.all = false; state.floor = startNode.floor;
+          state.focusBlock = (startNode.ref && startNode.ref.block) || startNode.zone || null; state.focusPoint = [startNode.x, startNode.y];
+        } else if (CAMPUS_OD && spansCampusRoute()) {
           state.outside = true; state.all = false; state.focusBlock = null; state.focusPoint = null;
         } else if (spansCampusRoute()) {
           state.all = true;
@@ -1300,10 +1310,10 @@
     const walk = NG.totalWalk(state.res);
     const P = state.res.path;
     let floorsMoved = 0, usedLift = null, usedStairs = null;
-    for (let i = 1; i < P.length; i++) if (P[i].floor !== P[i - 1].floor) { floorsMoved++; if (P[i].kind === 'lift') usedLift = P[i].ref.name; else usedStairs = P[i].ref.name; }
+    for (let i = 1; i < P.length; i++) if (P[i].floor !== P[i - 1].floor && P[i].kind !== 'bridge') { floorsMoved++; if (P[i].kind === 'lift') usedLift = P[i].ref.name; else usedStairs = P[i].ref.name; }
     const secs = walk / 1.2 + (usedLift ? 40 + floorsMoved * 4 : 0) + (usedStairs ? floorsMoved * 15 : 0);
     $('sumMetres').textContent = `${Math.round(walk)} m`;
-    const via = usedLift ? `via ${usedLift}` : usedStairs ? `via the ${usedStairs.toLowerCase()}` : 'same floor';
+    const via = usedLift ? `via ${usedLift}` : usedStairs ? `via the ${usedStairs.toLowerCase()}` : P.some((n) => n.kind === 'bridge') ? 'via the passage between the blocks' : 'same floor';
     const offMap = NG.unmappedWalk ? NG.unmappedWalk(state.res) : 0;
     const mapNote = B.outdoorScene
       ? (offMap >= 1 ? ` · ${Math.round(offMap)} m of this route is not on the map (marked in the directions)` : ' · paths from OpenStreetMap; entrances not surveyed')
@@ -1418,6 +1428,23 @@
     if (window.QRCode) new QRCode(q.querySelector('.code'), { text: qrUrl(p), width: 184, height: 184, correctLevel: QRCode.CorrectLevel.M });
     $('placeCard').hidden = false;
   }
+  function selectPlace(p) {
+    // A bridge waypoint sign (e.g. "To Kalam Auditorium (AB-II)") just names the real room on the far
+    // side; opening it should jump to and show that room itself, not a card for the sign.
+    const sign = p;
+    if (p.target) p = byId.get(p.target) || p;
+    if (sign.target && p !== sign && B.blocks) {
+      // Jump the view to the real room's own block & floor, so opening the sign actually shows that
+      // place — its own 3D model, same as when you browse to it directly — not just a text card.
+      state.focusBlock = p.block || state.focusBlock;
+      state.focusPoint = null; state.outside = false; state.all = false;
+      if (p.floor) state.floor = p.floor;
+      refreshView(true);
+    }
+    if (B.blocks && CAMPUS_OD) { showPlaceCard(p); return; }   // tap a room: choose "Go here" or "I'm here"
+    if (!state.from) fromBox.set(p); else toBox.set(p);
+    compute();
+  }
   const hideCard = () => { $('placeCard').hidden = true; cardPlace = null; };
   $('pcClose').onclick = hideCard;
   $('pcTo').onclick = () => { if (cardPlace) { toBox.set(cardPlace); hideCard(); compute(); } };
@@ -1524,9 +1551,7 @@
     while (owner && !owner.userData.placeId) owner = owner.parent;
     const p = owner && byId.get(owner.userData.placeId);
     if (!p) return;
-    if (B.blocks && CAMPUS_OD) { showPlaceCard(p); return; }   // tap a room: choose "Go here" or "I'm here"
-    if (!state.from) fromBox.set(p); else toBox.set(p);
-    compute();
+    selectPlace(p);
   });
 
   // ---------- phone: directions panel slides in from the left ----------
