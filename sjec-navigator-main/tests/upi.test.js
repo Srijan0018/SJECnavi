@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   clearOrder, deviceKind, fixedPricePaise, isOrderCode, loadOrder, makeOrderCode, normalisePhone, normaliseReference,
-  priceCart, rupees, saveOrder, upiLinks, upiQuery, upiUrl, billHtml, billNumber,
+  priceCart, rupees, saveOrder, upiLinks, upiQuery, upiUrl, billHtml, billNumber, archiveOrder, loadHistory, removeFromHistory,
 } from '../js/upi.js';
 
 const memory = () => { const data = new Map(); return { getItem: (k) => data.get(k) ?? null, setItem: (k, v) => data.set(k, String(v)), removeItem: (k) => data.delete(k) }; };
@@ -89,4 +89,19 @@ test('the bill lists the order, shows the amount and the transaction ID, and esc
   assert.ok(html.includes('SJB-20261217-K7M2QX') && html.includes('₹92') && html.includes('412345678901') && html.includes('Set Dosa'));
   assert.ok(html.includes('09:05 pm') || html.includes('9:05 pm'));
   assert.ok(!html.includes('<b>Asha</b>') && html.includes('&lt;b&gt;Asha&lt;/b&gt;'));
+});
+
+test('an earlier order moves to the history, so ordering again is never blocked', () => {
+  const storage = memory();
+  const make = (code, step) => ({ code, step, createdAt: Date.now(), amountPaise: 4000, lines: [{ name: 'Tea', quantity: 1, unitPaise: 4000, linePaise: 4000 }] });
+  archiveOrder(make('SJ-AAAAAA', 'pay'), storage);
+  assert.deepEqual(loadHistory(storage), [], 'an unpaid order is not kept');
+  archiveOrder(make('SJ-BBBBBB', 'submitted'), storage);
+  archiveOrder(make('SJ-CCCCCC', 'paid'), storage);
+  archiveOrder(make('SJ-BBBBBB', 'paid'), storage);
+  assert.deepEqual(loadHistory(storage).map((o) => o.code), ['SJ-BBBBBB', 'SJ-CCCCCC'], 'newest first, no duplicates');
+  removeFromHistory('SJ-BBBBBB', storage);
+  assert.deepEqual(loadHistory(storage).map((o) => o.code), ['SJ-CCCCCC']);
+  for (let i = 0; i < 12; i++) archiveOrder(make(`SJ-${'DEFGHJKLMNPQ'[i].repeat(6)}`, 'paid'), storage);
+  assert.equal(loadHistory(storage).length, 8, 'at most 8 are kept');
 });

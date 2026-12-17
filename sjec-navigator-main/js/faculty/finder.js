@@ -8,7 +8,7 @@
  *   navigateTo(id)  -> open the map with that place as destination, starting from the user's GPS position when available
  */
 import { make, icon, screenBar, pills, avatar, openSheet } from '../screens/ui.js';
-import { prepare, search, departments, offices, locate } from './directory.js';
+import { prepare, search, departments, offices, posts, locate } from './directory.js';
 
 const MAX_SHOWN = 40;
 
@@ -18,7 +18,7 @@ export function mountFinder(view, { onBack, loadDirectory, loadProfiles = async 
   const bar = screenBar({ title: 'Faculty & Staff', sub: 'Find who you need and where to meet them', onBack });
   root.append(bar);
 
-  const state = { query: '', scope: 'all', department: '', office: '' };
+  const state = { query: '', scope: 'all', department: '', office: '', post: '' };
   let people = [];
   let profiles = {};
 
@@ -40,17 +40,35 @@ export function mountFinder(view, { onBack, loadDirectory, loadProfiles = async 
   const scopes = pills([
     { value: 'all', label: 'Everyone' }, { value: 'leaders', label: 'Deans & HODs' },
     { value: 'teaching', label: 'Faculty' }, { value: 'support', label: 'Offices & staff' },
-  ], { value: 'all', label: 'Who to show', onChange: (value) => { state.scope = value; if (value !== 'teaching') state.department = ''; if (value !== 'support') state.office = ''; render(); } });
+  ], { value: 'all', label: 'Who to show', onChange: (value) => { state.scope = value; if (value === 'support') state.department = ''; if (value !== 'support') state.office = ''; render(); } });
+
+  // filters: by department and by post (Dean, HOD, Professor, Lab staff, ...). They combine with the search and the pills above.
+  const filters = make('div', 'fx-filters');
+  const picker = (label, key) => {
+    const wrap = make('label', 'fx-pick');
+    wrap.append(make('span', '', label));
+    const select = make('select');
+    select.setAttribute('aria-label', `Filter by ${label.toLowerCase()}`);
+    select.addEventListener('change', () => { state[key] = select.value; render(); });
+    wrap.append(select);
+    filters.append(wrap);
+    return select;
+  };
+  const deptSelect = picker('Department', 'department');
+  const postSelect = picker('Post', 'post');
+  const fillSelect = (select, all, items) => {
+    select.replaceChildren(...[{ name: '', text: all }, ...items.map((i) => ({ name: i.name, text: `${i.name} (${i.count})` }))].map((o) => { const op = make('option', '', o.text); op.value = o.name; return op; }));
+  };
 
   const note = make('p', 'fx-note');
   const body = make('div', 'fx-body');
-  root.append(box, scopes.element, note, body);
+  root.append(box, scopes.element, filters, note, body);
 
   input.addEventListener('input', () => { state.query = input.value.trim(); clear.hidden = !input.value; render(); });
   clear.addEventListener('click', () => { input.value = ''; state.query = ''; clear.hidden = true; input.focus(); render(); });
 
   /* ---------- rendering ---------- */
-  const browsing = () => !state.query && !state.department && !state.office && state.scope === 'all';
+  const browsing = () => !state.query && !state.department && !state.office && !state.post && state.scope === 'all';
 
   function setFilter(kind, name) {
     state.department = kind === 'department' ? name : '';
@@ -132,7 +150,7 @@ export function mountFinder(view, { onBack, loadDirectory, loadProfiles = async 
     const shown = found.slice(0, MAX_SHOWN);
     const head = make('div', 'fx-results-head');
     head.append(make('span', 'fx-count', found.length === 1 ? '1 match' : `${found.length} matches`));
-    [['department', state.department], ['office', state.office]].filter(([, name]) => name).forEach(([kind, name]) => {
+    [['department', state.department], ['office', state.office], ['post', state.post]].filter(([, name]) => name).forEach(([kind, name]) => {
       const pill = make('button', 'fx-filter');
       pill.type = 'button';
       pill.append(make('span', '', name), icon('x'));
@@ -148,7 +166,7 @@ export function mountFinder(view, { onBack, loadDirectory, loadProfiles = async 
       empty.append(make('b', '', 'No one matches that'), make('p', '', 'Try just a surname, a department such as "civil", or a role such as "accounts" or "dean".'));
       const reset = make('button', 'scr-btn ghost', 'Clear search and filters');
       reset.type = 'button';
-      reset.addEventListener('click', () => { input.value = ''; Object.assign(state, { query: '', scope: 'all', department: '', office: '' }); clear.hidden = true; scopes.set('all'); render(); });
+      reset.addEventListener('click', () => { input.value = ''; Object.assign(state, { query: '', scope: 'all', department: '', office: '', post: '' }); clear.hidden = true; scopes.set('all'); render(); });
       empty.append(reset);
       body.append(empty);
     } else if (found.length > shown.length) {
@@ -156,7 +174,10 @@ export function mountFinder(view, { onBack, loadDirectory, loadProfiles = async 
     }
   }
 
-  function render() { if (browsing()) renderBrowse(); else renderResults(); }
+  function render() {
+    deptSelect.value = state.department; postSelect.value = state.post;
+    if (browsing()) renderBrowse(); else renderResults();
+  }
 
   /* ---------- person detail ---------- */
   function showPerson(person) {
@@ -251,6 +272,8 @@ export function mountFinder(view, { onBack, loadDirectory, loadProfiles = async 
     try {
       const directory = await loadDirectory();
       people = prepare(directory.data);
+      fillSelect(deptSelect, 'All departments', departments(people));
+      fillSelect(postSelect, 'All posts', posts(people));
       loadProfiles().then((found) => { profiles = found || {}; }).catch(() => {});
       const date = directory.retrievedAt ? new Date(directory.retrievedAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
       note.textContent = directory.source === 'database'

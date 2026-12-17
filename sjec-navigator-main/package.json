@@ -22,8 +22,5 @@
   },
   "engines": {
     "node": ">=20.19.0"
-  },
-  "dependencies": {
-    "sjec-navigator-main-(3)": "file:.."
   }
 }

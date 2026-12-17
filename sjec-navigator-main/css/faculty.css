@@ -79,3 +79,8 @@
 .fx-spot .scr-btn { width: 100%; }
 @media (min-width: 720px) { .fx-spot { grid-template-columns: 1fr auto; align-items: center; } .fx-spot .scr-btn { width: auto; } }
 @media (prefers-reduced-motion: reduce) { .fx *, .fx-d-head, .fx-spot { animation: none !important; transition: none !important; } }
+.fx-filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.fx-pick { display: grid; gap: 4px; min-width: 0; font-size: 12px; font-weight: 700; color: var(--ink-2, #475569); }
+.fx-pick select { width: 100%; min-height: 44px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--rule, #d6dbe4); background: #fff; color: var(--ink, #0f172a); font: inherit; font-size: 14px; font-weight: 600; }
+.fx-pick select:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
+@media (max-width: 420px) { .fx-filters { grid-template-columns: minmax(0, 1fr); } }

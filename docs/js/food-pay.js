@@ -10,7 +10,7 @@
 import { UPI } from '../data/payment-config.js';
 import {
   clearOrder, deviceKind, loadOrder, makeOrderCode, normalisePhone, normaliseReference, priceCart, rupees, saveOrder,
-  billDate, billHtml, billNumber, upiLinks, upiQuery, upiUrl,
+  archiveOrder, billDate, billHtml, billNumber, loadHistory, removeFromHistory, upiLinks, upiQuery, upiUrl,
 } from './upi.js';
 
 const STATIC_QR = new URL('../assets/payment/upi-qr.png', import.meta.url).href;
@@ -98,6 +98,7 @@ export function createPayment({ make, rpc, hasBackend, onChange, clearCart }) {
           }
         }
         if (!code) code = makeOrderCode();
+        archiveOrder(loadOrder());   // a previous submitted / paid order moves to "Earlier orders"; ordering again is never blocked
         saveOrder({
           code, server, step: 'pay', createdAt: Date.now(), amountPaise,
           outletId, outletName: cartItems[0][1].outletName, name: customerName, phone: customerPhone, lines: priced.lines,
@@ -131,16 +132,34 @@ export function createPayment({ make, rpc, hasBackend, onChange, clearCart }) {
       title.textContent = `Pay ${rupees(order.amountPaise)} to confirm`;
       const query = upiQuery({ vpa: UPI.vpa, payeeName: UPI.payeeName, amountPaise: order.amountPaise, code: order.code, notePrefix: UPI.notePrefix });
       panel.append(receiptRows(order));
-      panel.append(make('h5', '', device.mobile ? 'Choose how to pay' : 'Scan with any UPI app on your phone'));
+      panel.append(make('h5', '', 'Choose how to pay'));
 
-      if (device.mobile) {
+      {
         const apps = make('div', 'upi-apps');
+        const fallback = make('p', 'upi-note upi-note-warn', '');
+        fallback.hidden = true; fallback.setAttribute('role', 'status');
         upiLinks(query, { ios: device.ios, android: device.android }).forEach((app) => {
           const link = make('a', `upi-app upi-app-${app.id}`, app.label);
           link.href = app.href;
           link.rel = 'noopener';
+          // The payment app opens in front of this page. If the page is still in front a moment later, nothing opened
+          // (a laptop, or the app is not installed), so point to the QR code instead of leaving the tap silent.
+          link.addEventListener('click', () => {
+            fallback.hidden = true;
+            setTimeout(() => {
+              if (document.visibilityState === 'visible' && document.hasFocus()) {
+                fallback.textContent = device.mobile
+                  ? `${app.label} did not open. Try “Other UPI apps”, or show the QR code below and scan it from any UPI app.`
+                  : `${app.label} cannot open on a computer. Scan the QR code below with any UPI app on your phone.`;
+                fallback.hidden = false;
+                const qr = panel.querySelector('.upi-qr-box'); if (qr && qr.hidden) panel.querySelector('.upi-qr-toggle')?.click();
+              }
+            }, 1800);
+          });
           apps.append(link);
         });
+        apps.append(fallback);
+        fallback.style.gridColumn = '1 / -1';
         panel.append(apps, make('p', 'upi-note', 'Your app opens with the amount and order code filled in. Pay, then come back here and enter the transaction ID. If an app does not open (for example it is not installed), try “Other UPI apps” or scan the QR code from another phone.'));
       }
       const qrWrap = make('div', 'upi-qr');
@@ -243,6 +262,10 @@ export function createPayment({ make, rpc, hasBackend, onChange, clearCart }) {
       status.setAttribute('role', 'status');
       panel.append(status, receiptRows(order), receipt());
       panel.append(make('p', 'upi-note', 'Your order is not confirmed until the outlet sees your payment.'));
+      const another = make('button', 'btn primary', 'Order something else');
+      another.type = 'button';
+      another.addEventListener('click', () => { archiveOrder(order); clearOrder(); onChange(); });
+      panel.append(another);
       if (order.server) {
         const check = make('button', 'btn', 'Check status now');
         check.type = 'button';
@@ -277,12 +300,31 @@ export function createPayment({ make, rpc, hasBackend, onChange, clearCart }) {
       status.setAttribute('role', 'alert');
       panel.append(status, receipt());
     }
-    const again = make('button', 'btn primary', step === 'paid' ? 'Done' : 'Start a new order');
+    const again = make('button', 'btn primary', step === 'paid' ? 'Order something else' : 'Start a new order');
     again.type = 'button';
-    again.addEventListener('click', () => { clearOrder(); onChange(); });
+    again.addEventListener('click', () => { archiveOrder(order); clearOrder(); onChange(); });
     panel.append(again);
     return panel;
   }
 
-  return { checkoutForm, orderPanel, currentOrder };
+  /* ---------- earlier orders: still reachable (bill, status) after starting a new one ---------- */
+  function historyPanel() {
+    const list = loadHistory();
+    if (!list.length) return null;
+    const box = make('section', 'upi-history');
+    box.append(make('h5', '', 'Earlier orders'));
+    list.forEach((o) => {
+      const row = make('div', 'upi-history-row');
+      const status = o.step === 'paid' ? 'Paid' : o.step === 'failed' ? 'Not verified' : 'Waiting for the outlet';
+      row.append(make('span', 'upi-history-main', `${o.code} · ${rupees(o.amountPaise)} · ${status}`));
+      const open = make('button', 'btn small', 'Open');
+      open.type = 'button';
+      open.addEventListener('click', () => { removeFromHistory(o.code); archiveOrder(loadOrder()); saveOrder(o); onChange(); });
+      row.append(open);
+      box.append(row);
+    });
+    return box;
+  }
+
+  return { checkoutForm, orderPanel, historyPanel, currentOrder };
 }

@@ -81,3 +81,24 @@ test('a per-person cabin overrides the department guess', () => {
     assert.equal(found.spots[0].place, '6-NW');
   } finally { delete personSpots[person.name]; }
 });
+
+test('people can be filtered by post, alone or with a department', async () => {
+  const { prepare, search, posts, postsOf } = await import('../js/faculty/directory.js');
+  assert.deepEqual(postsOf('Professor & HOD'), ['Head of Department', 'Professor']);
+  assert.deepEqual(postsOf('Associate Professor, HOD'), ['Head of Department', 'Associate Professor']);
+  assert.deepEqual(postsOf('Assistant Professor Grade II'), ['Assistant Professor']);
+  assert.deepEqual(postsOf('AssistantProfessor'), ['Assistant Professor']);
+  assert.deepEqual(postsOf('Professor & Dean - Student Wellfare'), ['Dean', 'Professor']);
+  assert.deepEqual(postsOf('Lab Technician - Idea Lab'), ['Lab staff']);
+  assert.deepEqual(postsOf('Jr Asst Clerk'), ['Office & clerical']);
+  assert.deepEqual(postsOf('Driver cum Attender'), ['Drivers & transport']);
+  const people = prepare([
+    { name: 'A One', designation: 'Professor & HOD', department: 'Civil', category: 'teaching' },
+    { name: 'B Two', designation: 'Assistant Professor', department: 'Civil', category: 'teaching' },
+    { name: 'C Three', designation: 'Assistant Professor', department: 'Mechanical', category: 'teaching' },
+    { name: 'D Four', designation: 'Lab Instructor', department: 'Civil', category: 'support' },
+  ]);
+  assert.deepEqual(search(people, { post: 'Head of Department' }).map((p) => p.name), ['A One']);
+  assert.deepEqual(search(people, { post: 'Assistant Professor', department: 'Civil' }).map((p) => p.name), ['B Two']);
+  assert.deepEqual(posts(people).map((p) => p.name), ['Head of Department', 'Professor', 'Assistant Professor', 'Lab staff']);
+});
