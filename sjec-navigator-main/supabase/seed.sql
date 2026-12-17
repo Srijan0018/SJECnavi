@@ -20,12 +20,7 @@ insert into public.menu_sections (id, outlet_id, name, sort_order) values
   ('section-2-9', 'outlet-2', 'Burger', 9),
   ('section-2-10', 'outlet-2', 'Extras', 10),
   ('section-2-11', 'outlet-2', 'Veg Fried', 11),
-  ('section-2-12', 'outlet-2', 'Chicken Fried', 12),
-  ('section-2-13', 'outlet-2', 'More Lassi (not on the menu board)', 13),
-  ('section-2-14', 'outlet-2', 'More Shakes, Coffee & Coolers (not on the menu board)', 14),
-  ('section-2-15', 'outlet-2', 'More Snacks & Maggi (not on the menu board)', 15),
-  ('section-2-16', 'outlet-2', 'More Sandwiches, Burgers & Wraps (not on the menu board)', 16),
-  ('section-2-17', 'outlet-2', 'More: Pasta, French Toast & Combos (not on the menu board)', 17)
+  ('section-2-12', 'outlet-2', 'Chicken Fried', 12)
 on conflict (id) do update set
   outlet_id = excluded.outlet_id, name = excluded.name, sort_order = excluded.sort_order;
 
@@ -107,31 +102,7 @@ insert into public.menu_items (
   ('menu-2-12-1', 'outlet-2', 'section-2-12', 'Chicken Cheese Pops', '₹70', null, true, false, true, 1, 'User-provided estimated price; confirm with the outlet before enabling checkout.'),
   ('menu-2-12-2', 'outlet-2', 'section-2-12', 'Chicken Fingers (6)', '₹80', null, true, false, true, 2, 'User-provided estimated price; confirm with the outlet before enabling checkout.'),
   ('menu-2-12-3', 'outlet-2', 'section-2-12', 'Pops Fingers (CPF)', '₹110', null, true, false, true, 3, 'User-provided estimated price; confirm with the outlet before enabling checkout.'),
-  ('menu-2-12-4', 'outlet-2', 'section-2-12', 'Sausages (5)', '₹100', null, true, false, true, 4, 'User-provided estimated price; confirm with the outlet before enabling checkout.'),
-  ('menu-2-13-1', 'outlet-2', 'section-2-13', 'Sweet Lassi / Salt Lassi', '₹40 / ₹60', null, true, false, true, 1, 'User-provided estimated price; confirm with the outlet before enabling checkout.'),
-  ('menu-2-13-2', 'outlet-2', 'section-2-13', 'Banana / Strawberry / Blueberry Lassi', '₹50 / ₹70', null, true, false, true, 2, 'User-provided estimated price; confirm with the outlet before enabling checkout.'),
-  ('menu-2-13-3', 'outlet-2', 'section-2-13', 'Roohafza / Paan / Kesar Pista Lassi', '₹50 / ₹70', null, true, false, true, 3, 'User-provided estimated price; confirm with the outlet before enabling checkout.'),
-  ('menu-2-13-4', 'outlet-2', 'section-2-13', 'Mango Mint Lassi (Seasonal)', '₹60 / ₹80', null, true, false, true, 4, 'User-provided estimated price; confirm with the outlet before enabling checkout.'),
-  ('menu-2-13-5', 'outlet-2', 'section-2-13', 'Fruit Lassi', '₹65 / ₹85', null, true, false, true, 5, 'User-provided estimated price; confirm with the outlet before enabling checkout.'),
-  ('menu-2-13-6', 'outlet-2', 'section-2-13', 'Dry Fruit / Kesar Badam Lassi', '₹70 / ₹90', null, true, false, true, 6, 'User-provided estimated price; confirm with the outlet before enabling checkout.'),
-  ('menu-2-13-7', 'outlet-2', 'section-2-13', 'Lassi with Ice Cream (Vanilla / Strawberry / Paan / Fig & Honey)', '₹90–₹130', null, true, false, true, 7, 'User-provided estimated price; confirm with the outlet before enabling checkout.'),
-  ('menu-2-14-1', 'outlet-2', 'section-2-14', 'Rose Milk / Bornvita Shake / Chikku Shake', '₹75–₹90', null, true, false, true, 1, 'User-provided estimated price; confirm with the outlet before enabling checkout.'),
-  ('menu-2-14-2', 'outlet-2', 'section-2-14', 'KitKat / Belgium Dark Chocolate Shake', '₹80–₹100', null, true, false, true, 2, 'User-provided estimated price; confirm with the outlet before enabling checkout.'),
-  ('menu-2-14-3', 'outlet-2', 'section-2-14', 'Banana Dates Shake / Dry Fruit Shake', '₹105–₹120', null, true, false, true, 3, 'User-provided estimated price; confirm with the outlet before enabling checkout.'),
-  ('menu-2-14-4', 'outlet-2', 'section-2-14', 'Mud Coffee / Coffee with Ice Cream', '₹80–₹110', null, true, false, true, 4, 'User-provided estimated price; confirm with the outlet before enabling checkout.'),
-  ('menu-2-14-5', 'outlet-2', 'section-2-14', 'Mint Lime Crusher / Lychee Cooler / Guava Soda', '₹75', null, true, false, true, 5, 'User-provided estimated price; confirm with the outlet before enabling checkout.'),
-  ('menu-2-14-6', 'outlet-2', 'section-2-14', 'Blue Curacao / Virgin Mojito / Fresh Fruit Juices', '₹60–₹85', null, true, false, true, 6, 'User-provided estimated price; confirm with the outlet before enabling checkout.'),
-  ('menu-2-15-1', 'outlet-2', 'section-2-15', 'Cheese Fries', '₹60–₹75', null, true, false, true, 1, 'User-provided estimated price; confirm with the outlet before enabling checkout.'),
-  ('menu-2-15-2', 'outlet-2', 'section-2-15', 'Veg Sticks / Crispy Veg Pops', '₹90–₹100', null, true, false, true, 2, 'User-provided estimated price; confirm with the outlet before enabling checkout.'),
-  ('menu-2-15-3', 'outlet-2', 'section-2-15', 'Veg Nuggets / Chicken Nuggets / Chicken Popcorn', '₹80–₹115', null, true, false, true, 3, 'User-provided estimated price; confirm with the outlet before enabling checkout.'),
-  ('menu-2-15-4', 'outlet-2', 'section-2-15', 'Veg Maggi / Peri Peri Maggi / Cheese Maggi', '₹70–₹90', null, true, false, true, 4, 'User-provided estimated price; confirm with the outlet before enabling checkout.'),
-  ('menu-2-15-5', 'outlet-2', 'section-2-15', 'Egg Maggi / Chicken Maggi', '₹85–₹105', null, true, false, true, 5, 'User-provided estimated price; confirm with the outlet before enabling checkout.'),
-  ('menu-2-16-1', 'outlet-2', 'section-2-16', 'Toasts, Corn & Club Sandwiches', '₹60–₹110', null, true, false, true, 1, 'User-provided estimated price; confirm with the outlet before enabling checkout.'),
-  ('menu-2-16-2', 'outlet-2', 'section-2-16', 'Aloo / Paneer / Mushroom Burgers', '₹50–₹100', null, true, false, true, 2, 'User-provided estimated price; confirm with the outlet before enabling checkout.'),
-  ('menu-2-16-3', 'outlet-2', 'section-2-16', 'Paneer Wrap & Quesadillas', '₹80–₹120', null, true, false, true, 3, 'User-provided estimated price; confirm with the outlet before enabling checkout.'),
-  ('menu-2-17-1', 'outlet-2', 'section-2-17', 'Pasta & Fettuccine Selections', '₹90–₹140', null, true, false, true, 1, 'User-provided estimated price; confirm with the outlet before enabling checkout.'),
-  ('menu-2-17-2', 'outlet-2', 'section-2-17', 'French Toast (Classic, Masala, Nutella)', '₹79–₹99', null, true, false, true, 2, 'User-provided estimated price; confirm with the outlet before enabling checkout.'),
-  ('menu-2-17-3', 'outlet-2', 'section-2-17', 'Value Combos (Lemonade/Juice with Samosa or Sandwich)', '₹79–₹99', null, true, false, true, 3, 'User-provided estimated price; confirm with the outlet before enabling checkout.')
+  ('menu-2-12-4', 'outlet-2', 'section-2-12', 'Sausages (5)', '₹100', null, true, false, true, 4, 'User-provided estimated price; confirm with the outlet before enabling checkout.')
 on conflict (id) do update set
   outlet_id = excluded.outlet_id,
   section_id = excluded.section_id,

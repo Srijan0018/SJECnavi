@@ -15,12 +15,8 @@ const FOOD_PHOTO_ALT = {
   chilli_chicken: 'Chilli chicken with mint mojitos',
   chicken_kebab: 'Chicken tangdi kebab',
   mango_lassi: 'Glasses of mango lassi',
-  sweet_lassi: 'Glass of sweet lassi',
-  roohafza_lassi: 'Sweet lassi with roohafza',
   lassi_variety: 'Five varieties of lassi',
   strawberry_lassi: 'Strawberry lassi',
-  dry_fruit_lassi: 'Dry fruit lassi',
-  lassi_icecream: 'Mango lassi ice cream',
   banana_milkshake: 'Banana milkshake',
   chocolate_milkshake: 'Chocolate milkshake',
   iced_coffee: 'Glass of iced coffee',
@@ -28,11 +24,8 @@ const FOOD_PHOTO_ALT = {
   fries: 'French fries',
   burger_fries: 'Burger served with French fries',
   nuggets: 'Chicken-style nuggets',
-  maggi: 'Indian Maggi noodles',
   grilled_sandwich: 'Grilled cheese sandwich with tomato soup',
   wrap: 'Chicken and avocado wrap',
-  pasta: 'Plate of red sauce pasta',
-  french_toast: 'French toast with fruit and syrup',
   samosa: 'Indian samosa snack',
 };
 
@@ -93,8 +86,8 @@ const foodMenuData = [
         onBoard: true,
         items: [
           ['Mango Lassi', '₹70', 'mango_lassi'],
-          ['Black Currant Lassi', '₹70', 'mango_lassi'],
-          ['Butterscotch Lassi', '₹70', 'mango_lassi'],
+          ['Black Currant Lassi', '₹70', 'strawberry_lassi'],
+          ['Butterscotch Lassi', '₹70', 'lassi_variety'],
         ],
       },
       {
@@ -106,7 +99,7 @@ const foodMenuData = [
           ['Oreo Milk Shake', '₹60', 'banana_milkshake'],
           ['Strawberry Milk Shake', '₹60', 'banana_milkshake'],
           ['Black Currant Milk Shake', '₹60', 'banana_milkshake'],
-          ['Chocolate Milk Shake', '₹70', 'banana_milkshake'],
+          ['Chocolate Milk Shake', '₹70', 'chocolate_milkshake'],
         ],
       },
       {
@@ -208,55 +201,6 @@ const foodMenuData = [
           ['Chicken Fingers (6)', '₹80', 'nuggets'],
           ['Pops Fingers (CPF)', '₹110', 'nuggets'],
           ['Sausages (5)', '₹100', 'nuggets'],
-        ],
-      },
-      {
-        title: 'More Lassi (not on the menu board)',
-        items: [
-          ['Sweet Lassi / Salt Lassi', '₹40 / ₹60', 'sweet_lassi'],
-          ['Banana / Strawberry / Blueberry Lassi', '₹50 / ₹70', 'lassi_variety'],
-          ['Roohafza / Paan / Kesar Pista Lassi', '₹50 / ₹70', 'roohafza_lassi'],
-          ['Mango Mint Lassi (Seasonal)', '₹60 / ₹80', 'mango_lassi'],
-          ['Fruit Lassi', '₹65 / ₹85', 'strawberry_lassi'],
-          ['Dry Fruit / Kesar Badam Lassi', '₹70 / ₹90', 'dry_fruit_lassi'],
-          ['Lassi with Ice Cream (Vanilla / Strawberry / Paan / Fig & Honey)', '₹90–₹130', 'lassi_icecream'],
-        ],
-      },
-      {
-        title: 'More Shakes, Coffee & Coolers (not on the menu board)',
-        items: [
-          ['Rose Milk / Bornvita Shake / Chikku Shake', '₹75–₹90', 'banana_milkshake'],
-          ['KitKat / Belgium Dark Chocolate Shake', '₹80–₹100', 'chocolate_milkshake'],
-          ['Banana Dates Shake / Dry Fruit Shake', '₹105–₹120', 'banana_milkshake'],
-          ['Mud Coffee / Coffee with Ice Cream', '₹80–₹110', 'iced_coffee'],
-          ['Mint Lime Crusher / Lychee Cooler / Guava Soda', '₹75', 'mojito'],
-          ['Blue Curacao / Virgin Mojito / Fresh Fruit Juices', '₹60–₹85', 'mojito'],
-        ],
-      },
-      {
-        title: 'More Snacks & Maggi (not on the menu board)',
-        items: [
-          ['Cheese Fries', '₹60–₹75', 'fries'],
-          ['Veg Sticks / Crispy Veg Pops', '₹90–₹100', 'burger_fries'],
-          ['Veg Nuggets / Chicken Nuggets / Chicken Popcorn', '₹80–₹115', 'nuggets'],
-          ['Veg Maggi / Peri Peri Maggi / Cheese Maggi', '₹70–₹90', 'maggi'],
-          ['Egg Maggi / Chicken Maggi', '₹85–₹105', 'maggi'],
-        ],
-      },
-      {
-        title: 'More Sandwiches, Burgers & Wraps (not on the menu board)',
-        items: [
-          ['Toasts, Corn & Club Sandwiches', '₹60–₹110', 'grilled_sandwich'],
-          ['Aloo / Paneer / Mushroom Burgers', '₹50–₹100', 'burger_fries'],
-          ['Paneer Wrap & Quesadillas', '₹80–₹120', 'wrap'],
-        ],
-      },
-      {
-        title: 'More: Pasta, French Toast & Combos (not on the menu board)',
-        items: [
-          ['Pasta & Fettuccine Selections', '₹90–₹140', 'pasta'],
-          ['French Toast (Classic, Masala, Nutella)', '₹79–₹99', 'french_toast'],
-          ['Value Combos (Lemonade/Juice with Samosa or Sandwich)', '₹79–₹99', 'samosa'],
         ],
       },
     ],
