@@ -1526,8 +1526,11 @@
     if (!hit) return;
     let owner = hit.object;
     while (owner && !owner.userData.placeId) owner = owner.parent;
-    const p = owner && byId.get(owner.userData.placeId);
+    let p = owner && byId.get(owner.userData.placeId);
     if (!p) return;
+    // A bridge waypoint sign (e.g. "To Kalam Auditorium (AB-II)") just names the real room on the far
+    // side; tapping it should open/route to that room itself, not a card for the sign.
+    if (p.target) p = byId.get(p.target) || p;
     if (B.blocks && CAMPUS_OD) { showPlaceCard(p); return; }   // tap a room: choose "Go here" or "I'm here"
     if (!state.from) fromBox.set(p); else toBox.set(p);
     compute();

@@ -204,7 +204,9 @@ PASSAGES.forEach(({ ab3, ab2, stated }) => {
   corrBy[ab2].push({ a: [Number.isFinite(inner) ? inner : PASSAGE.door, PASSAGE.turn], b: at2, zone: 'AB2' });
   // `~` in the id keeps these waypoint signs out of name search (see findRoom in js/voice.js), so searching
   // "Kalam Auditorium" always lands on the real hall (AB2-6-01), never on this sign that merely names it.
-  floorsG[ab3].push({ id: `${ab3}-TO-AB2~`, name: hall ? `To ${hall.name} (AB-II)` : `To AB-II, ${floorOf2}`, alt: 'passage academic block 2', type: 'lobby', block: 'AB3', rect: [17.9, 46, 2.1, 3], door: [PASSAGE.x, 47.5], ...mark });
+  // `target` lets tapping this sign on the map resolve straight through to the real hall (see the click
+  // handler in js/app.js), instead of opening a place card for the sign itself.
+  floorsG[ab3].push({ id: `${ab3}-TO-AB2~`, name: hall ? `To ${hall.name} (AB-II)` : `To AB-II, ${floorOf2}`, alt: 'passage academic block 2', type: 'lobby', block: 'AB3', rect: [17.9, 46, 2.1, 3], door: [PASSAGE.x, 47.5], ...(hall ? { target: hall.id } : {}), ...mark });
   floorsG[ab2].push({ id: `AB2-${ab2}-TO-AB3~`, name: `To AB-III, Floor ${ab3}`, alt: 'passage academic block 3', type: 'lobby', block: 'AB2', rect: [13.5, 54.2, 1.9, 2], door: [14.4, PASSAGE.turn], ...mark });
   // The two ends are kept 20 cm apart: one floor code (say 5) holds AB-III's 5th and AB-II's 4th floor, which are not level.
   bridges.push({ id: `BR${ab3}`, name: 'passage between AB-III and AB-II', kind: 'bridge', ends: [{ floor: ab3, block: 'AB3', at }, { floor: ab2, block: 'AB2', at: at2 }] });

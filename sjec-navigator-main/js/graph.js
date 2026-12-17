@@ -77,7 +77,7 @@ window.NavGraph = (function () {
           link(centre.id, second.id, dist(centre, second), 'inside', rm.block);
           attach.push(second);
         }
-        places.push({ id: rm.id, floor: F.code, fi, name: rm.name, no: rm.no || '', type: rm.type, verify: !!rm.verify, landmark: !!rm.landmark, dept: rm.dept || null, names: rm.names || null, block: rm.block || null, alt: rm.alt || '' });
+        places.push({ id: rm.id, floor: F.code, fi, name: rm.name, no: rm.no || '', type: rm.type, verify: !!rm.verify, landmark: !!rm.landmark, dept: rm.dept || null, names: rm.names || null, block: rm.block || null, alt: rm.alt || '', target: rm.target || null });
       });
       B.connectors.filter((c) => servesFloor(c, F.code)).forEach((c) => {
         const n = addNode({ id: `${c.id}@${F.code}`, floor: F.code, fi, x: c.door[0], y: c.door[1], kind: c.kind, ref: c });
