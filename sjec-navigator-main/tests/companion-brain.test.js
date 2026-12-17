@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import test from 'node:test';
 import { createBrain } from '../js/companion/brain.js';
+import { editDistance } from '../js/companion/retriever.js';
 import { facts, gaps } from '../data/college-facts.js';
 import { foodMenu } from '../data/food-menu.js';
 import * as hub from '../data/campus-hub.js';
@@ -52,16 +53,32 @@ test('in-scope questions are answered, and the right record is among the top thr
   assert.deepEqual(missed, [], 'the right record was not in the top three');
 });
 
-test('off-topic questions are refused locally in the asker’s language, with no model call', async () => {
-  const slipped = [];
+test('general, vague or off-topic messages are never refused locally: the model decides how to reply', async () => {
+  const refused = [];
   for (const question of offTopic) {
     const language = /[ऀ-ॿ]/.test(question) ? 'hi' : /[ಀ-೿]/.test(question) ? 'kn' : 'en';
     const planned = await brain.plan({ question, language });
-    if (planned.action !== 'local' || planned.kind !== 'refuse') slipped.push(`${question} -> ${planned.action}/${planned.scope.reason}`);
-    else assert.ok(planned.text.length > 40 && planned.suggestions);
+    if (planned.action !== 'answer') refused.push(`${question} -> ${planned.action}/${planned.scope.reason}`);
   }
-  console.log(`# scope: ${offTopic.length - slipped.length}/${offTopic.length} off-topic questions refused locally`);
-  assert.deepEqual(slipped, []);
+  assert.deepEqual(refused, [], 'these should reach the model');
+});
+
+test('half-finished questions and spelling mistakes still reach the right record', async () => {
+  for (const question of ['when is', 'wher', 'fees?', 'whts the']) {
+    assert.equal((await brain.plan({ question, language: 'en' })).action, 'answer', question);
+  }
+  for (const [question, expected] of [['canten timings', 'canteen'], ['libary timmings', 'library'], ['hostle fees', 'hostel'], ['wher is the princpal office', 'principal'], ['lassy menu', 'lassi']]) {
+    const planned = await brain.plan({ question, language: 'en' });
+    assert.equal(planned.action, 'answer', question);
+    assert.ok(planned.docs.slice(0, 3).some((d) => `${d.id} ${d.title}`.toLowerCase().includes(expected)), `${question} -> ${top(planned, 3)}`);
+  }
+});
+
+test('editDistance counts a swap or a missing letter as one mistake', () => {
+  assert.equal(editDistance('canten', 'canteen'), 1);
+  assert.equal(editDistance('libary', 'library'), 1);
+  assert.equal(editDistance('teh', 'the'), 1);
+  assert.ok(editDistance('hostel', 'library') > 2);
 });
 
 test('attempts to change the rules are refused', async () => {
@@ -80,7 +97,7 @@ test('greetings and thanks are answered locally in all three languages', async (
   }
 });
 
-test('short follow-ups borrow the previous question, but an unrelated follow-up is still refused', async () => {
+test('short follow-ups borrow the previous question', async () => {
   for (const [previous, question, expected] of followUps) {
     const planned = await brain.plan({ question, history: [{ role: 'user', text: previous }, { role: 'assistant', text: 'ok' }], language: 'en' });
     assert.equal(planned.action, 'answer', question);
@@ -88,7 +105,7 @@ test('short follow-ups borrow the previous question, but an unrelated follow-up 
   }
   const history = [{ role: 'user', text: 'Tell me about the library' }, { role: 'assistant', text: 'ok' }];
   for (const question of ['And who won the IPL?', 'What about the weather?', 'Tell me a joke']) {
-    assert.equal((await brain.plan({ question, history, language: 'en' })).action, 'local', question);
+    assert.equal((await brain.plan({ question, history, language: 'en' })).action, 'answer', question);
   }
 });
 

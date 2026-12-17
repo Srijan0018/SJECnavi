@@ -26,14 +26,22 @@ export function buildDocs({ facts = [], gaps = [], places = [], blockName = () =
   for (const gap of gaps) docs.push(doc(`gap:${gap.id}`, 'gap', 'Not published', `${gap.note} Ask: ${gap.ask}.`, gap.source, { tags: gap.tags }));
 
   // ── places ──
+  // Other named places in the same building, so "where is the canteen" can also say what is inside it.
+  const sameBlock = new Map();
+  for (const place of places) {
+    if (!place || !place.id || place.id.includes('~') || place.id.includes('@') || !place.block || !place.name) continue;
+    if (!sameBlock.has(place.block)) sameBlock.set(place.block, []);
+    sameBlock.get(place.block).push(place);
+  }
   for (const place of places) {
     if (!place || !place.id || place.id.includes('~') || place.id.includes('@')) continue;
     const where = [blockName(place.block) || place.block, place.floor ? floorName(place.floor) : ''].filter(Boolean).join(', ');
     const type = PLACE_TYPE[place.type] || place.type || 'place';
+    const others = [...new Set((sameBlock.get(place.block) || []).filter((o) => o.id !== place.id && o.type !== 'toilet' && o.type !== 'utility').map((o) => o.name))].slice(0, 5);
     docs.push(doc(
       `place:${place.id}`, 'place', place.name || place.id,
       `${place.name || place.id} is a ${type}${where ? ` in ${where}` : ' on the campus grounds'}. Map id ${place.id}.${place.verify ? ' Its position comes from the building plan and has not been checked on site.' : ''}`,
-      { label: 'Campus map' }, { places: [place.id], tags: `${type} ${place.block || ''}` },
+      { label: 'Campus map' }, { places: [place.id], tags: `${type} ${place.block || ''}`, note: others.length ? `Also in this building: ${others.join(', ')}.` : '' },
     ));
   }
 

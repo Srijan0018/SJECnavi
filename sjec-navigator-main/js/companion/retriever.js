@@ -127,6 +127,23 @@ export function conceptsFor(word) {
   return [...found];
 }
 
+/** Edit distance with swaps counted as one mistake ("teh" -> "the"); gives up early once it is over `max`. */
+export function editDistance(a, b, max = 2) {
+  if (Math.abs(a.length - b.length) > max) return max + 1;
+  let prev2 = null, prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i]; let rowMin = i;
+    for (let j = 1; j <= b.length; j++) {
+      let v = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) v = Math.min(v, prev2[j - 2] + 1);
+      cur[j] = v; if (v < rowMin) rowMin = v;
+    }
+    if (rowMin > max) return max + 1;
+    prev2 = prev; prev = cur;
+  }
+  return prev[b.length];
+}
+
 const K1 = 1.2;
 const B = 0.75;
 
@@ -148,6 +165,22 @@ export function createIndex(docs) {
   const N = entries.length;
   const idf = (token) => Math.log(1 + (N - (df.get(token) || 0) + 0.5) / ((df.get(token) || 0) + 0.5));
 
+  // Words people may misspell: everything the records say, plus the everyday words in the concept table.
+  let vocab = null;
+  const closest = (word) => {
+    if (!/^[a-z]{4,}$/.test(word) || df.has(stem(word)) || SAY_INDEX.has(word)) return null;
+    vocab ||= [...new Set([...df.keys(), ...SAY_INDEX.keys()].filter((t) => /^[a-z]{4,}$/.test(t) && !STOP_WORDS.has(t)))];
+    const max = word.length <= 5 ? 1 : 2;
+    let best = null;
+    for (const cand of vocab) {
+      const d = editDistance(word, cand, max);
+      if (d > max) continue;
+      const pop = df.get(stem(cand)) || (SAY_INDEX.has(cand) ? 5 : 0);
+      if (!best || d < best.d || (d === best.d && pop > best.pop)) best = { cand, d, pop };
+    }
+    return best ? best.cand : null;
+  };
+
   /**
    * @returns {{ hits: {doc, score}[], coverage: number, strongest: number, terms: string[], matchedTerms: string[], concepts: number }}
    */
@@ -161,7 +194,9 @@ export function createIndex(docs) {
     const alternatives = content.map((word) => {
       const alts = new Set([stem(word)]);
       const firm = new Set(GENERIC_WORDS.has(word) ? [] : [stem(word)]);
-      for (const index of conceptsFor(word)) {
+      const fixed = closest(word);   // "canten" -> "canteen", "libary" -> "library"
+      if (fixed) { alts.add(stem(fixed)); firm.add(stem(fixed)); }
+      for (const index of conceptsFor(fixed || word)) {
         CONCEPTS[index].add.forEach((add) => { alts.add(stem(add)); if (!CONCEPTS[index].weak) firm.add(stem(add)); });
       }
       return { word, alts: [...alts], firm: [...firm] };

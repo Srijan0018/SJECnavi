@@ -6,7 +6,9 @@ import { mountFinder } from './faculty/finder.js';
 import { mountHub } from './hub/hub.js';
 import { screenBar } from './screens/ui.js';
 import { mountCompanion } from './companion/ui.js';
+import { createPayment } from './food-pay.js';
 import { createBrain } from './companion/brain.js';
+import { createMapAssistant } from './companion/map-assistant.js';
 import { facts as collegeFacts, gaps as collegeGaps } from '../data/college-facts.js';
 
 const FOOD_PHOTOS = {
@@ -108,6 +110,29 @@ const INCLUDED_FOOD_PHOTOS = new Map(
     return response.json();
   }
 
+  /** Calls a database function. Rejects with kind 'business' (the server refused; the message says why) or 'unavailable'. */
+  async function supabaseRpc(name, args) {
+    const unavailable = (message) => Object.assign(new Error(message), { kind: 'unavailable' });
+    if (!hasSupabase) throw unavailable('The order system is not configured.');
+    let response;
+    try {
+      response = await fetch(`${supabaseUrl}/rest/v1/rpc/${name}`, {
+        method: 'POST',
+        headers: { ...publicHeaders, 'Content-Type': 'application/json' },
+        body: JSON.stringify(args),
+      });
+    } catch {
+      throw unavailable('Could not reach the order system.');
+    }
+    const text = await response.text();
+    let data = null;
+    try { data = text ? JSON.parse(text) : null; } catch { data = null; }
+    if (response.ok) return data;
+    const message = data && typeof data.message === 'string' ? data.message : '';
+    if (response.status === 400 && data && data.code === 'P0001' && message) throw Object.assign(new Error(message), { kind: 'business' });
+    throw unavailable(message || `The order system returned an error (${response.status}).`);
+  }
+
   async function loadStaffDirectory() {
     if (!hasSupabase) {
       const response = await fetch(`${import.meta.env.BASE_URL}data/staff-directory.json`);
@@ -158,6 +183,16 @@ const INCLUDED_FOOD_PHOTOS = new Map(
   }
 
   const cart = new Map();
+  const payment = createPayment({
+    make,
+    rpc: supabaseRpc,
+    hasBackend: hasSupabase,
+    clearCart: () => cart.clear(),
+    onChange: () => {
+      foodView();
+      requestAnimationFrame(() => document.getElementById('foodCart')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+    },
+  });
   let selectedOutlet = 'outlet-1';
   let menuData = foodMenu.map((outlet, outletIndex) => ({
     id: `outlet-${outletIndex + 1}`,
@@ -334,7 +369,7 @@ const INCLUDED_FOOD_PHOTOS = new Map(
     view.dataset.portalScreen = 'food';
     view.append(header(
       'Food Ordering',
-      'Pick from the College Canteen or Lassi Corner. Prices are estimates and cannot be paid online yet.'
+      'Pick from the College Canteen or Lassi Corner. Prices marked est. are estimates. Items with one fixed price can be paid online with UPI; the rest are paid at the counter.'
     ));
     const outlet = menuData.find((item) => item.id === selectedOutlet) || menuData[0];
     selectedOutlet = outlet.id;
@@ -517,8 +552,11 @@ const INCLUDED_FOOD_PHOTOS = new Map(
     const cartSection = make('section', 'portal-cart');
     const cartItems = [...cart.entries()];
     const cartCount = cartItems.reduce((sum, [, item]) => sum + item.quantity, 0);
-    cartSection.append(make('h3', '', `Your cart · ${cartCount} ${cartCount === 1 ? 'item' : 'items'}`));
-    if (cartItems.length === 0) {
+    const upiOrder = payment.currentOrder();
+    cartSection.append(make('h3', '', upiOrder ? 'Your order' : `Your cart · ${cartCount} ${cartCount === 1 ? 'item' : 'items'}`));
+    if (upiOrder) {
+      cartSection.append(payment.orderPanel(upiOrder));
+    } else if (cartItems.length === 0) {
       cartSection.append(make('p', 'portal-empty', 'Your cart is empty.'));
     } else {
       const list = make('div', 'portal-cart-items');
@@ -601,12 +639,15 @@ const INCLUDED_FOOD_PHOTOS = new Map(
           }
         });
         cartSection.append(customerForm);
+      } else {
+        // no card/UPI gateway: pay first with any UPI app; the outlet confirms after it sees the payment
+        cartSection.append(payment.checkoutForm(cartItems));
       }
     }
     const availability = make('p', 'portal-empty', foodCartNotice || (
       checkoutEnabled
         ? 'Checkout needs an exact price and outlet approval for each orderable menu item. Bundled variants must be split or confirmed at one price.'
-        : 'Online checkout is disabled until exact prices and individual orderable menu items are confirmed and checkout is enabled in Supabase. No order or payment is sent.'
+        : 'Pay first with any UPI app. The outlet confirms your order only after it sees your payment.'
     ));
     availability.id = 'foodOrderAvailability';
     if (/^Payment verified/.test(foodCartNotice)) availability.classList.add('food-success');
@@ -742,6 +783,25 @@ const INCLUDED_FOOD_PHOTOS = new Map(
     getPlaces: () => (window.BlockNav && window.BlockNav.places) || [],
     getBlockName: (id) => ((window.BUILDING && window.BUILDING.blocks) || []).find((block) => block.id === id)?.name || '',
     lookupPlace: (id) => (window.BlockNav && window.BlockNav.byId ? window.BlockNav.byId.get(id) || null : null),
+  });
+
+  // The map's voice and chat assistant (js/voice.js) uses the same Gemini proxy in "voice" mode: short spoken
+  // answers, and it remembers the conversation. voice.js falls back to its keyword matcher if this is unreachable.
+  window.SJECAssistant = createMapAssistant({
+    endpoint: companionEndpoint,
+    headers: hasSupabase ? publicHeaders : {},
+    brain: companionBrain,
+    getHints: (text, language) => (window.HospiVoice && window.HospiVoice.englishHints ? window.HospiVoice.englishHints(text, language) : ''),
+    getMapContext: () => {
+      const nav = window.BlockNav;
+      const state = nav && nav.getState ? nav.getState() : null;
+      if (!state) return '';
+      const name = (p) => (p && (p.name || p.id)) || '';
+      const parts = [];
+      parts.push(state.from ? `you are at ${name(state.from)}` : 'your position is unknown');
+      if (state.to) parts.push(`route set to ${name(state.to)}`);
+      return parts.join('; ');
+    },
   });
 
   function assistantView() {

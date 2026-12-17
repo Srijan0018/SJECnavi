@@ -3,9 +3,10 @@
 // Optional: GEMINI_MODEL (defaults to the gemini-flash-latest alias).
 import { allowedOrigin, hmacHex } from '../_shared/edge.ts';
 import { handleCompanion } from '../_shared/companion-handler.js';
-import { createRateLimiter } from '../_shared/companion-rules.js';
+import { LIMITS, createRateLimiter } from '../_shared/companion-rules.js';
 
 const limiter = createRateLimiter();
+const ttsLimiter = createRateLimiter({ limit: LIMITS.ttsRateLimit });
 
 Deno.serve(async (request) => {
   const forwarded = request.headers.get('x-forwarded-for') || '';
@@ -16,6 +17,7 @@ Deno.serve(async (request) => {
     origin: allowedOrigin(request),
     getEnv: (name: string) => Deno.env.get(name),
     limiter,
+    ttsLimiter,
     clientKey,
   });
 });

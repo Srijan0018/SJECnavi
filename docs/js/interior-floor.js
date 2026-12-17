@@ -35,6 +35,9 @@
     leafLight: { color: 0x6e9a58, roughness: 0.86 },
     accent: { color: 0xb66543 },
     tile: { color: 0xb4a897 },
+    blue: { color: 0x2a4a9a },
+    gold: { color: 0xe8b23a, metalness: 0.4, roughness: 0.4 },
+    ball: { color: 0xc8641e },
   };
   const DETAIL_TYPES = new Set(['classroom', 'office', 'staff', 'hall', 'lab', 'library', 'toilet', 'utility']);
 
@@ -121,7 +124,120 @@
     const usableDeskWidth = Math.max(0.7, Math.min(1.5, span - 0.8));
     const deskDepth = Math.max(0.5, Math.min(0.72, depth - 1.2));
 
-    if (room.type === 'classroom') {
+    // ---- rooms with a function of their own (from the room names in the architect's plans) ----
+    // v = 0 is the wall facing the door, v = depth the door wall. A chair faces the far wall unless it is turned round.
+    const chairFacing = (u, v, size, towardDoor) => {
+      const s = towardDoor ? -1 : 1;
+      put('seat', u, v, size, size * 0.9, 0.07, 0.48);
+      put('upholstery', u, v, size * 0.86, size * 0.73, 0.035, 0.53);
+      put('frame', u, v + s * size * 0.34, size, 0.06, 0.44, 0.76);
+      put('upholstery', u, v + s * size * 0.34, size * 0.84, 0.025, 0.35, 0.77);
+      [-1, 1].forEach((a) => [-1, 1].forEach((b) => put('metal', u + a * (size / 2 - 0.04), v + b * (size / 2 - 0.04), 0.035, 0.035, 0.43, 0.22)));
+    };
+    const sofa = (u, v, len, towardDoor) => {
+      const s = towardDoor ? -1 : 1;
+      put('upholstery', u, v, len, 0.82, 0.32, 0.3);
+      put('upholstery', u, v + s * 0.33, len, 0.18, 0.55, 0.62);
+      [-1, 1].forEach((k) => put('upholstery', u + k * (len / 2 - 0.09), v, 0.18, 0.82, 0.22, 0.56));
+      put('wood', u, v, len - 0.1, 0.7, 0.06, 0.1);
+    };
+    const coffeeTable = (u, v, w = 0.9, d = 0.5) => { put('wood', u, v, w, d, 0.05, 0.42); put('trim', u, v, w - 0.12, d - 0.1, 0.38, 0.21); };
+    const cabinet = (u, v, w, h = 1.5) => { put('storage', u, v, w, 0.42, h, h / 2); put('shelf', u, v - 0.2, w - 0.08, 0.02, h - 0.12, h / 2); put('chrome', u, v - 0.22, 0.04, 0.02, 0.12, h * 0.55); };
+    const namedLayout = () => {
+      const nm = room.name || '';
+      if (/board ?room|conference/i.test(nm)) {
+        const L = Math.max(2, Math.min(span - 1.6, 7)), W = Math.min(1.5, depth * 0.34), v0 = depth * 0.5;
+        put('desk', centerU, v0, L, W, 0.1, 0.74); put('wood', centerU, v0, L - 0.4, W - 0.4, 0.58, 0.4);
+        const n = Math.max(2, Math.floor(L / 0.78));
+        for (let i = 0; i < n; i++) { const u = centerU - L / 2 + (i + 0.5) * L / n; chairFacing(u, v0 - W / 2 - 0.34, 0.46, true); chairFacing(u, v0 + W / 2 + 0.34, 0.46, false); }
+        chairFacing(centerU - L / 2 - 0.4, v0, 0.46, false);
+        put('frame', centerU, 0.16, Math.min(4.2, span - 1), 0.08, 1.4, 1.72); put('screen', centerU, 0.13, Math.min(3.9, span - 1.3), 0.035, 1.24, 1.75); put('screenGlow', centerU, 0.105, Math.min(3.65, span - 1.55), 0.015, 1.0, 1.75);
+        cabinet(span * 0.12, 0.4, 1.1, 0.9); cabinet(span * 0.88, 0.4, 1.1, 0.9);
+        plant(span * 0.07, depth * 0.55, 0.9); plant(span * 0.93, depth * 0.55, 0.9);
+        return true;
+      }
+      if (/principal|director|chairman|president/i.test(nm)) {
+        const dw = Math.min(2.1, span - 1.1), dv = Math.min(depth * 0.4, depth - 2.4);
+        put('desk', centerU, dv, dw, 0.95, 0.1, 0.76); put('wood', centerU, dv, dw - 0.1, 0.85, 0.62, 0.4);
+        put('paper', centerU - dw * 0.25, dv + 0.1, 0.4, 0.3, 0.02, 0.82); monitor(centerU + dw * 0.18, dv - 0.12, 1.0);
+        put('frame', centerU, dv - 0.78, 0.62, 0.1, 0.95, 1.0); chairFacing(centerU, dv - 0.78, 0.55, true);       // the high-backed chair behind the desk
+        chairFacing(centerU - 0.5, dv + 0.82, 0.44, false); chairFacing(centerU + 0.5, dv + 0.82, 0.44, false);    // two visitors' chairs facing the desk
+        cabinet(span * 0.25, 0.28, Math.min(1.5, span * 0.3), 1.7); cabinet(span * 0.75, 0.28, Math.min(1.5, span * 0.3), 1.7);
+        put('blue', span * 0.9, 0.24, 0.05, 0.05, 1.6, 0.8); put('gold', span * 0.9, 0.24, 0.5, 0.012, 0.34, 1.6);   // flag stand
+        if (depth > 5.2) { sofa(span * 0.2, depth - 1.0, Math.min(2.0, span * 0.35), true); coffeeTable(span * 0.2, depth - 1.9); }
+        plant(span * 0.93, depth * 0.45, 0.9); wallArt(centerU, 0.12, 0.9);
+        return true;
+      }
+      if (/strong ?room|vault/i.test(nm)) {
+        const n = Math.max(1, Math.min(4, Math.floor(span / 1.15)));
+        for (let i = 0; i < n; i++) { const u = span * (i + 1) / (n + 1); put('metal', u, 0.45, 0.8, 0.7, 1.45, 0.73); put('frame', u, 0.78, 0.6, 0.04, 1.2, 0.76); put('chrome', u + 0.2, 0.82, 0.07, 0.04, 0.07, 0.8); }
+        put('storage', span * 0.5, depth - 0.45, Math.min(1.8, span - 0.6), 0.45, 1.2, 0.6);
+        return true;
+      }
+      if (/parlour|waiting|reception|visitor/i.test(nm)) {
+        const long = span > depth;
+        if (area > 24) { put('wood', span * 0.5, 0.55, Math.min(3.2, span - 1.2), 0.7, 1.05, 0.52); put('screen', span * 0.5, 0.2, 1.3, 0.04, 0.5, 1.6); chairFacing(span * 0.5, 1.15, 0.5, true); }
+        const rows = Math.max(1, Math.min(3, Math.floor((depth - 2.6) / 2.4)));
+        for (let r = 0; r < rows; r++) { const v = 2.6 + r * 2.3; sofa(span * 0.28, v, Math.min(1.9, span * 0.4), false); sofa(span * 0.72, v, Math.min(1.9, span * 0.4), false); coffeeTable(span * 0.5, v - 0.1, 0.8, 0.5); }
+        if (!long || area <= 24) { /* small rooms: one sofa set */ }
+        plant(span * 0.07, depth * 0.3, 1.0); plant(span * 0.93, depth * 0.3, 1.0); wallArt(centerU, 0.12, 1.0);
+        return true;
+      }
+      if (/secretary/i.test(nm)) {
+        const dv = Math.min(depth * 0.45, depth - 2.0), dw = Math.min(1.6, span - 1.0);
+        put('desk', centerU, dv, dw, 0.8, 0.1, 0.74); put('wood', centerU, dv, dw - 0.1, 0.7, 0.62, 0.4); monitor(centerU, dv - 0.1, 0.95); put('paper', centerU - dw * 0.3, dv + 0.1, 0.4, 0.3, 0.02, 0.8);
+        chairFacing(centerU, dv + 0.7, 0.46, false); chairFacing(centerU, dv - 0.68, 0.44, true);
+        cabinet(span * 0.82, 0.3, Math.min(1.2, span * 0.3)); if (span > 3.4) { sofa(span * 0.22, depth - 0.8, 1.5, true); }
+        plant(span * 0.1, depth * 0.22, 0.8);
+        return true;
+      }
+      if (/interview/i.test(nm)) {
+        const tw = Math.min(1.5, span - 1.2), v0 = depth * 0.5;
+        put('desk', centerU, v0, tw, 0.8, 0.1, 0.74); put('wood', centerU, v0, tw - 0.1, 0.7, 0.62, 0.4);
+        chairFacing(centerU, v0 - 0.7, 0.46, true); chairFacing(centerU - tw * 0.25, v0 + 0.7, 0.44, false); chairFacing(centerU + tw * 0.25, v0 + 0.7, 0.44, false);
+        put('paper', centerU, v0, 0.3, 0.22, 0.02, 0.8); plant(span * 0.1, depth * 0.2, 0.7);
+        return true;
+      }
+      if (/dining|canteen|mess/i.test(nm)) {
+        const columns = Math.max(1, Math.floor((span - 1.0) / 2.2)), rows = Math.max(1, Math.floor((depth - 1.6) / 2.1));
+        for (let c = 0; c < columns; c++) for (let r = 0; r < rows; r++) {
+          const u = span * (c + 1) / (columns + 1), v = 1.1 + r * (depth - 2.2) / Math.max(1, rows - 1 || 1);
+          const vv = rows === 1 ? depth * 0.5 : v;
+          put('desk', u, vv, 1.7, 0.8, 0.07, 0.74); put('wood', u, vv, 1.5, 0.08, 0.66, 0.38);
+          [-0.55, 0.55].forEach((k) => { chairFacing(u + k, vv - 0.62, 0.4, true); chairFacing(u + k, vv + 0.62, 0.4, false); });
+        }
+        put('wood', span - 0.3, depth * 0.5, 0.5, Math.min(3.5, depth - 1), 0.95, 0.48);   // serving counter along the side wall
+        plant(0.6, 0.6, 0.8);
+        return true;
+      }
+      if (/sports/i.test(nm)) {
+        const dv = Math.min(depth * 0.45, depth - 2.0);
+        put('desk', centerU, dv, Math.min(1.6, span - 1), 0.8, 0.1, 0.74); put('wood', centerU, dv, Math.min(1.5, span - 1.1), 0.7, 0.62, 0.4); chairFacing(centerU, dv + 0.7, 0.46, false); chairFacing(centerU, dv - 0.68, 0.44, true);
+        put('storage', span * 0.2, 0.3, Math.min(1.6, span * 0.4), 0.42, 1.7, 0.85); put('bookGold', span * 0.2, 0.1, 1.0, 0.02, 0.1, 1.3); put('bookGold', span * 0.2, 0.1, 0.8, 0.02, 0.1, 0.8); put('ball', span * 0.8, 0.5, 0.3, 0.3, 0.3, 0.15);
+        return true;
+      }
+      if (/toilet|washroom|restroom|lavator/i.test(nm)) {
+        const stalls = Math.max(1, Math.min(6, Math.floor((span - 0.4) / 1.05)));
+        const sw = (span - 0.4) / stalls;
+        for (let i = 0; i < stalls; i++) {
+          const u = 0.2 + sw * (i + 0.5);
+          put('fixture', u, 0.55, 0.42, 0.55, 0.4, 0.22); put('fixture', u, 0.28, 0.4, 0.16, 0.32, 0.56); put('chrome', u + 0.18, 0.28, 0.04, 0.05, 0.05, 0.76);
+          put('frame', 0.2 + sw * i, 0.75, 0.04, 1.5, 1.1, 0.58);   // partition between cubicles
+          put('frame', u, 1.5, sw - 0.08, 0.04, 1.0, 0.55);       // cubicle door
+        }
+        put('frame', span - 0.2, 0.75, 0.04, 1.5, 1.1, 0.58);
+        const basins = Math.max(1, Math.min(4, Math.floor((span - 0.6) / 1.2)));
+        for (let i = 0; i < basins; i++) {
+          const u = span * (i + 1) / (basins + 1), v = Math.max(2.3, depth - 0.6);
+          put('fixture', u, v, 0.5, 0.4, 0.14, 0.82); put('chrome', u, v + 0.15, 0.04, 0.04, 0.2, 0.95); put('screen', u, v + 0.22, 0.5, 0.02, 0.55, 1.35);
+        }
+        return true;
+      }
+      return false;
+    };
+    if (namedLayout()) {
+      /* a room with its own layout, above */
+    } else if (room.type === 'classroom') {
       const columns = span >= 8.5 ? 3 : span >= 5.2 ? 2 : 1;
       const benchWidth = Math.min(1.55, (span - 0.8 - (columns - 1) * 0.72) / columns);
       const gap = 0.72;

@@ -1,5 +1,5 @@
 /*
- * Voice search in 5 languages for the SJEC campus navigator (English, ಕನ್ನಡ, हिन्दी, മലയാളം, తెలుగు).
+ * Voice search in 4 languages for the SJEC campus navigator (English, ಕನ್ನಡ, हिन्दी, മലയാളം).
  * Same engine as HospiNavi's: say a place ("where is the library?", "ಕ್ಯಾಂಟೀನ್ ಎಲ್ಲಿದೆ") or a room number
  * ("room 3702") and the route appears, with a spoken answer. While walking, directions can be read out.
  *
@@ -8,6 +8,10 @@
  *
  * Optional: point it at the SraVaani voice server (voice-server/ folder) for better Indic
  * recognition:   index.html?api=https://your-server     (remembered on this device)
+ *
+ * When the AI assistant is available (window.SJECAssistant, Gemini through the Supabase function) the mic starts a
+ * hands-free voice call and typing becomes a chat: the assistant remembers the conversation and answers briefly.
+ * If it is unreachable, the keyword matcher below answers as before.
  *
  * Campus words live in data/sjec_voice.js (names + keywords per language, and which places they mean).
  */
@@ -36,23 +40,41 @@
     { code: 'kn', label: 'ಕನ್ನಡ', speech: 'kn-IN' },
     { code: 'hi', label: 'हिन्दी', speech: 'hi-IN' },
     { code: 'ml', label: 'മലയാളം', speech: 'ml-IN' },
-    { code: 'te', label: 'తెలుగు', speech: 'te-IN' },
   ];
+  // The SraVaani server is only used when this page is opened with ?api=<server> (or window.HOSPINAVI_VOICE_API is
+  // set). It used to be remembered on the device, so one old ?api= link left the mic pointing at a dead server
+  // forever ("not supported" in every language). The saved value is now cleared and ignored.
   let API = '';
   try {
-    const q = new URLSearchParams(location.search).get('api');
-    if (q !== null) localStorage.setItem('hospinaviVoiceApi', q);
-    API = (q !== null ? q : localStorage.getItem('hospinaviVoiceApi')) || window.HOSPINAVI_VOICE_API || '';
+    localStorage.removeItem('hospinaviVoiceApi');
+    API = new URLSearchParams(location.search).get('api') || window.HOSPINAVI_VOICE_API || '';
   } catch (e) { API = window.HOSPINAVI_VOICE_API || ''; }
   API = API.replace(/\/+$/, '');
+  let serverDown = false;   // set when the server fails once; the browser's own recogniser takes over
 
   const UI = {
     en: { ask: 'Ask by voice', listening: 'Listening… speak now', thinking: 'Finding it…', said: 'You said', nosupport: 'Voice is not supported in this browser. Type in "Where to?" instead (any language works).', denied: 'Microphone blocked. Allow it in the browser, or type in "Where to?".', hint: 'e.g. "Where is the library?" or "Room 3702"', type: 'Or type in any language…', mean: 'Did you mean', reply: '{name} is {floor}. Follow the green line on the map.' },
     kn: { ask: 'ಧ್ವನಿಯಲ್ಲಿ ಕೇಳಿ', listening: 'ಕೇಳುತ್ತಿದೆ… ಮಾತನಾಡಿ', thinking: 'ಹುಡುಕುತ್ತಿದೆ…', said: 'ನೀವು ಹೇಳಿದ್ದು', nosupport: 'ಈ ಬ್ರೌಸರ್‌ನಲ್ಲಿ ಧ್ವನಿ ಲಭ್ಯವಿಲ್ಲ. ಕೆಳಗೆ ಟೈಪ್ ಮಾಡಿ.', denied: 'ಮೈಕ್ ಅನುಮತಿ ಇಲ್ಲ. ಬ್ರೌಸರ್‌ನಲ್ಲಿ ಅನುಮತಿಸಿ ಅಥವಾ ಟೈಪ್ ಮಾಡಿ.', hint: 'ಉದಾ: "ಲೈಬ್ರರಿ ಎಲ್ಲಿದೆ?" ಅಥವಾ "ರೂಮ್ 3702"', type: 'ಅಥವಾ ಇಲ್ಲಿ ಟೈಪ್ ಮಾಡಿ…', mean: 'ನೀವು ಇದನ್ನು ಹೇಳಿದಿರಾ', reply: '{name} {floor}ಯಲ್ಲಿದೆ. ನಕ್ಷೆಯಲ್ಲಿನ ಹಸಿರು ಗೆರೆಯನ್ನು ಅನುಸರಿಸಿ.' },
     hi: { ask: 'बोलकर पूछें', listening: 'सुन रहा है… बोलिए', thinking: 'ढूंढ रहा है…', said: 'आपने कहा', nosupport: 'इस ब्राउज़र में आवाज़ उपलब्ध नहीं है। नीचे लिखें।', denied: 'माइक की अनुमति नहीं है। ब्राउज़र में अनुमति दें या लिखें।', hint: 'जैसे: "लाइब्रेरी कहाँ है?" या "रूम 3702"', type: 'या यहाँ लिखें…', mean: 'क्या आपका मतलब था', reply: '{name} {floor} पर है। नक्शे पर हरी लाइन का पालन करें।' },
     ml: { ask: 'ശബ്ദത്തിൽ ചോദിക്കുക', listening: 'കേൾക്കുന്നു… സംസാരിക്കുക', thinking: 'കണ്ടെത്തുന്നു…', said: 'നിങ്ങൾ പറഞ്ഞത്', nosupport: 'ഈ ബ്രൗസറിൽ ശബ്ദം ലഭ്യമല്ല. താഴെ ടൈപ്പ് ചെയ്യുക.', denied: 'മൈക്ക് അനുമതിയില്ല. ബ്രൗസറിൽ അനുവദിക്കുക അല്ലെങ്കിൽ ടൈപ്പ് ചെയ്യുക.', hint: 'ഉദാ: "ലൈബ്രറി എവിടെയാണ്?" അല്ലെങ്കിൽ "റൂം 3702"', type: 'അല്ലെങ്കിൽ ഇവിടെ ടൈപ്പ് ചെയ്യുക…', mean: 'ഇതാണോ ഉദ്ദേശിച്ചത്', reply: '{name} {floor}യിലാണ്. മാപ്പിലെ പച്ച വര പിന്തുടരുക.' },
-    te: { ask: 'వాయిస్‌తో అడగండి', listening: 'వింటున్నాను… మాట్లాడండి', thinking: 'వెతుకుతున్నాను…', said: 'మీరు చెప్పింది', nosupport: 'ఈ బ్రౌజర్‌లో వాయిస్ శోధన అందుబాటులో లేదు. బదులుగా టైప్ చేయండి.', denied: 'మైక్రోఫోన్ అనుమతి లేదు. బ్రౌజర్‌లో అనుమతించండి లేదా టైప్ చేయండి.', hint: 'ఉదా: "గ్రంథాలయం ఎక్కడ?" లేదా "గది 3702"', type: 'లేదా ఇక్కడ ఏ భాషలోనైనా టైప్ చేయండి…', mean: 'మీరు ఉద్దేశించింది', reply: '{name} {floor}లో ఉంది. మ్యాప్‌లోని ఆకుపచ్చ మార్గాన్ని అనుసరించండి.', voiceUnavailable: 'ఈ పరికరంలో తెలుగు వాయిస్ అందుబాటులో లేదు. సమాధానాన్ని తెరపై చదవండి.' },
   };
+
+  // strings for the AI conversation
+  const XS = {
+    en: { newChat: 'New chat', endCall: 'End call', offline: 'The AI is not reachable right now, so I am using basic search.', callEnded: 'Call ended. Tap the mic to talk again.', tapMic: 'Tap the mic to continue.', tooLong: 'That is too long. Please keep it short.', busy: 'The AI is busy. Please try again in a moment.' },
+    kn: { newChat: 'ಹೊಸ ಚಾಟ್', endCall: 'ಕರೆ ಮುಗಿಸಿ', offline: 'AI ಈಗ ಲಭ್ಯವಿಲ್ಲ, ಸಾಮಾನ್ಯ ಹುಡುಕಾಟ ಬಳಸುತ್ತಿದ್ದೇನೆ.', callEnded: 'ಕರೆ ಮುಗಿಯಿತು. ಮತ್ತೆ ಮಾತನಾಡಲು ಮೈಕ್ ಒತ್ತಿ.', tapMic: 'ಮುಂದುವರಿಸಲು ಮೈಕ್ ಒತ್ತಿ.', tooLong: 'ತುಂಬಾ ಉದ್ದವಾಗಿದೆ. ಚಿಕ್ಕದಾಗಿ ಹೇಳಿ.', busy: 'AI ಬ್ಯುಸಿ ಇದೆ. ಸ್ವಲ್ಪ ನಂತರ ಪ್ರಯತ್ನಿಸಿ.' },
+    hi: { newChat: 'नई चैट', endCall: 'कॉल खत्म करें', offline: 'AI अभी उपलब्ध नहीं है, इसलिए साधारण खोज उपयोग कर रहा हूँ।', callEnded: 'कॉल खत्म। फिर बात करने के लिए माइक दबाएँ।', tapMic: 'जारी रखने के लिए माइक दबाएँ।', tooLong: 'यह बहुत लंबा है। छोटा बोलें।', busy: 'AI व्यस्त है। थोड़ी देर में फिर कोशिश करें।' },
+    ml: { newChat: 'പുതിയ ചാറ്റ്', endCall: 'കോൾ അവസാനിപ്പിക്കുക', offline: 'AI ഇപ്പോൾ ലഭ്യമല്ല, സാധാരണ തിരച്ചിൽ ഉപയോഗിക്കുന്നു.', callEnded: 'കോൾ അവസാനിച്ചു. വീണ്ടും സംസാരിക്കാൻ മൈക്ക് അമർത്തുക.', tapMic: 'തുടരാൻ മൈക്ക് അമർത്തുക.', tooLong: 'ഇത് വളരെ നീളമുള്ളതാണ്. ചുരുക്കി പറയുക.', busy: 'AI തിരക്കിലാണ്. അൽപ്പം കഴിഞ്ഞ് ശ്രമിക്കുക.' },
+  };
+
+  // why the microphone did not work, in each language (one clear next step each)
+  const ERR = {
+    en: { noSpeech: 'I did not hear anything. Tap the mic and speak close to the phone.', network: 'Speech recognition needs the internet. Check your connection and try again, or type below.', langNo: 'This browser cannot recognise English speech. Type below instead.', noMic: 'No microphone found. Type below instead.', inApp: 'Voice does not work inside this app. Open the page in Chrome or Safari, or type below.', noVoice: 'Spoken replies are not installed for this language on this device. The answer is shown as text.' },
+    kn: { noSpeech: 'ಏನೂ ಕೇಳಿಸಲಿಲ್ಲ. ಮೈಕ್ ಒತ್ತಿ ಫೋನ್ ಹತ್ತಿರ ಮಾತನಾಡಿ.', network: 'ಧ್ವನಿ ಗುರುತಿಸಲು ಇಂಟರ್ನೆಟ್ ಬೇಕು. ಸಂಪರ್ಕ ಪರಿಶೀಲಿಸಿ ಅಥವಾ ಕೆಳಗೆ ಟೈಪ್ ಮಾಡಿ.', langNo: 'ಈ ಬ್ರೌಸರ್ ಕನ್ನಡ ಮಾತನ್ನು ಗುರುತಿಸುವುದಿಲ್ಲ. ಬೇರೆ ಭಾಷೆ ಆಯ್ಕೆಮಾಡಿ ಅಥವಾ ಟೈಪ್ ಮಾಡಿ.', noMic: 'ಮೈಕ್ರೊಫೋನ್ ಸಿಗಲಿಲ್ಲ. ಕೆಳಗೆ ಟೈಪ್ ಮಾಡಿ.', inApp: 'ಈ ಆ್ಯಪ್‌ನೊಳಗೆ ಧ್ವನಿ ಕೆಲಸ ಮಾಡುವುದಿಲ್ಲ. Chrome ಅಥವಾ Safari ನಲ್ಲಿ ತೆರೆಯಿರಿ.', noVoice: 'ಈ ಸಾಧನದಲ್ಲಿ ಕನ್ನಡ ಧ್ವನಿ ಉತ್ತರ ಲಭ್ಯವಿಲ್ಲ. ಉತ್ತರ ಪಠ್ಯದಲ್ಲಿ ತೋರಿಸಲಾಗಿದೆ.' },
+    hi: { noSpeech: 'कुछ सुनाई नहीं दिया। माइक दबाएँ और फ़ोन के पास बोलें।', network: 'आवाज़ पहचानने के लिए इंटरनेट चाहिए। कनेक्शन जाँचें या नीचे टाइप करें।', langNo: 'यह ब्राउज़र हिन्दी बोली नहीं पहचानता। नीचे टाइप करें।', noMic: 'माइक्रोफ़ोन नहीं मिला। नीचे टाइप करें।', inApp: 'इस ऐप के अंदर आवाज़ काम नहीं करती। पेज को Chrome या Safari में खोलें।', noVoice: 'इस डिवाइस पर हिन्दी बोली हुई आवाज़ उपलब्ध नहीं है। जवाब टेक्स्ट में दिखाया गया है।' },
+    ml: { noSpeech: 'ഒന്നും കേട്ടില്ല. മൈക്ക് അമർത്തി ഫോണിനടുത്ത് സംസാരിക്കുക.', network: 'ശബ്ദം തിരിച്ചറിയാൻ ഇന്റർനെറ്റ് വേണം. കണക്ഷൻ പരിശോധിക്കുക അല്ലെങ്കിൽ താഴെ ടൈപ്പ് ചെയ്യുക.', langNo: 'ഈ ബ്രൗസർ മലയാളം സംസാരം തിരിച്ചറിയില്ല. താഴെ ടൈപ്പ് ചെയ്യുക.', noMic: 'മൈക്രോഫോൺ കണ്ടെത്തിയില്ല. താഴെ ടൈപ്പ് ചെയ്യുക.', inApp: 'ഈ ആപ്പിനുള്ളിൽ ശബ്ദം പ്രവർത്തിക്കില്ല. Chrome അല്ലെങ്കിൽ Safari-യിൽ തുറക്കുക.', noVoice: 'ഈ ഉപകരണത്തിൽ മലയാളം ശബ്ദ മറുപടി ലഭ്യമല്ല. ഉത്തരം ടെക്സ്റ്റായി കാണിച്ചിരിക്കുന്നു.' },
+  };
+  const IN_APP = /FBAN|FBAV|Instagram|MicroMessenger|WhatsApp|Snapchat|Telegram|Line\/|; wv\)|GSA\//i.test(navigator.userAgent || '');
 
   // campus replies name the block too
   const BLOCK_REPLY = {
@@ -60,7 +82,6 @@
     hi: '{name} {block} में, {floor} पर है। नक्शे पर हरी लाइन का पालन करें।',
     kn: '{name} {block}ದ {floor}ಯಲ್ಲಿದೆ. ನಕ್ಷೆಯಲ್ಲಿನ ಹಸಿರು ಗೆರೆಯನ್ನು ಅನುಸರಿಸಿ.',
     ml: '{name}: {block}, {floor}യിൽ. മാപ്പിലെ പച്ച വര പിന്തുടരുക.',
-    te: '{name}, {block}లో {floor}లో ఉంది. మ్యాప్‌లోని ఆకుపచ్చ మార్గాన్ని అనుసరించండి.',
   };
 
   // outdoor places and buildings without floors
@@ -69,7 +90,6 @@
     hi: '{name}: नक्शे पर हरी लाइन का पालन करें।',
     kn: '{name}: ನಕ್ಷೆಯಲ್ಲಿನ ಹಸಿರು ಗೆರೆಯನ್ನು ಅನುಸರಿಸಿ.',
     ml: '{name}: മാപ്പിലെ പച്ച വര പിന്തുടരുക.',
-    te: '{name}: మ్యాప్‌లోని ఆకుపచ్చ మార్గాన్ని అనుసరించండి.',
   };
   const NUMBERED = { 'Ground Floor': 0, 'First Floor': 1, 'Second Floor': 2, 'Third Floor': 3, 'Fourth Floor': 4, 'Fifth Floor': 5 };
   function floorPhrase(room, lang) {
@@ -209,19 +229,66 @@
 
   // ------------------------------------------------------------------ speech out
   const player = new Audio();
-  function speak(text, lang, audioPath) {
+  try { if (window.speechSynthesis) speechSynthesis.getVoices(); } catch (e) { /* voices load lazily */ }
+  function speak(text, lang, audioPath, onEnd) {
+    voiceSeq += 1;
     try { player.pause(); window.speechSynthesis && speechSynthesis.cancel(); } catch (e) { /* ignore */ }
-    if (audioPath && API) { player.src = API + audioPath; player.play().catch(() => {}); return true; }
+    if (audioPath && API) { player.src = API + audioPath; player.onended = onEnd || null; player.play().catch(() => { if (onEnd) onEnd(); }); return true; }
     if (!window.speechSynthesis || typeof SpeechSynthesisUtterance === 'undefined' || !text) return false;
     const language = LANGS.find((l) => l.code === lang);
     if (!language) return false;
     const code = language.speech;
     const u = new SpeechSynthesisUtterance(String(text).replace(/\b(\d)([0-9UM])(\d)(\d)\b/g, '$1 $2 $3 $4')); u.lang = code;
     const voices = speechSynthesis.getVoices();
-    const v = voices.find((x) => (x.lang || '').replace('_', '-').toLowerCase().startsWith(code.slice(0, 2)));
-    if (lang === 'te' && !v) return false;
+    const v = voices.find((x) => (x.lang || '').replace('_', '-').toLowerCase() === code.toLowerCase())
+      || voices.find((x) => (x.lang || '').replace('_', '-').toLowerCase().startsWith(code.slice(0, 2)));
+    // voices are listed once they have loaded: a loaded list with nothing for this language means the device cannot say it
+    if (!v && voices.length && lang !== 'en') { speak.missing = true; return false; }
+    speak.missing = false;
     if (v) u.voice = v;
+    u.rate = 1;
+    if (onEnd) { u.onend = onEnd; u.onerror = onEnd; }
     speechSynthesis.speak(u);
+    return true;
+  }
+
+  // English names for the place a question in another language is about, so the AI can find the college records
+  function englishHints(text, language) {
+    const words = [];
+    try {
+      const m = match(text, language);
+      [m.best && m.best.id].concat(m.alternatives || []).filter(Boolean).slice(0, 2).forEach((id) => {
+        const d = B.departments[id]; if (!d) return;
+        words.push(d.names.en); (d.keywords.en || []).slice(0, 3).forEach((w) => words.push(w));
+      });
+      const room = findRoom(text); if (room) words.push(room.name);
+    } catch (e) { /* hints are optional */ }
+    return words.filter(Boolean).join(' ');
+  }
+
+  // Gemini reads the reply when the device has no voice for the language (common for Kannada and Malayalam).
+  // Plays through an <audio> element; any failure just leaves the text on screen.
+  let voiceSeq = 0;
+  function geminiVoice(text, language, done) {
+    const A = window.SJECAssistant;
+    if (!A || !A.speech || !A.configured || language === 'en') return false;
+    const mine = ++voiceSeq;
+    A.speech(text, language).then((url) => {
+      if (mine !== voiceSeq) return;
+      player.onended = done; player.onerror = done; player.src = url;
+      return player.play().catch(() => { if (done) done(); });
+    }).catch(() => { if (mine === voiceSeq && done) done(); });
+    return true;
+  }
+
+  // speak, then call done() once the voice has finished (or straight away when there is no voice to use)
+  function speakThen(text, language, audioPath, done) {
+    let fin = false, timer = 0;
+    const once = () => { if (fin) return; fin = true; clearTimeout(timer); if (done) done(); };
+    const ok = speak(text, language, audioPath, done ? once : null);
+    if (!ok && speak.missing && geminiVoice(text, language, once)) return true;   // this device has no voice for the language
+    if (!ok) { if (done) setTimeout(once, 0); return false; }
+    if (done) timer = setTimeout(once, 3000 + String(text).length * 110);   // some browsers never fire onend
     return true;
   }
 
@@ -229,22 +296,81 @@
   let lang = 'en';
   try {
     lang = localStorage.getItem('sjecLang') || 'en';
-    if (lang === 'tcy') { lang = 'te'; localStorage.setItem('sjecLang', lang); }
   } catch (e) { /* ignore */ }
-  if (!UI[lang]) lang = 'en';
+  if (!UI[lang]) { lang = 'en'; try { localStorage.setItem('sjecLang', lang); } catch (e) { /* ignore */ } }
   const $ = (sel) => box.querySelector(sel);
+  const chat = [];                 // the conversation shown on screen: { who: 'me' | 'ai' | 'note', text }
+  let callOn = false, silent = 0, aiDownUntil = 0, curRec = null, toastTimer = 0;
   function render() {
-    const t = UI[lang];
+    const t = UI[lang], X = XS[lang];
     box.innerHTML =
       '<div class="v-langs">' + LANGS.map((l) => `<button type="button" data-l="${l.code}" class="${l.code === lang ? 'on' : ''}">${l.label}</button>`).join('') + '</div>' +
-      `<div class="v-row"><button type="button" class="v-mic" aria-label="${t.ask}"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5.5 11a6.5 6.5 0 0013 0M12 17.5V21" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg><span>${t.ask}</span></button>` +
+      `<div class="v-row"><button type="button" class="v-mic" aria-label="${t.ask}"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5.5 11a6.5 6.5 0 0013 0M12 17.5V21" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg><span>${callOn ? X.endCall : t.ask}</span></button>` +
       `<span class="v-hint">${t.hint}</span></div>` +
       `<form class="v-type"><input type="text" placeholder="${t.type}" aria-label="${t.type}"><button type="submit" class="btn small" aria-label="Go">→</button></form>` +
+      '<div class="v-chat" aria-live="polite"></div>' +
+      `<button type="button" class="v-new" hidden>${X.newChat}</button>` +
       '<div class="v-out" aria-live="polite"></div>';
     box.querySelectorAll('.v-langs button').forEach((b) => b.onclick = () => { lang = b.dataset.l; try { localStorage.setItem('sjecLang', lang); } catch (e) { /* ignore */ } render(); });
-    $('.v-mic').onclick = listen;
-    $('.v-type').onsubmit = (e) => { e.preventDefault(); const v = $('.v-type input').value; if (v.trim()) handleText(v, null); };
+    $('.v-mic').onclick = toggle;
+    $('.v-mic').classList.toggle('call', callOn);
+    $('.v-new').onclick = newChat;
+    $('.v-type').onsubmit = (e) => { e.preventDefault(); const inp = $('.v-type input'), v = inp.value; if (v.trim()) { inp.value = ''; handleText(v, null); } };
+    paintChat(false);
   }
+  function paintChat(pending) {
+    const c = $('.v-chat'); if (!c) return;
+    c.innerHTML = chat.slice(-8).map((m) => `<div class="v-b ${m.who}">${esc(m.text)}</div>`).join('') + (pending ? '<div class="v-b ai typing" aria-label="…"><i></i><i></i><i></i></div>' : '');
+    c.scrollTop = c.scrollHeight;
+    const n = $('.v-new'); if (n) n.hidden = !chat.length;
+  }
+  function newChat() {
+    chat.length = 0; paintChat(false); out('');
+    try { window.SJECAssistant && window.SJECAssistant.reset(); } catch (e) { /* ignore */ }
+  }
+  const useAI = () => !API && Date.now() > aiDownUntil && !!(window.SJECAssistant && window.SJECAssistant.configured);
+  const BYE = /^\s*(ok(ay)?[, ]+)?(bye|good ?bye|stop|end (the )?call|hang up|that'?s all|that is all|no thanks?|nothing else)\s*[.!]?\s*$/i;
+  function showToast(msg, kind, hideAfter) {
+    toast(msg, kind); clearTimeout(toastTimer);
+    if (hideAfter) toastTimer = setTimeout(() => toast('', 'done'), hideAfter);
+  }
+  function continueCall() { if (callOn) setTimeout(() => { if (callOn && !busy) listen(); }, 350); }
+  function endCall(note) {
+    const was = callOn; callOn = false; silent = 0; voiceSeq += 1;
+    try { if (curRec) curRec.abort(); } catch (e) { /* ignore */ }
+    try { player.pause(); window.speechSynthesis && speechSynthesis.cancel(); } catch (e) { /* ignore */ }
+    busy = false;
+    const m = $('.v-mic'); if (m) { m.classList.remove('call', 'rec'); const sp = m.querySelector('span'); if (sp) sp.textContent = UI[lang].ask; }
+    if (was) { if (note) { status(XS[lang].callEnded, 'ok'); clearTimeout(toastTimer); toastTimer = setTimeout(() => toast('', 'done'), 6000); } else toast('', 'done'); }
+  }
+  function toggle() { if (callOn) endCall(); else listen(); }
+
+  // one turn with the AI assistant: it remembers the conversation and replies briefly
+  async function converse(text) {
+    const A = window.SJECAssistant, X = XS[lang];
+    chat.push({ who: 'me', text }); paintChat(true); out('');
+    showToast(UI[lang].thinking, 'thinking');
+    try {
+      const r = await A.ask(text, { language: lang });
+      const shown = r.spoken || r.text;
+      chat.push({ who: 'ai', text: shown }); paintChat(false);
+      const id = (r.ids || []).find((i) => NAV.byId.has(i));
+      if (id) { NAV.setDestination(id); if (NAV.closeDrawer) NAV.closeDrawer(); }
+      showToast(shown, 'reply', callOn ? 0 : 12000);
+      const spoken = speakThen(r.spoken || shown, lang, null, continueCall);
+      if (!spoken && speak.missing) { chat.push({ who: 'note', text: ERR[lang].noVoice }); paintChat(false); }
+      return true;
+    } catch (err) {
+      paintChat(false);
+      const code = err && err.code;
+      if (code === 'aborted') return true;
+      if (code === 'too_long') { chat.pop(); paintChat(false); status(X.tooLong, 'warn'); continueCall(); return true; }
+      aiDownUntil = Date.now() + (code === 'busy' || code === 'rate_limited' ? 20000 : 45000);
+      chat.push({ who: 'note', text: code === 'busy' || code === 'rate_limited' ? X.busy : X.offline }); paintChat(false);
+      return false;   // the keyword matcher answers instead
+    }
+  }
+
   function out(html, cls) { const o = $('.v-out'); o.className = 'v-out ' + (cls || ''); o.innerHTML = html; }
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -259,8 +385,8 @@
     if (alternatives && alternatives.length) {
       html += `<div class="v-alts">${t.mean}: ` + alternatives.map((a) => `<button type="button" data-d="${a}">${esc(deptName(a, lang))}</button>`).join('') + '</div>';
     }
-    const spoken = speak(text, lang, serverReply && serverReply.audio);
-    if (lang === 'te' && !spoken) html += `<div class="v-hint">${esc(UI.te.voiceUnavailable)}</div>`;
+    const spoken = speakThen(text, lang, serverReply && serverReply.audio, continueCall);
+    if (!spoken && speak.missing) html += `<div class="v-hint">${esc(ERR[lang].noVoice)}</div>`;
     out(html, room ? 'ok' : 'warn');
     box.querySelectorAll('.v-alts button').forEach((b) => b.onclick = () => go(b.dataset.d, '', [], null));
     if (room) NAV.closeDrawer && NAV.closeDrawer();
@@ -276,6 +402,7 @@
   }
 
   async function handleText(text, fromServer) {
+    if (!fromServer && useAI() && String(text).trim() && await converse(String(text).trim())) return;
     if (fromServer) {
       const d = fromServer.destination;
       return go(d ? d.id : null, fromServer.heard, (fromServer.alternatives || []).map((a) => a.id), d ? { text: fromServer.reply_text, audio: fromServer.reply_audio } : null);
@@ -295,39 +422,69 @@
     go(m.best ? m.best.id : null, text, m.alternatives, null);
   }
 
-  // speech in: server (SraVaani) if configured, else the browser's recogniser
+  // speech in: server (SraVaani) if configured and answering, else the browser's recogniser
   let busy = false;
+  const toast = (msg, kind, retry) => { if (window.HospiVoice && window.HospiVoice.onStatus) window.HospiVoice.onStatus(msg, kind, retry); };
+  function status(msg, cls, retry) { out(esc(msg), cls); toast(msg, cls, retry); }
   async function listen() {
     if (busy) return;
-    const t = UI[lang];
-    if (API && navigator.mediaDevices && window.MediaRecorder) return recordForServer();
+    const t = UI[lang], e = ERR[lang];
+    if (IN_APP) { status(e.inApp, 'warn'); return; }
+    try { player.pause(); window.speechSynthesis && speechSynthesis.cancel(); } catch (err) { /* ignore */ }
+    if (useAI() && !callOn) { callOn = true; silent = 0; const m0 = $('.v-mic'); if (m0) m0.classList.add('call'); }
+    if (API && !serverDown && navigator.mediaDevices && window.MediaRecorder) return recordForServer();
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SR) { out(esc(t.nosupport), 'warn'); return; }
-    const rec = new SR();
+    if (!SR) { status(t.nosupport, 'warn'); return; }
+    let rec;
+    try { rec = new SR(); } catch (err) { status(t.nosupport, 'warn'); return; }
     rec.lang = LANGS.find((l) => l.code === lang).speech;
-    rec.interimResults = false; rec.maxAlternatives = 3;
-    busy = true; $('.v-mic').classList.add('rec'); out(esc(t.listening));
-    let got = false;
-    rec.onresult = (e) => {
+    rec.continuous = false; rec.interimResults = false; rec.maxAlternatives = 3;
+    curRec = rec;
+    busy = true; const mic = $('.v-mic'); if (mic) { mic.classList.add('rec'); const sp = mic.querySelector('span'); if (sp && callOn) sp.textContent = XS[lang].endCall; } status(t.listening, 'listening');
+    const quiet = () => {   // nobody spoke: on a call wait once more, then hang up
+      if (callOn && ++silent < 2) setTimeout(() => { if (callOn && !busy) listen(); }, 450);
+      else if (callOn) endCall(true);
+      else status(e.noSpeech, 'warn', true);
+    };
+    let got = false, started = false, failed = false;
+    // some browsers accept start() and then never start; do not leave the person waiting on a silent mic
+    const watchdog = setTimeout(() => { if (!started) { failed = true; try { rec.abort(); } catch (err) { /* ignore */ } busy = false; status(e.network, 'warn', true); } }, 5000);
+    rec.onstart = () => { started = true; clearTimeout(watchdog); };
+    rec.onaudiostart = () => { started = true; clearTimeout(watchdog); };
+    rec.onresult = (ev) => {
       got = true;
-      const alts = [...e.results[0]].map((a) => a.transcript);
+      const alts = [...ev.results[0]].map((a) => a.transcript);
       // pick the first alternative that matches a department
-      const hit = alts.find((a) => match(a, lang).best || findRoom(a)) || alts[0];
-      out(esc(t.thinking)); handleText(hit, null);
+      const ai = useAI();
+      const hit = ai ? alts[0] : (alts.find((a) => match(a, lang).best || findRoom(a)) || alts[0]);
+      silent = 0;
+      if (callOn && BYE.test(hit)) { endCall(true); return; }
+      out(''); handleText(hit, null);
     };
-    rec.onerror = (e) => {
-      if (e.error === 'not-allowed' || e.error === 'service-not-allowed') out(esc(t.denied), 'warn');
-      else if (!got) out(esc(lang === 'te' && e.error === 'language-not-supported' ? 'ఈ బ్రౌజర్‌లో తెలుగు వాయిస్ గుర్తింపు అందుబాటులో లేదు. టైప్ చేయండి.' : t.nosupport), 'warn');
+    rec.onerror = (ev) => {
+      failed = true; clearTimeout(watchdog);
+      const code = ev.error;
+      if (code === 'aborted') return;
+      if (code === 'not-allowed' || code === 'service-not-allowed') { endCall(); status(t.denied, 'warn'); }
+      else if (code === 'no-speech') quiet();
+      else if (code === 'network') { endCall(); status(e.network, 'warn', true); }
+      else if (code === 'language-not-supported') status(e.langNo, 'warn');
+      else if (code === 'audio-capture') { endCall(); status(e.noMic, 'warn'); }
+      else status(t.nosupport, 'warn');
     };
-    rec.onend = () => { busy = false; const m = $('.v-mic'); if (m) m.classList.remove('rec'); if (!got && $('.v-out').textContent === t.listening) out(''); };
-    try { rec.start(); } catch (e) { busy = false; out(esc(t.nosupport), 'warn'); }
+    rec.onend = () => {
+      clearTimeout(watchdog); busy = false;
+      const m = $('.v-mic'); if (m) m.classList.remove('rec');
+      if (!got && !failed) quiet();   // ended without a word and without an error
+    };
+    try { rec.start(); } catch (err) { clearTimeout(watchdog); busy = false; status(t.nosupport, 'warn'); }
   }
 
   async function recordForServer() {
     const t = UI[lang];
     let stream;
     try { stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } }); }
-    catch (e) { out(esc(t.denied), 'warn'); return; }
+    catch (e) { status(t.denied, 'warn'); return; }
     const type = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg'].find((m) => MediaRecorder.isTypeSupported(m));
     const rec = type ? new MediaRecorder(stream, { mimeType: type }) : new MediaRecorder(stream);
     const chunks = [];
@@ -339,7 +496,7 @@
       const f = new FormData(); f.append('lang', lang);
       f.append('audio', new Blob(chunks, { type: mime }), 'q.' + (mime.includes('mp4') ? 'm4a' : mime.includes('ogg') ? 'ogg' : 'webm'));
       try { handleText('', await askServer(f)); }
-      catch (e) { out(esc(t.nosupport), 'warn'); }
+      catch (e) { serverDown = true; status(ERR[lang].network, 'warn', true); }
     };
     busy = true; $('.v-mic').classList.add('rec'); out(esc(t.listening) + ' <button type="button" class="btn small v-stop">■</button>');
     $('.v-stop').onclick = () => rec.state === 'recording' && rec.stop();
@@ -363,5 +520,5 @@
   }
 
   render();
-  window.HospiVoice = { match, nearestRoom, replyText, setLang: (l) => { lang = l; render(); }, ask: (text) => handleText(text, null), api: () => API };
+  window.HospiVoice = { englishHints, listen, toggle, endCall, inCall: () => callOn, endLabel: () => XS[lang].endCall, newChat, langs: LANGS, getLang: () => lang, onStatus: null, match, nearestRoom, replyText, setLang: (l) => { lang = l; try { localStorage.setItem('sjecLang', l); } catch (e) { /* ignore */ } render(); }, ask: (text) => handleText(text, null), api: () => API };
 })();

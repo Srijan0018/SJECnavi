@@ -1,7 +1,7 @@
 /*
  * The Companion's "brain" before any model is involved:
  *
- *   question ──► scope gate ──► refuse / small talk (fixed replies, no model call)
+ *   question ──► scope gate ──► small talk (fixed reply, no model call); rule-tampering is refused
  *                    │
  *                    └─ in scope ──► search the college knowledge base ──► numbered records [S1]…[S6]
  *                                                                           │
@@ -76,7 +76,8 @@ export function createBrain({
     let used = 0;
     const chosen = [];
     for (const doc of picked.slice(0, MAX_DOCS)) {
-      const body = doc.text.length > MAX_DOC_CHARS ? `${doc.text.slice(0, MAX_DOC_CHARS)}…` : doc.text;
+      const full = doc.note ? `${doc.text} ${doc.note}` : doc.text;   // `note` helps the answer but is not searched
+      const body = full.length > MAX_DOC_CHARS ? `${full.slice(0, MAX_DOC_CHARS)}…` : full;
       const block = `[S${chosen.length + 1}] ${doc.title} (source: ${doc.source?.label || 'SJEC'})\n${body}`;
       if (used + block.length > LIMITS.maxContextChars - 200) break;
       used += block.length;
@@ -84,7 +85,7 @@ export function createBrain({
       chosen.push(doc);
     }
     const noMatch = !found.hits.length;
-    const context = `RECORDS${noMatch ? ' (no record matches this question; say you do not have it and point to the office)' : ''}\n${blocks.join('\n\n')}`;
+    const context = `RECORDS${noMatch ? ' (no college record matches this message: use the conversation so far; if it is unclear, ask one short question; if it needs a college fact you do not have, say so and point to the office)' : ''}\n${blocks.join('\n\n')}`;
     return { action: 'answer', context, docs: chosen, scope, matched: !noMatch, refuseText: (LOCAL_REPLIES[language] || LOCAL_REPLIES.en).refuse };
   }
 

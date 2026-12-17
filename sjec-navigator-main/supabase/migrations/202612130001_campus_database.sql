@@ -121,7 +121,7 @@ create table if not exists public.connectors (
   building_id text not null references public.buildings(id) on delete cascade,
   code text not null,
   name text not null,
-  kind text not null check (kind in ('stairs', 'lift')),
+  kind text not null check (kind in ('stairs', 'lift', 'entry')),
   cost_per_floor numeric(5, 1) check (cost_per_floor is null or cost_per_floor >= 0),
   unique (building_id, code)
 );

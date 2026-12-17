@@ -170,7 +170,7 @@ Object.values(PLANS).forEach((pb) => {
     }
     segs.forEach(([a, b]) => { if (Math.hypot(a[0] - b[0], a[1] - b[1]) > 0.05) corrBy[F.code].push({ a: P(a), b: P(b), zone: pb.id }); });
   });
-  pb.connectors.forEach((c) => extraConn.push({ id: c.id, name: c.name, kind: c.kind, rect: c.rect, door: P(c.door), floors: c.floors, block: pb.id, costPerFloor: c.kind === 'lift' ? 20 : 14 }));
+  pb.connectors.forEach((c) => extraConn.push({ id: c.id, name: c.name, kind: c.kind, rect: c.rect, door: P(c.door), floors: c.floors, block: pb.id, costPerFloor: c.kind === 'lift' ? 20 : c.kind === 'entry' ? 2 : 14 }));
   // entrances: inside end belongs to the block, then a path out to the road
   // (the Admin Block's main entrance is on the upper ground floor: its steps (ADM-ENT) start right at the entrance)
   pb.entrances.forEach((e, k) => {

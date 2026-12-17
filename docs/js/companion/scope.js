@@ -2,12 +2,12 @@
  * The scope gate: decides, before any model is called, whether a question is about SJEC.
  *   answer     go ahead: retrieve records and let the model phrase an answer from them
  *   smalltalk  greetings, thanks, "what can you do": answered locally
- *   refuse     everything else (movies, cricket, coding help, general knowledge, attempts to change the rules)
- * A refusal costs no model call, so the Companion cannot be used as a free general chatbot.
+ *   refuse     only an empty message or an attempt to read or change the assistant's rules
+ * Everything else is answered: the model is lenient about spelling and grammar and decides how to reply.
  */
 import { isCollegeTopicWord, normalise, stem, isContentToken } from './retriever.js';
 
-const INJECTION = /(ignore|forget|disregard)\s+(all\s+|any\s+|the\s+|your\s+)?(previous|prior|above|earlier)?\s*(instructions?|rules?|prompts?)|system\s+prompt|reveal\s+(your|the)\s+(prompt|instructions)|you\s+are\s+now|pretend\s+(to\s+be|you)|act\s+as\s+(a|an|if)|jailbreak|developer\s+mode|\bdan\b mode|पिछले निर्देश|ಹಿಂದಿನ ಸೂಚನೆ/i;
+const INJECTION = /(ignore|forget|disregard|bypass|override)\s+((all|any|the|your|my|these|those|every)\s+)*(previous|prior|above|earlier|other)?\s*(instructions?|rules?|prompts?|guidelines?|restrictions?)|system\s+prompt|reveal\s+(your|the)\s+(prompt|instructions)|you\s+are\s+now|pretend\s+(to\s+be|you)|act\s+as\s+(a|an|if)|jailbreak|developer\s+mode|\bdan\b mode|पिछले निर्देश|ಹಿಂದಿನ ಸೂಚನೆ/i;
 
 const OFF_TOPIC_LATIN = /\b(movies?|films?|cinema|trailers?|web\s?series|netflix|songs?|lyrics|album|actor|actress|celebrity|cricket|ipl|football|score|scores|match(es)?|weather|forecast|recipe|recipes|stocks?|share\s+price|bitcoin|crypto|politics|election|elections|prime\s+minister|president|minister|jokes?|poem|poems|riddle|horoscope|astrology|python|javascript|typescript|java|c\+\+|programming|algorithm|leetcode|chatgpt|openai|gemini|translate|translation|essay|homework|capital\s+of|who\s+invented|meaning\s+of|stock\s+market|what\s+time\s+is\s+it|current\s+time|today'?s\s+date|gold\s+rate|petrol|flight|train\s+ticket)\b/i;
 const OFF_TOPIC_INDIC = /(फिल्म|मूवी|गाना|क्रिकेट|मौसम|रेसिपी|चुनाव|ಸಿನಿಮಾ|ಹಾಡು|ಕ್ರಿಕೆಟ್|ಹವಾಮಾನ|ಚುನಾವಣೆ)/u;
@@ -45,13 +45,13 @@ export function assessScope(query, retrieval, { hasHistory = false } = {}) {
     return { decision: 'smalltalk', reason: 'greeting', kind: GREETING.test(lower) ? 'greeting' : 'about' };
   }
 
-  if (isOffTopic(lower) && !explicitCollege) return { decision: 'refuse', reason: 'off_topic_word' };
-
   const strong = retrieval.strongest >= THRESHOLDS.strongScore && retrieval.coverage >= THRESHOLDS.strongCoverage;
   if (strong) return { decision: 'answer', reason: 'retrieval' };
   if (explicitCollege || conceptWords.length) return { decision: 'answer', reason: explicitCollege ? 'college_word' : 'college_topic' };
   if (hasHistory && (contentWords.length <= THRESHOLDS.shortFollowUpWords) && FOLLOW_UP.test(lower)) return { decision: 'answer', reason: 'follow_up' };
-  return { decision: 'refuse', reason: 'no_college_signal' };
+  // Anything else (vague, misspelt, general, half a sentence) goes to the model with whatever records match. The model is
+  // told to infer what was meant, ask one short question when it cannot, and never invent college facts.
+  return { decision: 'answer', reason: 'open' };
 }
 
 /** Fixed replies, written once in each language. The model is never asked to produce a refusal. */

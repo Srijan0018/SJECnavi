@@ -4,18 +4,20 @@ const classicScripts = [
   'vendor/three.min.js',
   'vendor/OrbitControls.js',
   'vendor/qrcode.min.js',
-  'data/sjec_outdoor.js?v=38',
+  'data/sjec_outdoor.js?v=39',
   'data/sjec_voice.js?v=35',
-  'data/sjec_campus.js?v=45',
-  'js/graph.js?v=39',
-  'js/outdoor.js?v=48',
-  'js/interior-floor.js?v=2',
+  'data/sjec_admin_plan.js?v=1',
+  'data/sjec_campus.js?v=48',
+  'js/graph.js?v=40',
+  'js/outdoor.js?v=59',
+  'js/interior-floor.js?v=3',
   'js/room-models.js?v=3',
-  'js/app.js?v=68',
+  'js/app.js?v=70',
   'js/gps-engine.js?v=1',
   'js/tracking.js?v=36',
   'js/ar.js?v=34',
-  'js/voice.js?v=35',
+  'js/voice.js?v=36',
+  'js/navpanel.js?v=2',
 ];
 
 function loadClassicScript(path) {
@@ -155,7 +157,6 @@ document.getElementById('openCampusMap').addEventListener('click', async (event)
     document.getElementById('homeBtn').click();
     if (previewRoute.from) window.BlockNav.setStart(previewRoute.from);
     if (previewRoute.to) window.BlockNav.setDestination(previewRoute.to);
-    if (matchMedia('(max-width: 760px)').matches) document.getElementById('drawerBtn').click();
     mapOpen = true;
     try { history.pushState({ sj: 'map' }, ''); } catch { /* ignore */ }
     window.dispatchEvent(new CustomEvent('sj:map-opened'));

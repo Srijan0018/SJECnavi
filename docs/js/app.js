@@ -154,6 +154,9 @@
   }
 
   function buildFloors() {
+    // blocks drawn with detailed cutaway interiors (block.interior in the data) while the rest keep the block view
+    const INT = !B.blocks || B.interior !== false ? null : new Set(B.blocks.filter((bk) => bk.indoor && bk.interior).map((bk) => bk.id));
+    const inInt = (o) => !!(INT && INT.size && INT.has(o.block));
     const ink = new THREE.Color(css('--ink') || '#17233a');
     const slabColor = new THREE.Color(document.documentElement.dataset.theme === 'dark' || matchMedia('(prefers-color-scheme: dark)').matches && document.documentElement.dataset.theme !== 'light' ? 0x223047 : 0xffffff);
     B.floors.forEach((F, fi) => {
@@ -162,7 +165,7 @@
       const outlines = B.blocks ? B.blocks.filter((bk) => bk.floors.indexOf(F.code) >= 0).map((bk) => [(bk.floorOutlines && bk.floorOutlines[F.code]) || bk.outline, bk.id]) : [[B.outline, undefined]];
       outlines.forEach(([ol, bid]) => {
         const shape = new THREE.Shape(ol.map(([x, y]) => new THREE.Vector2(x - CX, y - CY)));
-        const slab = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: 0.25, bevelEnabled: false }), mat(B.blocks && window.Interior && B.interior !== false ? 0xe8dfd1 : slabColor, 1, fi, 'slab', bid));
+        const slab = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: 0.25, bevelEnabled: false }), mat(B.blocks && window.Interior && (B.interior !== false || (INT && INT.has(bid))) ? 0xe8dfd1 : slabColor, 1, fi, 'slab', bid));
         slab.rotation.x = -Math.PI / 2; slab.position.y = -0.25; grp.add(slab);
         const edge = new THREE.LineSegments(new THREE.EdgesGeometry(slab.geometry), lineMat(ink, fi, bid));
         edge.rotation.x = -Math.PI / 2; edge.position.y = -0.25; grp.add(edge);
@@ -184,17 +187,23 @@
         });
         return;
       }
+      if (window.Interior && INT && INT.size) {
+        window.Interior.buildFloor({
+          B: Object.assign({}, B, { connectors: B.connectors.filter(inInt) }), F: Object.assign({}, F, { rooms: F.rooms.filter(inInt) }), fi, grp, mat, CX, CY, typeColor,
+          registerMaterial: (m, floor, kind, block) => { mats.push({ m, base: 1, fi: floor, kind, block }); },
+        });
+      }
       // rooms modelled from photos of the real building (js/room-models.js)
       const RM = B.blocks && window.RoomModels;
       if (RM) {
         const ctx = { fi, grp, mat, CX, CY, H, registerMaterial: (m, base, floor, kind, block) => { mats.push({ m, base, fi: floor, kind, block }); } };
         (F.finish || []).forEach((item) => RM.drawFinish(item, ctx));
-        F.rooms.filter(RM.has).forEach((rm) => RM.drawRoom(rm, ctx));
+        F.rooms.filter((rm) => RM.has(rm) && !inInt(rm)).forEach((rm) => RM.drawRoom(rm, ctx));
       }
       // rooms as low blocks
       const flat = new Set(B.flatTypes || ['lobby']);
-      const blocks = F.rooms.filter((rm) => !RM || !RM.has(rm)).map((rm) => ({ rects: [rm.rect, ...(rm.extra || [])], type: rm.type, id: rm.id, block: B.blocks ? (rm.block || '-') : undefined }))
-        .concat(B.connectors.filter((c) => !c.floors || c.floors.indexOf(F.code) >= 0).map((c) => ({ rects: [c.rect], type: c.kind, id: `${c.id}@${F.code}`, block: B.blocks ? (c.block || '-') : undefined })));
+      const blocks = F.rooms.filter((rm) => (!RM || !RM.has(rm)) && !inInt(rm)).map((rm) => ({ rects: [rm.rect, ...(rm.extra || [])], type: rm.type, id: rm.id, block: B.blocks ? (rm.block || '-') : undefined }))
+        .concat(B.connectors.filter((c) => (!c.floors || c.floors.indexOf(F.code) >= 0) && !inInt(c)).map((c) => ({ rects: [c.rect], type: c.kind, id: `${c.id}@${F.code}`, block: B.blocks ? (c.block || '-') : undefined })));
       blocks.forEach((b) => {
         b.rects.forEach(([x, y, w, h]) => {
           const hgt = flat.has(b.type) ? 0.05 : b.type === 'stairs' || b.type === 'lift' ? 1.6 : 1.1;
@@ -1300,7 +1309,7 @@
     const walk = NG.totalWalk(state.res);
     const P = state.res.path;
     let floorsMoved = 0, usedLift = null, usedStairs = null;
-    for (let i = 1; i < P.length; i++) if (P[i].floor !== P[i - 1].floor) { floorsMoved++; if (P[i].kind === 'lift') usedLift = P[i].ref.name; else usedStairs = P[i].ref.name; }
+    for (let i = 1; i < P.length; i++) if (P[i].floor !== P[i - 1].floor) { floorsMoved++; if (P[i].kind === 'lift') usedLift = P[i].ref.name; else if (P[i].kind !== 'entry') usedStairs = P[i].ref.name; }
     const secs = walk / 1.2 + (usedLift ? 40 + floorsMoved * 4 : 0) + (usedStairs ? floorsMoved * 15 : 0);
     $('sumMetres').textContent = `${Math.round(walk)} m`;
     const via = usedLift ? `via ${usedLift}` : usedStairs ? `via the ${usedStairs.toLowerCase()}` : 'same floor';

@@ -81,7 +81,7 @@ window.NavGraph = (function () {
       });
       B.connectors.filter((c) => servesFloor(c, F.code)).forEach((c) => {
         const n = addNode({ id: `${c.id}@${F.code}`, floor: F.code, fi, x: c.door[0], y: c.door[1], kind: c.kind, ref: c });
-        attach.push(n);
+        if (!(c.kind === 'entry' && c.outside === F.code)) attach.push(n);   // the outdoor end of a level entrance is not inside any corridor
         places.push({ id: n.id, floor: F.code, fi, name: c.name, no: '', type: c.kind, landmark: true, verify: !!c.verify, block: c.block || null });
       });
 
@@ -195,13 +195,13 @@ window.NavGraph = (function () {
     const obstacles = (B.blocks || []).filter((b) => b.outline && b.outline.length > 2).map((b) => ({ id: b.id, poly: b.outline }));
     // the straight line may not pass through any building; its own building only for the first few metres
     // (an entrance point lies on or just inside its own outline)
-    const clear = (from, to, ownBlock) => {
+    const clear = (from, to, ownBlock, ownReach = 6) => {
       const L = Math.hypot(to[0] - from[0], to[1] - from[1]), n = Math.max(2, Math.ceil(L / 0.5));
       for (let k = 1; k < n; k++) {
         const t = k / n, p = [from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t];
         const fromDoor = Math.hypot(p[0] - from[0], p[1] - from[1]);
         if (fromDoor < 1.0) continue;
-        if (obstacles.some((o) => !(o.id === ownBlock && fromDoor < 6) && insidePoly(p, o.poly))) return false;
+        if (obstacles.some((o) => !(o.id === ownBlock && fromDoor < ownReach) && insidePoly(p, o.poly))) return false;
       }
       return true;
     };
@@ -224,12 +224,12 @@ window.NavGraph = (function () {
         if (a < e.to && e.kind === 'walk' && nb.kind === 'corridor' && nb.zone === 'walkway') segs.push({ a, b: e.to, kind: e.kind, zone: e.zone });
       });
     });
-    const nearest = (pt, reach, ownBlock) => {
+    const nearest = (pt, reach, ownBlock, ownReach) => {
       let best = null;
       segs.forEach((s, k) => {
         const A = g.nodes.get(s.a), Bn = g.nodes.get(s.b), p = projectOnSeg(pt, [A.x, A.y], [Bn.x, Bn.y]);
         const d = Math.hypot(p.x - pt[0], p.y - pt[1]);
-        if (d <= reach && (!best || d < best.d) && clear(pt, [p.x, p.y], ownBlock)) best = { d, k, p };
+        if (d <= reach && (!best || d < best.d) && clear(pt, [p.x, p.y], ownBlock, ownReach)) best = { d, k, p };
       });
       return best;
     };
@@ -259,7 +259,7 @@ window.NavGraph = (function () {
     g.nodes.forEach((n, id) => {
       if (n.floor !== 'G' || comp.get(id) === main) return;
       const c = comp.get(id);
-      const isPlaceDoor = n.kind === 'door' && n.ref && n.ref.landmark;
+      const isPlaceDoor = (n.kind === 'door' && n.ref && n.ref.landmark) || (n.kind === 'entry' && n.ref && n.ref.outside === 'G');
       const isDeadEnd = n.kind === 'corridor' && n.zone === 'walkway' && g.adj.get(id).length === 1;
       if (!isPlaceDoor && !isDeadEnd) return;
       if (!sources.has(c)) sources.set(c, { doors: [], ends: [] });
@@ -268,7 +268,7 @@ window.NavGraph = (function () {
     sources.forEach(({ doors, ends }) => {
       let linked = 0;
       const join = (n) => {
-        const hit = nearest([n.x, n.y], reachOf(n), n.ref && n.ref.block);
+        const hit = nearest([n.x, n.y], reachOf(n), n.ref && n.ref.block, n.kind === 'entry' ? 14 : 6);   // a level entrance sits on the (traced, slightly generous) outline
         if (!hit) return false;
         const target = pointOn(hit), t = g.nodes.get(target), d = dist(n, t);
         linkNodes(n.id, target, d, 'approach', null, d * penalty);
@@ -450,7 +450,7 @@ window.NavGraph = (function () {
       } else if (stopAt >= 1) {
         heading = dirOf(pts[0], pts[1]);
         const c = compass(heading);
-        const lead = isFirst ? 'Head' : `Come out of the ${moves[li - 1].conn.kind === 'lift' ? 'lift' : 'stairs'} and head`;
+        const lead = isFirst ? 'Head' : (moves[li - 1].conn.kind === 'entry' ? 'Once inside, head' : `Come out of the ${moves[li - 1].conn.kind === 'lift' ? 'lift' : 'stairs'} and head`);
         if (isFirst && !isLast && stopAt === 1) {
           const cn = moves[li].conn;
           steps.push({ icon: 'walk', text: `Walk to ${cn.kind === 'lift' ? cn.name : 'the ' + cn.name} (about ${m(len(pts[0], pts[1]))}).`, floor, at: pts[0] });
@@ -470,7 +470,7 @@ window.NavGraph = (function () {
 
       if (isLast && endRoom && !heading && pts.length >= 2) {
         const h = dirOf(pts[pts.length - 2], pts[pts.length - 1]), c = compass(h);
-        const lead = isFirst ? 'Head' : `Come out of the ${moves[li - 1].conn.kind === 'lift' ? 'lift' : 'stairs'} and head`;
+        const lead = isFirst ? 'Head' : (moves[li - 1].conn.kind === 'entry' ? 'Once inside, head' : `Come out of the ${moves[li - 1].conn.kind === 'lift' ? 'lift' : 'stairs'} and head`);
         steps.push({ icon: 'walk', text: `${lead} ${c} (${hint[c]}) for about ${m(len(pts[pts.length - 2], pts[pts.length - 1]))}.`, floor, at: pts[pts.length - 2] });
       }
       if (isLast && endRoom) {
@@ -486,7 +486,12 @@ window.NavGraph = (function () {
         const mv = moves[li];
         const up = fidx(mv.to) > fidx(mv.from) ? 'up' : 'down';
         const what = mv.conn.kind === 'lift' ? mv.conn.name : `the ${mv.conn.name}`;
-        steps.push({ icon: mv.conn.kind, text: `Take ${what} ${up} to ${floorName(mv.to, mv.conn.block)}.`, floor: mv.to, at: pts[pts.length - 1], vertical: true, toFloor: mv.to });
+        if (mv.conn.kind === 'entry') {
+          // a level door: the ground outside is at the height of that floor, so there is nothing to climb
+          steps.push({ icon: 'walk', text: `Go in through the ${mv.conn.name} onto ${floorName(mv.to, mv.conn.block)} (level entrance, no steps).`, floor: mv.to, at: pts[pts.length - 1], vertical: true, toFloor: mv.to });
+        } else {
+          steps.push({ icon: mv.conn.kind, text: `Take ${what} ${up} to ${floorName(mv.to, mv.conn.block)}.`, floor: mv.to, at: pts[pts.length - 1], vertical: true, toFloor: mv.to });
+        }
       }
     });
     // campus: say when the route leaves a block onto the covered walkway, and which block it enters
@@ -524,7 +529,7 @@ window.NavGraph = (function () {
       const a = P[Math.min(ia, ib)], b = P[Math.max(ia, ib)], k = Math.min(ia, ib);   // in walking order
       const ang = Math.atan2(b.x - a.x, b.y - a.y) * 180 / Math.PI;                   // 0 = map north
       const c8 = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'][((Math.round(ang / 45) % 8) + 8) % 8];
-      const named = (n) => n.kind === 'door' && n.ref && n.ref.name ? (rn(n.ref) || n.ref.name) : null;
+      const named = (n) => (n.kind === 'door' || n.kind === 'entry') && n.ref && n.ref.name ? (n.kind === 'entry' ? `the ${n.ref.name}` : (rn(n.ref) || n.ref.name)) : null;
       const text = named(b)
         ? `Leave the mapped path and walk about ${m(edge.distance)} ${c8} to ${named(b)}. (This stretch is not on the map.)`
         : named(a)

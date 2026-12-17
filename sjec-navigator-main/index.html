@@ -249,6 +249,21 @@ li[data-icon="lift"] .ico, li[data-icon="stairs"] .ico { background: var(--ink);
 .v-out.warn { background: color-mix(in srgb, var(--here) 18%, var(--panel)); }
 .v-heard { color: var(--ink-2); font-style: italic; font-size: 13px; }
 .v-reply { font-weight: 500; }
+/* ---- AI chat / voice call ---- */
+.v-chat { display: grid; gap: 6px; max-height: 38vh; overflow-y: auto; scrollbar-width: thin; }
+.v-chat:empty { display: none; }
+.v-b { max-width: 88%; padding: 8px 12px; border-radius: 16px; font-size: 14px; line-height: 1.4; white-space: pre-line; overflow-wrap: anywhere; }
+.v-b.me { justify-self: end; background: var(--ink); color: var(--panel); border-bottom-right-radius: 5px; }
+.v-b.ai { justify-self: start; background: var(--field); color: var(--ink); border: 1px solid var(--rule); border-bottom-left-radius: 5px; }
+.v-b.note { justify-self: center; max-width: 100%; padding: 2px 6px; background: none; color: var(--ink-2); font-size: 12px; text-align: center; }
+.v-b.typing { display: inline-flex; align-items: center; gap: 4px; padding: 11px 13px; }
+.v-b.typing i { width: 6px; height: 6px; border-radius: 50%; background: var(--ink-2); opacity: .35; animation: v-dot 1s infinite; }
+.v-b.typing i:nth-child(2) { animation-delay: .15s; } .v-b.typing i:nth-child(3) { animation-delay: .3s; }
+@keyframes v-dot { 50% { opacity: 1; } }
+.v-new { justify-self: start; padding: 4px 2px; border: 0; background: none; color: var(--ink-2); font: inherit; font-size: 12px; text-decoration: underline; cursor: pointer; }
+.v-new[hidden] { display: none; }
+.v-mic.call { background: #d92d20; border-color: #d92d20; color: #fff; }
+@media (prefers-reduced-motion: reduce) { .v-b.typing i { animation: none; opacity: .6; } }
 .v-alts { margin-top: 4px; font-size: 13px; color: var(--ink-2); }
 .v-alts button { margin: 4px 4px 0 0; border: 1px solid var(--rule); background: var(--panel); border-radius: 999px; padding: 2px 10px; font-size: 13px; }
 @media (max-width: 760px) { .v-hint { display: none; } }
@@ -683,6 +698,7 @@ li[data-icon="end"] .ico { background: linear-gradient(135deg, #347fe8, #218eb8)
     <link rel="stylesheet" href="css/faculty.css">
     <link rel="stylesheet" href="css/hub.css">
     <link rel="stylesheet" href="css/screens.css">
+    <link rel="stylesheet" href="css/navpanel.css?v=3">
 </head>
 <body>
 <div class="sj-intro" id="sjIntro" aria-hidden="true">

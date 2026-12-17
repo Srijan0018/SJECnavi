@@ -78,7 +78,7 @@ const OFFLINE_CODES = new Set(['not_configured', 'network', 'busy', 'rate_limite
  * offlineAnswer(plan) may return { text, docs } to answer from the best record when the model is unreachable.
  * Without `plan`, getContext(question, language) is used and every question goes to the model.
  */
-export function createSession({ endpoint, headers = {}, getContext = async () => '', plan = null, offlineAnswer = null, fetchImpl = (...args) => fetch(...args) } = {}) {
+export function createSession({ endpoint, headers = {}, mode = 'chat', getContext = async () => '', plan = null, offlineAnswer = null, fetchImpl = (...args) => fetch(...args) } = {}) {
   let history = [];
   let controller = null;
 
@@ -131,7 +131,7 @@ export function createSession({ endpoint, headers = {}, getContext = async () =>
         response = await fetchImpl(endpoint, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', ...headers },
-          body: JSON.stringify({ language, messages: turns, context }),
+          body: JSON.stringify(mode === 'chat' ? { language, messages: turns, context } : { language, messages: turns, context, mode }),
           signal,
         });
       } catch (error) {

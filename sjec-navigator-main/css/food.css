@@ -243,3 +243,43 @@
   .food-img { transform: none; opacity: 1; }
   .food-card:hover { transform: none; }
 }
+
+/* ───── pay first with UPI: details, choose an app or scan, send the transaction ID, wait for the outlet ───── */
+[data-portal-screen="food"] .upi-checkout, [data-portal-screen="food"] .upi-order { display: grid; gap: 12px; margin-top: 14px; padding: 16px; border-radius: 20px; background: #fff; border: 1px solid var(--rule); box-shadow: 0 1px 2px rgba(16,17,20,.04), 0 8px 24px rgba(16,17,20,.05); }
+[data-portal-screen="food"] .upi-checkout h4 { margin: 0; font-size: 16px; font-weight: 850; letter-spacing: -.02em; color: var(--ink); }
+[data-portal-screen="food"] .upi-total { margin: 0; font-size: 24px; font-weight: 850; letter-spacing: -.03em; color: var(--ink); }
+[data-portal-screen="food"] .upi-form { display: grid; gap: 10px; }
+[data-portal-screen="food"] .upi-field { display: grid; gap: 5px; font-size: 12px; font-weight: 700; color: var(--ink-2); }
+[data-portal-screen="food"] .upi-field input { height: 46px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--rule); background: #fff; color: var(--ink); font: inherit; font-size: 16px; }
+[data-portal-screen="food"] .upi-field input:focus { outline: 2px solid color-mix(in srgb, var(--acc, #2563eb) 70%, transparent); outline-offset: 1px; border-color: transparent; }
+[data-portal-screen="food"] .upi-note { margin: 0; font-size: 12.5px; line-height: 1.5; color: var(--ink-2); }
+[data-portal-screen="food"] .upi-note-warn { padding: 10px 12px; border-radius: 12px; background: #fff7e6; border: 1px solid #f3d9a4; color: #7a4b00; }
+[data-portal-screen="food"] .upi-error { margin: 0; font-size: 13px; font-weight: 650; color: #b42318; }
+[data-portal-screen="food"] .upi-error:empty { display: none; }
+[data-portal-screen="food"] .upi-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 12px; }
+[data-portal-screen="food"] .upi-head b { font-size: 18px; font-weight: 850; letter-spacing: -.02em; color: var(--ink); }
+[data-portal-screen="food"] .upi-code { padding: 8px 10px; border-radius: 10px; font: 800 13px/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; letter-spacing: .08em; background: color-mix(in srgb, var(--acc, #2563eb) 12%, #fff); color: color-mix(in srgb, var(--acc, #2563eb) 78%, #101114); }
+[data-portal-screen="food"] .upi-lines { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 13.5px; color: var(--ink); }
+[data-portal-screen="food"] .upi-order h5 { margin: 6px 0 0; font-size: 13px; font-weight: 800; color: var(--ink); }
+[data-portal-screen="food"] .upi-apps { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+[data-portal-screen="food"] .upi-app { --dot: var(--ink); display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 52px; padding: 0 12px; border-radius: 14px; border: 1.5px solid var(--rule); background: #fff; color: var(--ink); font-size: 14.5px; font-weight: 750; text-decoration: none; text-align: center; transition: transform .15s ease, border-color .15s ease; }
+[data-portal-screen="food"] .upi-app::before { content: ''; width: 10px; height: 10px; border-radius: 50%; background: var(--dot); flex: none; }
+[data-portal-screen="food"] .upi-app:active { transform: scale(.97); }
+[data-portal-screen="food"] .upi-app:hover { border-color: var(--dot); }
+[data-portal-screen="food"] .upi-app-gpay { --dot: #1a73e8; }
+[data-portal-screen="food"] .upi-app-phonepe { --dot: #5f259f; }
+[data-portal-screen="food"] .upi-app-paytm { --dot: #00b9f1; }
+[data-portal-screen="food"] .upi-qr { display: grid; justify-items: center; gap: 10px; }
+[data-portal-screen="food"] .upi-qr-box { display: grid; justify-items: center; gap: 8px; padding: 12px; border-radius: 16px; background: #fff; border: 1px solid var(--rule); }
+[data-portal-screen="food"] .upi-qr-box[hidden] { display: none; }
+[data-portal-screen="food"] .upi-qr-box img, [data-portal-screen="food"] .upi-qr-box canvas { max-width: 100%; height: auto; }
+[data-portal-screen="food"] .upi-qr-box small { color: var(--ink-2); font-size: 12px; text-align: center; }
+[data-portal-screen="food"] .upi-paid { margin-top: 4px; padding-top: 14px; border-top: 1px dashed var(--rule); }
+[data-portal-screen="food"] .upi-link { justify-self: center; background: none; border: 0; box-shadow: none; color: var(--ink-2); font-size: 13px; text-decoration: underline; }
+[data-portal-screen="food"] .upi-status { margin: 0; font-size: 14px; line-height: 1.5; color: var(--ink); }
+[data-portal-screen="food"] .upi-receipt { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 0; font-size: 13px; }
+[data-portal-screen="food"] .upi-receipt dt { color: var(--ink-2); }
+[data-portal-screen="food"] .upi-receipt dd { margin: 0; font-weight: 700; color: var(--ink); word-break: break-all; }
+[data-portal-screen="food"] .upi-order.is-paid { border-color: #12b76a; background: #f3fbf6; }
+[data-portal-screen="food"] .upi-order.is-failed { border-color: #f04438; background: #fff6f5; }
+@media (prefers-reduced-motion: reduce) { .upi-app { transition: none; } }

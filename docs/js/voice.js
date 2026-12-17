@@ -38,13 +38,16 @@
     { code: 'ml', label: 'മലയാളം', speech: 'ml-IN' },
     { code: 'te', label: 'తెలుగు', speech: 'te-IN' },
   ];
+  // The SraVaani server is only used when this page is opened with ?api=<server> (or window.HOSPINAVI_VOICE_API is
+  // set). It used to be remembered on the device, so one old ?api= link left the mic pointing at a dead server
+  // forever ("not supported" in every language). The saved value is now cleared and ignored.
   let API = '';
   try {
-    const q = new URLSearchParams(location.search).get('api');
-    if (q !== null) localStorage.setItem('hospinaviVoiceApi', q);
-    API = (q !== null ? q : localStorage.getItem('hospinaviVoiceApi')) || window.HOSPINAVI_VOICE_API || '';
+    localStorage.removeItem('hospinaviVoiceApi');
+    API = new URLSearchParams(location.search).get('api') || window.HOSPINAVI_VOICE_API || '';
   } catch (e) { API = window.HOSPINAVI_VOICE_API || ''; }
   API = API.replace(/\/+$/, '');
+  let serverDown = false;   // set when the server fails once; the browser's own recogniser takes over
 
   const UI = {
     en: { ask: 'Ask by voice', listening: 'Listening… speak now', thinking: 'Finding it…', said: 'You said', nosupport: 'Voice is not supported in this browser. Type in "Where to?" instead (any language works).', denied: 'Microphone blocked. Allow it in the browser, or type in "Where to?".', hint: 'e.g. "Where is the library?" or "Room 3702"', type: 'Or type in any language…', mean: 'Did you mean', reply: '{name} is {floor}. Follow the green line on the map.' },
@@ -53,6 +56,16 @@
     ml: { ask: 'ശബ്ദത്തിൽ ചോദിക്കുക', listening: 'കേൾക്കുന്നു… സംസാരിക്കുക', thinking: 'കണ്ടെത്തുന്നു…', said: 'നിങ്ങൾ പറഞ്ഞത്', nosupport: 'ഈ ബ്രൗസറിൽ ശബ്ദം ലഭ്യമല്ല. താഴെ ടൈപ്പ് ചെയ്യുക.', denied: 'മൈക്ക് അനുമതിയില്ല. ബ്രൗസറിൽ അനുവദിക്കുക അല്ലെങ്കിൽ ടൈപ്പ് ചെയ്യുക.', hint: 'ഉദാ: "ലൈബ്രറി എവിടെയാണ്?" അല്ലെങ്കിൽ "റൂം 3702"', type: 'അല്ലെങ്കിൽ ഇവിടെ ടൈപ്പ് ചെയ്യുക…', mean: 'ഇതാണോ ഉദ്ദേശിച്ചത്', reply: '{name} {floor}യിലാണ്. മാപ്പിലെ പച്ച വര പിന്തുടരുക.' },
     te: { ask: 'వాయిస్‌తో అడగండి', listening: 'వింటున్నాను… మాట్లాడండి', thinking: 'వెతుకుతున్నాను…', said: 'మీరు చెప్పింది', nosupport: 'ఈ బ్రౌజర్‌లో వాయిస్ శోధన అందుబాటులో లేదు. బదులుగా టైప్ చేయండి.', denied: 'మైక్రోఫోన్ అనుమతి లేదు. బ్రౌజర్‌లో అనుమతించండి లేదా టైప్ చేయండి.', hint: 'ఉదా: "గ్రంథాలయం ఎక్కడ?" లేదా "గది 3702"', type: 'లేదా ఇక్కడ ఏ భాషలోనైనా టైప్ చేయండి…', mean: 'మీరు ఉద్దేశించింది', reply: '{name} {floor}లో ఉంది. మ్యాప్‌లోని ఆకుపచ్చ మార్గాన్ని అనుసరించండి.', voiceUnavailable: 'ఈ పరికరంలో తెలుగు వాయిస్ అందుబాటులో లేదు. సమాధానాన్ని తెరపై చదవండి.' },
   };
+
+  // why the microphone did not work, in each language (one clear next step each)
+  const ERR = {
+    en: { noSpeech: 'I did not hear anything. Tap the mic and speak close to the phone.', network: 'Speech recognition needs the internet. Check your connection and try again, or type below.', langNo: 'This browser cannot recognise English speech. Type below instead.', noMic: 'No microphone found. Type below instead.', inApp: 'Voice does not work inside this app. Open the page in Chrome or Safari, or type below.', noVoice: 'Spoken replies are not installed for this language on this device. The answer is shown as text.' },
+    kn: { noSpeech: 'ಏನೂ ಕೇಳಿಸಲಿಲ್ಲ. ಮೈಕ್ ಒತ್ತಿ ಫೋನ್ ಹತ್ತಿರ ಮಾತನಾಡಿ.', network: 'ಧ್ವನಿ ಗುರುತಿಸಲು ಇಂಟರ್ನೆಟ್ ಬೇಕು. ಸಂಪರ್ಕ ಪರಿಶೀಲಿಸಿ ಅಥವಾ ಕೆಳಗೆ ಟೈಪ್ ಮಾಡಿ.', langNo: 'ಈ ಬ್ರೌಸರ್ ಕನ್ನಡ ಮಾತನ್ನು ಗುರುತಿಸುವುದಿಲ್ಲ. ಬೇರೆ ಭಾಷೆ ಆಯ್ಕೆಮಾಡಿ ಅಥವಾ ಟೈಪ್ ಮಾಡಿ.', noMic: 'ಮೈಕ್ರೊಫೋನ್ ಸಿಗಲಿಲ್ಲ. ಕೆಳಗೆ ಟೈಪ್ ಮಾಡಿ.', inApp: 'ಈ ಆ್ಯಪ್‌ನೊಳಗೆ ಧ್ವನಿ ಕೆಲಸ ಮಾಡುವುದಿಲ್ಲ. Chrome ಅಥವಾ Safari ನಲ್ಲಿ ತೆರೆಯಿರಿ.', noVoice: 'ಈ ಸಾಧನದಲ್ಲಿ ಕನ್ನಡ ಧ್ವನಿ ಉತ್ತರ ಲಭ್ಯವಿಲ್ಲ. ಉತ್ತರ ಪಠ್ಯದಲ್ಲಿ ತೋರಿಸಲಾಗಿದೆ.' },
+    hi: { noSpeech: 'कुछ सुनाई नहीं दिया। माइक दबाएँ और फ़ोन के पास बोलें।', network: 'आवाज़ पहचानने के लिए इंटरनेट चाहिए। कनेक्शन जाँचें या नीचे टाइप करें।', langNo: 'यह ब्राउज़र हिन्दी बोली नहीं पहचानता। नीचे टाइप करें।', noMic: 'माइक्रोफ़ोन नहीं मिला। नीचे टाइप करें।', inApp: 'इस ऐप के अंदर आवाज़ काम नहीं करती। पेज को Chrome या Safari में खोलें।', noVoice: 'इस डिवाइस पर हिन्दी बोली हुई आवाज़ उपलब्ध नहीं है। जवाब टेक्स्ट में दिखाया गया है।' },
+    ml: { noSpeech: 'ഒന്നും കേട്ടില്ല. മൈക്ക് അമർത്തി ഫോണിനടുത്ത് സംസാരിക്കുക.', network: 'ശബ്ദം തിരിച്ചറിയാൻ ഇന്റർനെറ്റ് വേണം. കണക്ഷൻ പരിശോധിക്കുക അല്ലെങ്കിൽ താഴെ ടൈപ്പ് ചെയ്യുക.', langNo: 'ഈ ബ്രൗസർ മലയാളം സംസാരം തിരിച്ചറിയില്ല. താഴെ ടൈപ്പ് ചെയ്യുക.', noMic: 'മൈക്രോഫോൺ കണ്ടെത്തിയില്ല. താഴെ ടൈപ്പ് ചെയ്യുക.', inApp: 'ഈ ആപ്പിനുള്ളിൽ ശബ്ദം പ്രവർത്തിക്കില്ല. Chrome അല്ലെങ്കിൽ Safari-യിൽ തുറക്കുക.', noVoice: 'ഈ ഉപകരണത്തിൽ മലയാളം ശബ്ദ മറുപടി ലഭ്യമല്ല. ഉത്തരം ടെക്സ്റ്റായി കാണിച്ചിരിക്കുന്നു.' },
+    te: { noSpeech: 'ఏమీ వినిపించలేదు. మైక్ నొక్కి ఫోన్ దగ్గర మాట్లాడండి.', network: 'స్వరం గుర్తించడానికి ఇంటర్నెట్ కావాలి. కనెక్షన్ చూడండి లేదా కింద టైప్ చేయండి.', langNo: 'ఈ బ్రౌజర్ తెలుగు మాటను గుర్తించదు. కింద టైప్ చేయండి.', noMic: 'మైక్రోఫోన్ కనబడలేదు. కింద టైప్ చేయండి.', inApp: 'ఈ యాప్‌లో వాయిస్ పనిచేయదు. Chrome లేదా Safari లో తెరవండి.', noVoice: 'ఈ పరికరంలో తెలుగు వాయిస్ సమాధానం అందుబాటులో లేదు. సమాధానం టెక్స్ట్‌గా చూపబడింది.' },
+  };
+  const IN_APP = /FBAN|FBAV|Instagram|MicroMessenger|WhatsApp|Snapchat|Telegram|Line\/|; wv\)|GSA\//i.test(navigator.userAgent || '');
 
   // campus replies name the block too
   const BLOCK_REPLY = {
@@ -209,6 +222,7 @@
 
   // ------------------------------------------------------------------ speech out
   const player = new Audio();
+  try { if (window.speechSynthesis) speechSynthesis.getVoices(); } catch (e) { /* voices load lazily */ }
   function speak(text, lang, audioPath) {
     try { player.pause(); window.speechSynthesis && speechSynthesis.cancel(); } catch (e) { /* ignore */ }
     if (audioPath && API) { player.src = API + audioPath; player.play().catch(() => {}); return true; }
@@ -218,9 +232,13 @@
     const code = language.speech;
     const u = new SpeechSynthesisUtterance(String(text).replace(/\b(\d)([0-9UM])(\d)(\d)\b/g, '$1 $2 $3 $4')); u.lang = code;
     const voices = speechSynthesis.getVoices();
-    const v = voices.find((x) => (x.lang || '').replace('_', '-').toLowerCase().startsWith(code.slice(0, 2)));
-    if (lang === 'te' && !v) return false;
+    const v = voices.find((x) => (x.lang || '').replace('_', '-').toLowerCase() === code.toLowerCase())
+      || voices.find((x) => (x.lang || '').replace('_', '-').toLowerCase().startsWith(code.slice(0, 2)));
+    // voices are listed once they have loaded: a loaded list with nothing for this language means the device cannot say it
+    if (!v && voices.length && lang !== 'en') { speak.missing = true; return false; }
+    speak.missing = false;
     if (v) u.voice = v;
+    u.rate = 0.95;
     speechSynthesis.speak(u);
     return true;
   }
@@ -260,7 +278,7 @@
       html += `<div class="v-alts">${t.mean}: ` + alternatives.map((a) => `<button type="button" data-d="${a}">${esc(deptName(a, lang))}</button>`).join('') + '</div>';
     }
     const spoken = speak(text, lang, serverReply && serverReply.audio);
-    if (lang === 'te' && !spoken) html += `<div class="v-hint">${esc(UI.te.voiceUnavailable)}</div>`;
+    if (!spoken && speak.missing) html += `<div class="v-hint">${esc(ERR[lang].noVoice)}</div>`;
     out(html, room ? 'ok' : 'warn');
     box.querySelectorAll('.v-alts button').forEach((b) => b.onclick = () => go(b.dataset.d, '', [], null));
     if (room) NAV.closeDrawer && NAV.closeDrawer();
@@ -295,39 +313,58 @@
     go(m.best ? m.best.id : null, text, m.alternatives, null);
   }
 
-  // speech in: server (SraVaani) if configured, else the browser's recogniser
+  // speech in: server (SraVaani) if configured and answering, else the browser's recogniser
   let busy = false;
+  const toast = (msg, kind, retry) => { if (window.HospiVoice && window.HospiVoice.onStatus) window.HospiVoice.onStatus(msg, kind, retry); };
+  function status(msg, cls, retry) { out(esc(msg), cls); toast(msg, cls, retry); }
   async function listen() {
     if (busy) return;
-    const t = UI[lang];
-    if (API && navigator.mediaDevices && window.MediaRecorder) return recordForServer();
+    const t = UI[lang], e = ERR[lang];
+    if (IN_APP) { status(e.inApp, 'warn'); return; }
+    if (API && !serverDown && navigator.mediaDevices && window.MediaRecorder) return recordForServer();
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SR) { out(esc(t.nosupport), 'warn'); return; }
-    const rec = new SR();
+    if (!SR) { status(t.nosupport, 'warn'); return; }
+    let rec;
+    try { rec = new SR(); } catch (err) { status(t.nosupport, 'warn'); return; }
     rec.lang = LANGS.find((l) => l.code === lang).speech;
-    rec.interimResults = false; rec.maxAlternatives = 3;
-    busy = true; $('.v-mic').classList.add('rec'); out(esc(t.listening));
-    let got = false;
-    rec.onresult = (e) => {
+    rec.continuous = false; rec.interimResults = false; rec.maxAlternatives = 3;
+    busy = true; const mic = $('.v-mic'); if (mic) mic.classList.add('rec'); status(t.listening, 'listening');
+    let got = false, started = false, failed = false;
+    // some browsers accept start() and then never start; do not leave the person waiting on a silent mic
+    const watchdog = setTimeout(() => { if (!started) { failed = true; try { rec.abort(); } catch (err) { /* ignore */ } busy = false; status(e.network, 'warn', true); } }, 5000);
+    rec.onstart = () => { started = true; clearTimeout(watchdog); };
+    rec.onaudiostart = () => { started = true; clearTimeout(watchdog); };
+    rec.onresult = (ev) => {
       got = true;
-      const alts = [...e.results[0]].map((a) => a.transcript);
+      const alts = [...ev.results[0]].map((a) => a.transcript);
       // pick the first alternative that matches a department
       const hit = alts.find((a) => match(a, lang).best || findRoom(a)) || alts[0];
-      out(esc(t.thinking)); handleText(hit, null);
+      out(esc(t.thinking)); toast(t.thinking, 'thinking'); handleText(hit, null); toast('', 'done');
     };
-    rec.onerror = (e) => {
-      if (e.error === 'not-allowed' || e.error === 'service-not-allowed') out(esc(t.denied), 'warn');
-      else if (!got) out(esc(lang === 'te' && e.error === 'language-not-supported' ? 'ఈ బ్రౌజర్‌లో తెలుగు వాయిస్ గుర్తింపు అందుబాటులో లేదు. టైప్ చేయండి.' : t.nosupport), 'warn');
+    rec.onerror = (ev) => {
+      failed = true; clearTimeout(watchdog);
+      const code = ev.error;
+      if (code === 'aborted') return;
+      if (code === 'not-allowed' || code === 'service-not-allowed') status(t.denied, 'warn');
+      else if (code === 'no-speech') status(e.noSpeech, 'warn', true);
+      else if (code === 'network') status(e.network, 'warn', true);
+      else if (code === 'language-not-supported') status(e.langNo, 'warn');
+      else if (code === 'audio-capture') status(e.noMic, 'warn');
+      else status(t.nosupport, 'warn');
     };
-    rec.onend = () => { busy = false; const m = $('.v-mic'); if (m) m.classList.remove('rec'); if (!got && $('.v-out').textContent === t.listening) out(''); };
-    try { rec.start(); } catch (e) { busy = false; out(esc(t.nosupport), 'warn'); }
+    rec.onend = () => {
+      clearTimeout(watchdog); busy = false;
+      const m = $('.v-mic'); if (m) m.classList.remove('rec');
+      if (!got && !failed) status(e.noSpeech, 'warn', true);   // ended without a word and without an error
+    };
+    try { rec.start(); } catch (err) { clearTimeout(watchdog); busy = false; status(t.nosupport, 'warn'); }
   }
 
   async function recordForServer() {
     const t = UI[lang];
     let stream;
     try { stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } }); }
-    catch (e) { out(esc(t.denied), 'warn'); return; }
+    catch (e) { status(t.denied, 'warn'); return; }
     const type = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg'].find((m) => MediaRecorder.isTypeSupported(m));
     const rec = type ? new MediaRecorder(stream, { mimeType: type }) : new MediaRecorder(stream);
     const chunks = [];
@@ -339,7 +376,7 @@
       const f = new FormData(); f.append('lang', lang);
       f.append('audio', new Blob(chunks, { type: mime }), 'q.' + (mime.includes('mp4') ? 'm4a' : mime.includes('ogg') ? 'ogg' : 'webm'));
       try { handleText('', await askServer(f)); }
-      catch (e) { out(esc(t.nosupport), 'warn'); }
+      catch (e) { serverDown = true; status(ERR[lang].network, 'warn', true); }
     };
     busy = true; $('.v-mic').classList.add('rec'); out(esc(t.listening) + ' <button type="button" class="btn small v-stop">■</button>');
     $('.v-stop').onclick = () => rec.state === 'recording' && rec.stop();
@@ -363,5 +400,5 @@
   }
 
   render();
-  window.HospiVoice = { match, nearestRoom, replyText, setLang: (l) => { lang = l; render(); }, ask: (text) => handleText(text, null), api: () => API };
+  window.HospiVoice = { listen, langs: LANGS, getLang: () => lang, onStatus: null, match, nearestRoom, replyText, setLang: (l) => { lang = l; try { localStorage.setItem('sjecLang', l); } catch (e) { /* ignore */ } render(); }, ask: (text) => handleText(text, null), api: () => API };
 })();

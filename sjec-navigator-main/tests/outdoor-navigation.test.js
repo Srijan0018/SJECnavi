@@ -88,3 +88,27 @@ test('simulation: route-matched GPS beats raw GPS on a real campus route', () =>
   const within5 = (a) => a.filter((v) => v <= 5).length / a.length;
   assert.ok(within5(matched) > within5(raw) + 0.1, `matched ${within5(matched).toFixed(2)} vs raw ${within5(raw).toFixed(2)}`);
 });
+
+test('Admin Block: the front door is a level entrance onto Upper Ground, Lower Ground is entered from Student Square', () => {
+  const front = B.connectors.find((c) => c.id === 'ADM-ENT');
+  assert.equal(front.kind, 'entry');
+  const floorOf = (id) => B.floors.find((f) => f.rooms.some((r) => r.id === id))?.code;
+  assert.equal(floorOf('ADMIN-ENT'), '1', 'the front entrance is on Upper Ground');
+  assert.equal(floorOf('ADMIN-ENT2'), 'G', 'the Student Square door is on Lower Ground');
+  // from the Main Gate to an Upper Ground room: through the front door, no stairs, so step-free routes work
+  for (const opts of [{}, { avoidStairs: true }]) {
+    const r = NG.route(graph, 'G-MAINGATE', 'ADMIN-1-10', opts);
+    assert.ok(r, `Principal's Room is reachable ${JSON.stringify(opts)}`);
+    assert.ok(r.path.some((n) => n.id === 'ADM-ENT@1') && !r.edges.some((e) => e.kind === 'stairs'), 'enters by the front door and climbs nothing');
+    assert.ok(r.distance < 260, `the front way is short (${Math.round(r.distance)} m)`);
+  }
+  const text = NG.directions(graph, NG.route(graph, 'G-MAINGATE', 'ADMIN-1-10'), B).map((s) => s.text).join('\n');
+  assert.match(text, /level entrance, no steps/);
+  assert.doesNotMatch(text, /Take the Admin Block main entrance up/);
+  // from a Lower Ground room to Upper Ground the way is the spiral stairs, never out of the front door
+  const inside = NG.route(graph, 'ADMIN-G-03', 'ADMIN-1-10');
+  assert.ok(inside.path.some((n) => n.id.startsWith('ADM-ST1@')) && !inside.path.some((n) => n.id === 'ADM-ENT@G'));
+  // neighbours that rely on their own "not on the map" approach are still reachable
+  assert.ok(NG.route(graph, 'G-MAINGATE', 'AB1-G-07'));
+  assert.ok(graph.approaches.some((a) => a.from === 'ADM-ENT@G'), 'the front door has an announced approach from the mapped path');
+});

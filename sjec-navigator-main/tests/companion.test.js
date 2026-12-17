@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   LANGUAGES, LANGUAGE_CODES, LIMITS, buildGeminiBody, buildSystemInstruction, createRateLimiter, createSseParser,
-  OFF_SCOPE_REPLY, extractText, hasRecords, isSafeModelName, validateRequest,
+  OFF_SCOPE_REPLY, SECTION_LABELS, extractText, hasRecords, isSafeModelName, validateRequest,
 } from '../supabase/functions/_shared/companion-rules.js';
 import { handleCompanion } from '../supabase/functions/_shared/companion-handler.js';
 import { createSession, parseReply, speakable, stripMapTags, takeSentences } from '../js/companion/core.js';
@@ -112,7 +112,7 @@ test('handler uses GEMINI_MODEL when safe and falls back otherwise', async () =>
   await handle(post(goodBody), { getEnv: env({ GEMINI_API_KEY: 'k', GEMINI_MODEL: 'gemini-test-model' }), fetchImpl });
   await handle(post(goodBody), { getEnv: env({ GEMINI_API_KEY: 'k', GEMINI_MODEL: '../bad' }), fetchImpl });
   assert.match(urls[0], /models\/gemini-test-model:/);
-  assert.match(urls[1], /models\/gemini-2.5-flash:/);
+  assert.match(urls[1], /models\/gemini-flash-latest:/);
 });
 
 test('handler error paths', async () => {
@@ -207,10 +207,11 @@ test('UI strings exist for every language with the same keys', () => {
   assert.equal(t('fr', 'title'), STRINGS.en.title, 'unknown language falls back to English');
 });
 
-test('prompt makes the records the only source and defines the tags', () => {
+test('prompt is forgiving, keeps college facts tied to the records and defines the tags', () => {
   const text = buildSystemInstruction('en', goodBody.context);
-  assert.match(text, /only source of truth/);
-  assert.match(text, /\[\[offtopic\]\]/);
+  assert.match(text, /spelling mistakes/);
+  assert.match(text, /must come from the numbered RECORDS/);
+  assert.doesNotMatch(text, /\[\[offtopic\]\]/);
   assert.match(text, /\[\[unknown\]\]/);
   assert.match(text, /\[\[src:/);
   assert.ok(text.includes('[S1] Canteen'));
@@ -218,14 +219,22 @@ test('prompt makes the records the only source and defines the tags', () => {
   assert.ok(hasRecords(goodBody.context) && !hasRecords('') && !hasRecords('PLACES\nid=A'));
 });
 
-test('handler refuses requests that carry no college records, without calling Gemini', async () => {
-  let called = false;
-  for (const language of ['en', 'hi', 'kn']) {
-    const response = await handle(post({ ...goodBody, language, context: '' }), { fetchImpl: async () => { called = true; return new Response(''); } });
-    assert.equal(response.status, 200);
-    assert.deepEqual(await readEvents(response), [{ text: OFF_SCOPE_REPLY[language] }, { done: true, scope: 'refused' }]);
+test('prompt asks for a structured, translated layout in every language and never shows raw ids', () => {
+  for (const language of LANGUAGE_CODES) {
+    const text = buildSystemInstruction(language, goodBody.context);
+    for (const label of Object.values(SECTION_LABELS[language])) assert.ok(text.includes(`**${label}**`), `${language}: ${label}`);
+    assert.match(text, /ANSWER LAYOUT/);
+    assert.match(text, /Never show map ids/);
   }
-  assert.equal(called, false);
+});
+
+test('handler still answers when no college records match (general or vague questions)', async () => {
+  const sent = [];
+  const response = await handle(post({ ...goodBody, context: '' }), { fetchImpl: async (url, init) => { sent.push(JSON.parse(init.body)); return new Response(sseBody(geminiChunk('Sure.')), { status: 200 }); } });
+  assert.equal(response.status, 200);
+  assert.deepEqual(await readEvents(response), [{ text: 'Sure.' }, { done: true }]);
+  assert.equal(sent.length, 1);
+  assert.match(sent[0].systemInstruction.parts[0].text, /none for this message/);
 });
 
 test('server refusal text matches the client scope gate in every language', () => {
@@ -276,4 +285,19 @@ test('session answers from the best record when the AI service is unavailable', 
     assert.equal(reply.text, 'Library: Opens at 8.');
     assert.deepEqual(reply.ids, ['LIB-1']);
   }
+});
+
+test('handler falls back to another model when the first is gone (404) and reports the status when all fail', async () => {
+  const urls = [];
+  const gone = async (url) => { urls.push(url); return urls.length === 1 ? new Response('{}', { status: 404 }) : new Response(sseBody(geminiChunk('ok')), { status: 200 }); };
+  const ok = await handle(post(goodBody), { getEnv: env({ GEMINI_API_KEY: 'k', GEMINI_MODEL: 'gemini-old-model' }), fetchImpl: gone });
+  assert.equal(ok.status, 200);
+  assert.deepEqual(await readEvents(ok), [{ text: 'ok' }, { done: true }]);
+  assert.match(urls[0], /models\/gemini-old-model:/); assert.match(urls[1], /models\/gemini-flash-latest:/);
+  const dead = await handle(post(goodBody), { fetchImpl: async () => new Response('{}', { status: 404 }) });
+  assert.equal(dead.status, 502);
+  const body = await dead.json(); assert.equal(body.error, 'upstream'); assert.equal(body.upstreamStatus, 404);
+  const badKey = []; 
+  const denied = await handle(post(goodBody), { fetchImpl: async (u) => { badKey.push(u); return new Response('{}', { status: 403 }); } });
+  assert.equal(denied.status, 502); assert.equal(badKey.length, 1);
 });
