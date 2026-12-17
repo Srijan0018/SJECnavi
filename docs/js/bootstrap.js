@@ -13,8 +13,8 @@ const classicScripts = [
   'js/room-models.js?v=5',
   'js/app.js?v=76',
   'js/gps-engine.js?v=1',
-  'js/tracking.js?v=40',
-  'js/ar.js?v=44',
+  'js/tracking.js?v=41',
+  'js/ar.js?v=48',
   'js/voice.js?v=35',
 ];
 

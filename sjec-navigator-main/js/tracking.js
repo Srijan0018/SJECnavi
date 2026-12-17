@@ -184,11 +184,21 @@
 
   function stageStart() { return T.stage === 0 ? 0 : route.stops[T.stage - 1].d; }
 
+  // Distance walked, measured in metres by the phone's own motion tracking (AR). It is far more accurate than counting
+  // steps and needs no compass, so while AR is driving (T.external) steps are only counted for the display.
+  function addDistance(m) {
+    if (!T.on || !route || !m || !isFinite(m)) return;
+    lastStepT = Date.now();
+    if (m < 0) { T.arrived = false; T.holding = null; T.d = Math.max(stageStart(), T.d + m); update(false, true); return; }
+    if (T.arrived || T.holding) return;
+    T.d += m; update(false);
+  }
   function addSteps(n) {
     if (!T.on || !route) return;
     T.steps += n;                                   // always count, even while waiting at a lift
     lastStepT = Date.now();
     try { const c = $('wkCount'); c.classList.remove('tick'); void c.offsetWidth; c.classList.add('tick'); } catch (e) { /* ignore */ }
+    if (T.external) { render(); return; }
     const dir = stepDirection();
     if (dir === -1) {
       T.arrived = false; T.holding = null;
@@ -403,6 +413,7 @@
       return;
     }
     G.offCount = 0; G.match = { d: m.d, t: now }; G.active = true; T.gps = true;
+    if (T.external) return;                         // AR is measuring the walk: GPS wobble must not move the path under you
     // standing still (the motion sensor felt no step for a few seconds): GPS wobble must not move you along the route
     if (T.gotSensor && now - lastStepT > 3000) { $('wkSensor').textContent = `Following GPS (±${G.status.radius} m) and your steps · standing still`; return; }
     // trust GPS more when it is good; blend with the footstep estimate when it is only fair
@@ -536,5 +547,5 @@
 
   NAV.onRoute(reset);
   reset();
-  window.BlockNav.tracking = { start, stop, addSteps, toggleDir, state: T, view: () => T.view, det, C, gps: gpsStatus, _onGps: onGps, _gpsLog: () => G.log, _seg: () => route && segsAround(), _bearing: bearingOf, route: () => route, positionAt: (d, s) => route && positionAt(d, s) };
+  window.BlockNav.tracking = { start, stop, addSteps, addDistance, setExternal: (on) => { T.external = !!on; }, walking: (ms) => !T.gotSensor || Date.now() - lastStepT < ms, toggleDir, state: T, view: () => T.view, det, C, gps: gpsStatus, _onGps: onGps, _gpsLog: () => G.log, _seg: () => route && segsAround(), _bearing: bearingOf, route: () => route, positionAt: (d, s) => route && positionAt(d, s) };
 })();
