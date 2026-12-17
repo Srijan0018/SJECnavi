@@ -1530,7 +1530,16 @@
     if (!p) return;
     // A bridge waypoint sign (e.g. "To Kalam Auditorium (AB-II)") just names the real room on the far
     // side; tapping it should open/route to that room itself, not a card for the sign.
+    const sign = p;
     if (p.target) p = byId.get(p.target) || p;
+    if (sign.target && p !== sign && B.blocks) {
+      // Jump the view to the real room's own block & floor, so tapping the sign actually shows that
+      // place — its own 3D model, same as when you browse to it directly — not just a text card.
+      state.focusBlock = p.block || state.focusBlock;
+      state.focusPoint = null; state.outside = false; state.all = false;
+      if (p.floor) state.floor = p.floor;
+      refreshView(true);
+    }
     if (B.blocks && CAMPUS_OD) { showPlaceCard(p); return; }   // tap a room: choose "Go here" or "I'm here"
     if (!state.from) fromBox.set(p); else toBox.set(p);
     compute();
