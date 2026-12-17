@@ -43,7 +43,8 @@ export function mountCompanion(view, options) {
   const { onBack, endpoint, headers, brain, resolvePlace = () => null, showOnMap = () => {} } = options;
 
   let language = LANGUAGE_CODES.includes(store.get('sjec.companion.lang')) ? store.get('sjec.companion.lang') : DEFAULT_LANGUAGE;
-  let speakReplies = store.get('sjec.companion.speak', '0') === '1';
+  const speakReplies = false;   // answers are never read aloud by themselves: each one has a Listen button
+  let activeListen = null;      // the Listen button whose answer is being read now
   let status = 'idle';          // idle | listening | thinking | speaking
   let busy = false;
   let lastQuestion = '';
@@ -86,16 +87,10 @@ export function mountCompanion(view, options) {
   });
   const speakBtn = withIcon(make('button', 'cmp-iconbtn cmp-speak'), 'speaker');
   speakBtn.type = 'button';
-  speakBtn.addEventListener('click', () => {
-    speakReplies = !speakReplies;
-    store.set('sjec.companion.speak', speakReplies ? '1' : '0');
-    if (!speakReplies) voice.cancelSpeech();
-    paint();
-  });
   const newBtn = withIcon(make('button', 'cmp-iconbtn cmp-new'), 'plus');
   newBtn.type = 'button';
   newBtn.addEventListener('click', resetChat);
-  tools.append(speakBtn, newBtn);
+  tools.append(newBtn);   // (no read-aloud switch: reading is opt-in per answer)
   head.append(back, title, tools, langGroup);
 
   /* ---------- hero (empty state) ---------- */
@@ -153,7 +148,7 @@ export function mountCompanion(view, options) {
   const voice = createVoice({
     getLanguage: () => language,
     onListening: (on) => { if (on) setStatus('listening'); else if (status === 'listening') setStatus('idle'); },
-    onSpeaking: (on) => { if (on) setStatus('speaking'); else if (status === 'speaking') setStatus('idle'); },
+    onSpeaking: (on) => { if (on) setStatus('speaking'); else { if (status === 'speaking') setStatus('idle'); resetListen(); } },
     onInterim: (text) => { input.value = text; input.classList.add('is-interim'); },
     onFinal: (text) => { input.classList.remove('is-interim'); ask(text, true); },
     onError: (code) => { input.classList.remove('is-interim'); input.value = ''; systemNote(s(code)); },
@@ -267,11 +262,18 @@ export function mountCompanion(view, options) {
       actions.append(button);
     });
     if (voice.outputSupported) {
-      const replay = withIcon(make('button', 'cmp-smallbtn'), 'speaker');
+      const replay = withIcon(make('button', 'cmp-listenbtn'), 'speaker');
       replay.type = 'button';
-      replay.setAttribute('aria-label', s('speakReplies'));
-      replay.title = s('speakReplies');
-      replay.addEventListener('click', () => { voice.cancelSpeech(); speakText(text, true); });
+      const label = make('span', '', s('listen'));
+      replay.append(label);
+      replay.setAttribute('aria-label', s('listen'));
+      replay.addEventListener('click', () => {
+        const same = activeListen === replay;
+        voice.cancelSpeech(); resetListen();
+        if (same) return;   // second tap stops it
+        activeListen = replay; replay.classList.add('is-playing'); label.textContent = s('stopListen');
+        speakText(text, true);
+      });
       actions.append(replay);
     }
     if (navigator.clipboard) {
@@ -318,6 +320,13 @@ export function mountCompanion(view, options) {
     }
   }
 
+  function resetListen() {
+    if (!activeListen) return;
+    activeListen.classList.remove('is-playing');
+    const l = activeListen.querySelector('span'); if (l) l.textContent = s('listen');
+    activeListen = null;
+  }
+
   function speakText(text, force) {
     if (!(force || speakReplies)) return;
     const can = voice.canSpeak(language);
@@ -350,7 +359,7 @@ export function mountCompanion(view, options) {
     setStatus('thinking');
     scrollDown(true);
 
-    const wantsVoice = viaVoice || speakReplies;
+    const wantsVoice = false;   // never read aloud on its own, even when the question was spoken
     let spoken = 0;
     try {
       const reply = await session.send(text, {

@@ -12,16 +12,16 @@ const classicScripts = [
   'data/sjec_voice.js?v=35',
   'data/sjec_campus.js?v=51',
   'js/graph.js?v=44',
-  'js/outdoor.js?v=54',
-  'js/interior-floor.js?v=2',
+  'js/outdoor.js?v=59',
+  'js/interior-floor.js?v=3',
   'js/room-models.js?v=6',
   'js/step-counter.js?v=1',
   'js/app.js?v=86',
   'js/gps-engine.js?v=1',
   'js/tracking.js?v=47',
   'js/ar.js?v=53',
-  'js/voice.js?v=35',
-  'js/navpanel.js?v=3',
+  'js/voice.js?v=42',
+  'js/navpanel.js?v=9',
 ];
 
 function loadClassicScript(path) {

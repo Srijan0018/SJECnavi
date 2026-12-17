@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   clearOrder, deviceKind, fixedPricePaise, isOrderCode, loadOrder, makeOrderCode, normalisePhone, normaliseReference,
-  priceCart, rupees, saveOrder, upiLinks, upiQuery, upiUrl,
+  priceCart, rupees, saveOrder, upiLinks, upiQuery, upiUrl, billHtml, billNumber,
 } from '../js/upi.js';
 
 const memory = () => { const data = new Map(); return { getItem: (k) => data.get(k) ?? null, setItem: (k, v) => data.set(k, String(v)), removeItem: (k) => data.delete(k) }; };
@@ -70,4 +70,23 @@ test('a saved order survives a reload, expires, and rejects junk', () => {
   store.setItem('sjecUpiOrder', '{"code":"nope"}'); assert.equal(loadOrder(store), null);
   store.setItem('sjecUpiOrder', 'not json'); assert.equal(loadOrder(store), null);
   saveOrder(order, store); clearOrder(store); assert.equal(loadOrder(store, 2000), null);
+});
+
+test('Android shows FamPay, BHIM, CRED and Amazon Pay as app-specific links; iOS keeps the safe set', () => {
+  const query = upiQuery({ vpa: 'owner@okaxis', payeeName: 'SJEC', amountPaise: 4000, code: 'SJ-K7M2QX' });
+  const android = upiLinks(query, { android: true });
+  assert.deepEqual(android.map((l) => l.id), ['gpay', 'phonepe', 'paytm', 'fampay', 'bhim', 'cred', 'amazonpay', 'any']);
+  assert.match(android.find((l) => l.id === 'fampay').href, /^intent:\/\/pay\?.*#Intent;scheme=upi;package=com\.fampay\.in;end$/);
+  assert.deepEqual(upiLinks(query, { ios: true }).map((l) => l.id), ['gpay', 'phonepe', 'paytm', 'any']);
+});
+
+test('the bill lists the order, shows the amount and the transaction ID, and escapes what the customer typed', () => {
+  const order = { code: 'SJ-K7M2QX', name: '<b>Asha</b>', amountPaise: 9200, outletName: 'College Canteen', reference: '412345678901',
+    lines: [{ name: 'Set Dosa', quantity: 2, unitPaise: 4000, linePaise: 8000 }, { name: 'Tea', quantity: 1, unitPaise: 1200, linePaise: 1200 }] };
+  const at = new Date(2026, 11, 17, 21, 5).getTime();
+  assert.equal(billNumber(order, at), 'SJB-20261217-K7M2QX');
+  const html = billHtml(order, { paidAt: at });
+  assert.ok(html.includes('SJB-20261217-K7M2QX') && html.includes('₹92') && html.includes('412345678901') && html.includes('Set Dosa'));
+  assert.ok(html.includes('09:05 pm') || html.includes('9:05 pm'));
+  assert.ok(!html.includes('<b>Asha</b>') && html.includes('&lt;b&gt;Asha&lt;/b&gt;'));
 });

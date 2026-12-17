@@ -61,10 +61,10 @@
 
   // strings for the AI conversation
   const XS = {
-    en: { newChat: 'New chat', endCall: 'End call', offline: 'The AI is not reachable right now, so I am using basic search.', callEnded: 'Call ended. Tap the mic to talk again.', tapMic: 'Tap the mic to continue.', tooLong: 'That is too long. Please keep it short.', busy: 'The AI is busy. Please try again in a moment.' },
-    kn: { newChat: 'ಹೊಸ ಚಾಟ್', endCall: 'ಕರೆ ಮುಗಿಸಿ', offline: 'AI ಈಗ ಲಭ್ಯವಿಲ್ಲ, ಸಾಮಾನ್ಯ ಹುಡುಕಾಟ ಬಳಸುತ್ತಿದ್ದೇನೆ.', callEnded: 'ಕರೆ ಮುಗಿಯಿತು. ಮತ್ತೆ ಮಾತನಾಡಲು ಮೈಕ್ ಒತ್ತಿ.', tapMic: 'ಮುಂದುವರಿಸಲು ಮೈಕ್ ಒತ್ತಿ.', tooLong: 'ತುಂಬಾ ಉದ್ದವಾಗಿದೆ. ಚಿಕ್ಕದಾಗಿ ಹೇಳಿ.', busy: 'AI ಬ್ಯುಸಿ ಇದೆ. ಸ್ವಲ್ಪ ನಂತರ ಪ್ರಯತ್ನಿಸಿ.' },
-    hi: { newChat: 'नई चैट', endCall: 'कॉल खत्म करें', offline: 'AI अभी उपलब्ध नहीं है, इसलिए साधारण खोज उपयोग कर रहा हूँ।', callEnded: 'कॉल खत्म। फिर बात करने के लिए माइक दबाएँ।', tapMic: 'जारी रखने के लिए माइक दबाएँ।', tooLong: 'यह बहुत लंबा है। छोटा बोलें।', busy: 'AI व्यस्त है। थोड़ी देर में फिर कोशिश करें।' },
-    ml: { newChat: 'പുതിയ ചാറ്റ്', endCall: 'കോൾ അവസാനിപ്പിക്കുക', offline: 'AI ഇപ്പോൾ ലഭ്യമല്ല, സാധാരണ തിരച്ചിൽ ഉപയോഗിക്കുന്നു.', callEnded: 'കോൾ അവസാനിച്ചു. വീണ്ടും സംസാരിക്കാൻ മൈക്ക് അമർത്തുക.', tapMic: 'തുടരാൻ മൈക്ക് അമർത്തുക.', tooLong: 'ഇത് വളരെ നീളമുള്ളതാണ്. ചുരുക്കി പറയുക.', busy: 'AI തിരക്കിലാണ്. അൽപ്പം കഴിഞ്ഞ് ശ്രമിക്കുക.' },
+    en: { routeReady: 'Route is on the map. Open the Route tab to start.', newChat: 'New chat', endCall: 'End call', offline: 'I couldn’t reach the AI. Please try again.', callEnded: 'Call ended. Tap the mic to talk again.', tapMic: 'Tap the mic to continue.', tooLong: 'That is too long. Please keep it short.', busy: 'The AI is busy. Please try again in a moment.' },
+    kn: { routeReady: 'ಮಾರ್ಗ ನಕ್ಷೆಯಲ್ಲಿದೆ. ಪ್ರಾರಂಭಿಸಲು Route ಟ್ಯಾಬ್ ತೆರೆಯಿರಿ.', newChat: 'ಹೊಸ ಚಾಟ್', endCall: 'ಕರೆ ಮುಗಿಸಿ', offline: 'AI ಸಂಪರ್ಕ ಸಿಗಲಿಲ್ಲ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.', callEnded: 'ಕರೆ ಮುಗಿಯಿತು. ಮತ್ತೆ ಮಾತನಾಡಲು ಮೈಕ್ ಒತ್ತಿ.', tapMic: 'ಮುಂದುವರಿಸಲು ಮೈಕ್ ಒತ್ತಿ.', tooLong: 'ತುಂಬಾ ಉದ್ದವಾಗಿದೆ. ಚಿಕ್ಕದಾಗಿ ಹೇಳಿ.', busy: 'AI ಬ್ಯುಸಿ ಇದೆ. ಸ್ವಲ್ಪ ನಂತರ ಪ್ರಯತ್ನಿಸಿ.' },
+    hi: { routeReady: 'रूट नक्शे पर है। शुरू करने के लिए Route टैब खोलें।', newChat: 'नई चैट', endCall: 'कॉल खत्म करें', offline: 'AI से संपर्क नहीं हो पाया। फिर से कोशिश करें।', callEnded: 'कॉल खत्म। फिर बात करने के लिए माइक दबाएँ।', tapMic: 'जारी रखने के लिए माइक दबाएँ।', tooLong: 'यह बहुत लंबा है। छोटा बोलें।', busy: 'AI व्यस्त है। थोड़ी देर में फिर कोशिश करें।' },
+    ml: { routeReady: 'റൂട്ട് മാപ്പിലുണ്ട്. തുടങ്ങാൻ Route ടാബ് തുറക്കുക.', newChat: 'പുതിയ ചാറ്റ്', endCall: 'കോൾ അവസാനിപ്പിക്കുക', offline: 'AI-യുമായി ബന്ധപ്പെടാനായില്ല. വീണ്ടും ശ്രമിക്കുക.', callEnded: 'കോൾ അവസാനിച്ചു. വീണ്ടും സംസാരിക്കാൻ മൈക്ക് അമർത്തുക.', tapMic: 'തുടരാൻ മൈക്ക് അമർത്തുക.', tooLong: 'ഇത് വളരെ നീളമുള്ളതാണ്. ചുരുക്കി പറയുക.', busy: 'AI തിരക്കിലാണ്. അൽപ്പം കഴിഞ്ഞ് ശ്രമിക്കുക.' },
   };
 
   // why the microphone did not work, in each language (one clear next step each)
@@ -300,7 +300,7 @@
   if (!UI[lang]) { lang = 'en'; try { localStorage.setItem('sjecLang', lang); } catch (e) { /* ignore */ } }
   const $ = (sel) => box.querySelector(sel);
   const chat = [];                 // the conversation shown on screen: { who: 'me' | 'ai' | 'note', text }
-  let callOn = false, silent = 0, aiDownUntil = 0, curRec = null, toastTimer = 0;
+  let callOn = false, silent = 0, curRec = null, toastTimer = 0;
   function render() {
     const t = UI[lang], X = XS[lang];
     box.innerHTML =
@@ -322,13 +322,14 @@
     const c = $('.v-chat'); if (!c) return;
     c.innerHTML = chat.slice(-8).map((m) => `<div class="v-b ${m.who}">${esc(m.text)}</div>`).join('') + (pending ? '<div class="v-b ai typing" aria-label="…"><i></i><i></i><i></i></div>' : '');
     c.scrollTop = c.scrollHeight;
+    const last = c.lastElementChild; if (last && last.scrollIntoView) last.scrollIntoView({ block: 'nearest' });
     const n = $('.v-new'); if (n) n.hidden = !chat.length;
   }
   function newChat() {
     chat.length = 0; paintChat(false); out('');
     try { window.SJECAssistant && window.SJECAssistant.reset(); } catch (e) { /* ignore */ }
   }
-  const useAI = () => !API && Date.now() > aiDownUntil && !!(window.SJECAssistant && window.SJECAssistant.configured);
+  const useAI = () => !API && !!(window.SJECAssistant && window.SJECAssistant.configured);   // the AI alone answers here: no keyword fallback
   const BYE = /^\s*(ok(ay)?[, ]+)?(bye|good ?bye|stop|end (the )?call|hang up|that'?s all|that is all|no thanks?|nothing else)\s*[.!]?\s*$/i;
   function showToast(msg, kind, hideAfter) {
     toast(msg, kind); clearTimeout(toastTimer);
@@ -344,6 +345,15 @@
     if (was) { if (note) { status(XS[lang].callEnded, 'ok'); clearTimeout(toastTimer); toastTimer = setTimeout(() => toast('', 'done'), 6000); } else toast('', 'done'); }
   }
   function toggle() { if (callOn) endCall(); else listen(); }
+  // When the assistant does not catch what was said it apologises once and the call ends: no repeated prompts, no follow-up.
+  const SORRY = { en: 'Sorry, I didn’t catch you.', hi: 'माफ़ कीजिए, मैं आपकी बात समझ नहीं पाया।', kn: 'ಕ್ಷಮಿಸಿ, ನನಗೆ ಕೇಳಿಸಲಿಲ್ಲ.', ml: 'ക്ഷമിക്കണം, എനിക്ക് മനസ്സിലായില്ല.' };
+  function sorryAndStop() {
+    const message = SORRY[lang] || SORRY.en;
+    endCall();
+    chat.push({ who: 'note', text: message }); paintChat(false);
+    status(message, 'warn', true);
+    speakThen(message, lang, null, null);
+  }
 
   // one turn with the AI assistant: it remembers the conversation and replies briefly
   async function converse(text) {
@@ -352,10 +362,15 @@
     showToast(UI[lang].thinking, 'thinking');
     try {
       const r = await A.ask(text, { language: lang });
+      if (r.unclear) { showToast('', 'done'); sorryAndStop(); return true; }
       const shown = r.spoken || r.text;
       chat.push({ who: 'ai', text: shown }); paintChat(false);
       const id = (r.ids || []).find((i) => NAV.byId.has(i));
-      if (id) { NAV.setDestination(id); if (NAV.closeDrawer) NAV.closeDrawer(); }
+      if (id) {
+        if (window.SJECSheet) window.SJECSheet.holdTab(3000);   // stay on the chat; the Route tab gets a dot instead
+        NAV.setDestination(id);
+        chat.push({ who: 'note', text: X.routeReady }); paintChat(false);
+      }
       showToast(shown, 'reply', callOn ? 0 : 12000);
       const spoken = speakThen(r.spoken || shown, lang, null, continueCall);
       if (!spoken && speak.missing) { chat.push({ who: 'note', text: ERR[lang].noVoice }); paintChat(false); }
@@ -365,9 +380,10 @@
       const code = err && err.code;
       if (code === 'aborted') return true;
       if (code === 'too_long') { chat.pop(); paintChat(false); status(X.tooLong, 'warn'); continueCall(); return true; }
-      aiDownUntil = Date.now() + (code === 'busy' || code === 'rate_limited' ? 20000 : 45000);
-      chat.push({ who: 'note', text: code === 'busy' || code === 'rate_limited' ? X.busy : X.offline }); paintChat(false);
-      return false;   // the keyword matcher answers instead
+      chat.pop(); chat.push({ who: 'note', text: code === 'busy' || code === 'rate_limited' ? X.busy : X.offline }); paintChat(false);
+      status(code === 'busy' || code === 'rate_limited' ? X.busy : X.offline, 'warn');
+      if (callOn) endCall();
+      return true;   // only the AI answers on this screen
     }
   }
 
@@ -441,9 +457,8 @@
     rec.continuous = false; rec.interimResults = false; rec.maxAlternatives = 3;
     curRec = rec;
     busy = true; const mic = $('.v-mic'); if (mic) { mic.classList.add('rec'); const sp = mic.querySelector('span'); if (sp && callOn) sp.textContent = XS[lang].endCall; } status(t.listening, 'listening');
-    const quiet = () => {   // nobody spoke: on a call wait once more, then hang up
-      if (callOn && ++silent < 2) setTimeout(() => { if (callOn && !busy) listen(); }, 450);
-      else if (callOn) endCall(true);
+    const quiet = () => {   // nobody spoke: on a call, say sorry once and hang up
+      if (callOn) sorryAndStop();
       else status(e.noSpeech, 'warn', true);
     };
     let got = false, started = false, failed = false;
@@ -506,15 +521,33 @@
 
   // ------------------------------------------------------------------ read the directions out while walking
   let talk = false;
-  // spoken directions are on by default with navigation; the 🔊/🔈 button turns them off (remembered)
-  try { talk = localStorage.getItem('sjecTalk') !== '0'; } catch (e) { talk = true; }
+  // spoken directions are OFF until the person switches "Voice guidance" on (next to Start Navigation, or the 🔊 button while walking); remembered
+  try { talk = localStorage.getItem('sjecTalk') === '1'; } catch (e) { talk = false; }
   const wk = document.getElementById('wkText'), walkTop = document.querySelector('#walk .walk-btns');
   if (wk && walkTop) {
     const tb = document.createElement('button'); tb.type = 'button'; tb.className = 'btn'; tb.id = 'wkTalk';
     const paint = () => { tb.textContent = talk ? '🔊' : '🔈'; tb.title = talk ? 'Voice directions on' : 'Voice directions off'; tb.setAttribute('aria-pressed', talk ? 'true' : 'false'); };
     paint(); walkTop.prepend(tb);
     let last = '';
-    tb.onclick = () => { talk = !talk; try { localStorage.setItem('sjecTalk', talk ? '1' : '0'); } catch (e) { /* ignore */ } paint(); last = ''; if (talk) say(); else { try { speechSynthesis.cancel(); } catch (e) { /* ignore */ } } };
+    // the choice is offered before navigation starts: a labelled switch beside the Start Navigation button
+    const startBtn = document.getElementById('walkBtn');
+    let guide = null;
+    if (startBtn) {
+      const label = document.createElement('label'); label.className = 'voice-guide';
+      guide = document.createElement('input'); guide.type = 'checkbox'; guide.id = 'voiceGuide'; guide.checked = talk;
+      const text = document.createElement('span'); text.textContent = 'Voice guidance (speak the turns)';
+      label.append(guide, text);
+      startBtn.before(label);
+      const follow = () => { label.hidden = startBtn.hidden; };
+      follow(); new MutationObserver(follow).observe(startBtn, { attributes: true, attributeFilter: ['hidden'] });
+    }
+    const setTalk = (on) => {
+      talk = on; try { localStorage.setItem('sjecTalk', talk ? '1' : '0'); } catch (e) { /* ignore */ }
+      paint(); if (guide) guide.checked = talk; last = '';
+      if (talk) say(); else { try { speechSynthesis.cancel(); player.pause(); } catch (e) { /* ignore */ } }
+    };
+    if (guide) guide.addEventListener('change', () => setTalk(guide.checked));
+    tb.onclick = () => setTalk(!talk);
     const say = () => { const s = (wk.textContent || '').trim(); if (!talk || !s || s === last) return; last = s; speak(s, 'en'); };
     new MutationObserver(say).observe(wk, { childList: true, characterData: true, subtree: true });
   }

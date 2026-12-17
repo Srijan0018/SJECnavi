@@ -242,7 +242,8 @@ test('server refusal text matches the client scope gate in every language', () =
 });
 
 test('parseReply reads source, unknown and off-topic tags', () => {
-  assert.deepEqual(parseReply('Opens at 8. [[src:S1, S3]]'), { text: 'Opens at 8.', ids: [], sources: [1, 3], unknown: false, offtopic: false });
+  assert.deepEqual(parseReply('Opens at 8. [[src:S1, S3]]'), { text: 'Opens at 8.', ids: [], sources: [1, 3], unknown: false, offtopic: false, unclear: false });
+  assert.equal(parseReply('[[unclear]]').unclear, true);
   assert.equal(parseReply('Not published. [[unknown]]').unknown, true);
   assert.equal(parseReply('[[offtopic]]').offtopic, true);
   assert.equal(parseReply('Opens at 8. [[src:S1,').text, 'Opens at 8.');
@@ -300,4 +301,24 @@ test('handler falls back to another model when the first is gone (404) and repor
   const badKey = []; 
   const denied = await handle(post(goodBody), { fetchImpl: async (u) => { badKey.push(u); return new Response('{}', { status: 403 }); } });
   assert.equal(denied.status, 502); assert.equal(badKey.length, 1);
+});
+
+test('prompt: one layout per kind of question, every fact once, general questions answered professionally', () => {
+  const text = buildSystemInstruction('en', goodBody.context);
+  assert.match(text, /State every fact exactly once/);
+  assert.match(text, /general assistant/);
+  assert.match(text, /answer them fully and correctly/);
+  assert.match(text, /explanation or general question/);
+  assert.doesNotMatch(text, /Politely decline anything that is not about the college/);
+});
+
+test('tidyReply removes repeated lines and empty headings but leaves code alone', async () => {
+  const { tidyReply } = await import('../js/companion/core.js');
+  const raw = 'The **library** is in AB-II.\n\n**Where it is**\n- Ground floor, AB-II\n- Ground floor, AB-II\n- Near the main stairs\n\n**Good to know**\n\n\n\n**Next step**\nTap the map button.\n\n```js\nx = 1\nx = 1\n```';
+  const out = tidyReply(raw);
+  assert.equal((out.match(/Ground floor, AB-II/g) || []).length, 1);
+  assert.doesNotMatch(out, /Good to know/);
+  assert.match(out, /\*\*Next step\*\*/);
+  assert.equal((out.match(/x = 1/g) || []).length, 2, 'code is untouched');
+  assert.doesNotMatch(out, /\n{3,}/);
 });

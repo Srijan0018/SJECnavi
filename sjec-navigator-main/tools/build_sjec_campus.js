@@ -61,7 +61,8 @@ const osmToLocal = (() => {
   // self-check: OSM building outlines must land on the outlines drawn by the 3D map
   let worst = 0;
   rawBuildings.forEach((f) => {
-    if (f.properties.id === 'bldg-main-gate') return;   // re-used as the canteen by build_sjec_outdoor.py
+    // These footprints are reassigned or manually placed after the OSM transform.
+    if (['bldg-main-gate', 'bldg-canteen', 'bldg-substation'].includes(f.properties.id)) return;
     const drawn = OD.buildings.find((b) => b.id === f.properties.id && b.poly.length === open(ring(f.geometry)).length);
     if (!drawn) return;
     open(ring(f.geometry)).forEach((p, i) => { const q = T(p); worst = Math.max(worst, Math.hypot(q[0] - drawn.poly[i][0], q[1] - drawn.poly[i][1])); });
@@ -181,7 +182,7 @@ Object.values(PLANS).forEach((pb) => {
     }
     segs.forEach(([a, b]) => { if (Math.hypot(a[0] - b[0], a[1] - b[1]) > 0.05) corrBy[F.code].push({ a: P(a), b: P(b), zone: pb.id }); });
   });
-  pb.connectors.forEach((c) => extraConn.push({ id: c.id, name: c.name, kind: c.kind, rect: c.rect, door: P(c.door), floors: c.floors, block: pb.id, costPerFloor: c.kind === 'lift' ? 20 : c.kind === 'entry' ? 2 : 14 }));
+  pb.connectors.forEach((c) => extraConn.push({ id: c.id, name: c.name, kind: c.kind, rect: c.rect, door: P(c.door), floors: c.floors, block: pb.id, costPerFloor: c.kind === 'lift' ? 20 : 14 }));
   // entrances: inside end belongs to the block, then a path out to the road
   // (the Admin Block's main entrance is on the upper ground floor: its steps (ADM-ENT) start right at the entrance)
   pb.entrances.forEach((e, k) => {

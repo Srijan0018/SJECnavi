@@ -56,22 +56,26 @@ export function mountHub(view, { onBack }) {
   const hero = make('section', 'hb-hero');
   const heroText = make('div', 'hb-hero-text');
   const next = upcoming[0];
+  const latest = pastEvents[0];   // with nothing upcoming, lead with what happened most recently
   heroText.append(
-    make('span', 'hb-hero-kicker', next ? 'Next at SJEC' : 'On campus'),
-    make('h3', '', next ? next.title : 'Nothing is scheduled right now'),
-    make('p', '', next ? `${next.dateLabel}${next.venue ? ` · ${next.venue}` : ''}` : `The college site lists no upcoming events (checked ${longDate(hubMeta.checkedOn)}). Browse what happened recently or relive TIARA.`),
+    make('span', 'hb-hero-kicker', next ? 'Next at SJEC' : latest ? 'Latest at SJEC' : 'On campus'),
+    make('h3', '', next ? next.title : latest ? latest.title : 'Nothing is scheduled right now'),
+    make('p', '', next ? `${next.dateLabel}${next.venue ? ` · ${next.venue}` : ''}` : latest ? `${latest.dateLabel} · Completed. No upcoming events are published yet (checked ${longDate(hubMeta.checkedOn)}).` : `The college site lists no upcoming events (checked ${longDate(hubMeta.checkedOn)}).`),
   );
   hero.append(heroText);
   root.append(hero);
 
   const body = make('div', 'hb-body');
+  // Upcoming events lead only when there are some; until then Recent events come first and the Upcoming tab moves back.
+  const upcomingTab = { value: 'upcoming', label: 'Upcoming', count: upcoming.length || undefined };
+  const recentTab = { value: 'past', label: 'Recent events' };
+  const firstTab = upcoming.length ? 'upcoming' : 'past';
   const tabs = pills([
-    { value: 'upcoming', label: 'Upcoming', count: upcoming.length || undefined },
-    { value: 'past', label: 'Recent events' },
+    ...(upcoming.length ? [upcomingTab, recentTab] : [recentTab, upcomingTab]),
     { value: 'fests', label: 'TIARA archive' },
     { value: 'videos', label: 'Videos' },
     { value: 'notices', label: 'Notices' },
-  ], { value: 'upcoming', label: 'Campus Hub sections', className: 'hb-tabs', onChange: (value) => show(value) });
+  ], { value: firstTab, label: 'Campus Hub sections', className: 'hb-tabs', onChange: (value) => show(value) });
   root.append(tabs.element, body);
 
   const views = {
@@ -185,6 +189,6 @@ export function mountHub(view, { onBack }) {
     body.replaceChildren(views[key]());
     body.classList.remove('is-in'); void body.offsetWidth; body.classList.add('is-in');
   }
-  show('upcoming');
+  show(firstTab);
   body.after(make('p', 'hb-foot', `From ${hubMeta.source}, checked ${longDate(hubMeta.checkedOn)}. Every item links to its source.`));
 }

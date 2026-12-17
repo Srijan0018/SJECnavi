@@ -38,6 +38,14 @@ export function pcmToWav(bytes, sampleRate = 24000) {
   return new Blob([header, bytes], { type: 'audio/wav' });
 }
 
+/** Said when the message could not be understood: this sentence and nothing else. */
+export const NOT_UNDERSTOOD = {
+  en: 'Sorry, I didn’t catch you.',
+  hi: 'माफ़ कीजिए, मैं आपकी बात समझ नहीं पाया।',
+  kn: 'ಕ್ಷಮಿಸಿ, ನನಗೆ ಕೇಳಿಸಲಿಲ್ಲ.',
+  ml: 'ക്ഷമിക്കണം, എനിക്ക് മനസ്സിലായില്ല.',
+};
+
 export function createMapAssistant({ endpoint, headers = {}, brain = null, getMapContext = () => '', getHints = null, fetchImpl } = {}) {
   const mapLine = () => {
     let line = '';
@@ -56,6 +64,7 @@ export function createMapAssistant({ endpoint, headers = {}, brain = null, getMa
     // On a call, greetings and thanks go to the model too, so it can answer briefly instead of repeating a fixed reply.
     if (planned.action === 'local' && planned.kind !== 'refuse') planned = { action: 'answer', context: '', docs: [] };
     if (planned.action !== 'answer') return planned;
+    if (planned.context) planned.context = planned.context.replace('if it is unclear, ask one short question', 'if it is unclear, reply with [[unclear]] only');
     const line = mapLine();
     if (!line) return planned;
     const context = planned.context || '';
@@ -97,7 +106,14 @@ export function createMapAssistant({ endpoint, headers = {}, brain = null, getMa
     abort: () => session.abort(),
     /** @returns {Promise<{text:string, spoken:string, ids:string[], unknown:boolean}>}; rejects with an Error whose .code says why. */
     async ask(question, { language = 'en', onText } = {}) {
-      const reply = await session.send(question, { language, onText });
+      // Gemini now and then drops a request or a stream. Try once more before telling the person anything.
+      let reply;
+      try { reply = await session.send(question, { language, onText }); } catch (error) {
+        if (!error || !['upstream', 'network'].includes(error.code)) throw error;
+        await new Promise((resolve) => setTimeout(resolve, 500));
+        reply = await session.send(question, { language, onText });
+      }
+      if (reply.unclear) { const said = NOT_UNDERSTOOD[language] || NOT_UNDERSTOOD.en; return { text: said, spoken: said, ids: [], unknown: false, unclear: true }; }
       const text = String(reply.text || '').replace(/\*\*/g, '').trim();
       // A voice reply is one short paragraph. If the server sends the long chat layout (headings, bullets, room codes),
       // only its first paragraph, the direct answer, is shown and spoken.
@@ -107,7 +123,10 @@ export function createMapAssistant({ endpoint, headers = {}, brain = null, getMa
         const items = paragraphs[1].split('\n').map((line) => line.replace(/^\s*[-•*]\s*/, '').trim()).filter(Boolean).slice(0, 3);
         direct = `${direct.replace(/:\s*$/, ': ')}${items.join('; ')}.`;
       }
-      const spoken = shortSpoken(direct, 3, 300);
+      // no follow-up talk: a closing question ("Anything else?") after the answer is dropped
+      const parts = direct.match(/[^.!?।॥]+[.!?।॥]+|[^.!?।॥]+$/g) || [direct];
+      while (parts.length > 1 && /[?？]\s*$/.test(parts[parts.length - 1])) parts.pop();
+      const spoken = shortSpoken(parts.join('').trim(), 3, 300);
       return { text: spoken || text, spoken, ids: reply.ids || [], unknown: Boolean(reply.unknown) };
     },
   };

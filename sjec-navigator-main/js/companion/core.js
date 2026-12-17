@@ -28,9 +28,35 @@ export function parseReply(text) {
   });
   const unknown = /\[\[unknown\]\]/.test(clean);
   const offtopic = /\[\[offtopic\]\]/.test(clean);
-  clean = clean.replace(/\[\[(unknown|offtopic)\]\]/g, '');
+  const unclear = /\[\[unclear\]\]/.test(clean);
+  clean = clean.replace(/\[\[(unknown|offtopic|unclear)\]\]/g, '');
   clean = clean.replace(/\[\[?[a-z]*:?[A-Za-z0-9_.@~,\s\-]*\]?$/, '');
-  return { text: clean.replace(/[ \t]+$/gm, '').trim(), ids, sources, unknown, offtopic };
+  return { text: tidyReply(clean), ids, sources, unknown, offtopic, unclear };
+}
+
+/**
+ * Last line of defence for answer layout: drops a line or bullet that was already said, headings left with nothing under
+ * them, and runs of blank lines. Code blocks are left exactly as written.
+ */
+export function tidyReply(text) {
+  const key = (line) => line.toLowerCase().replace(/[*_`#>\-\s.,;:!?'"“”‘’()]+/g, ' ').trim();
+  const out = [], seen = new Set();
+  let inCode = false;
+  for (const raw of String(text).replace(/[ \t]+$/gm, '').split('\n')) {
+    if (/^\s*```/.test(raw)) { inCode = !inCode; out.push(raw); continue; }
+    if (inCode) { out.push(raw); continue; }
+    const k = key(raw);
+    if (k.length > 8 && seen.has(k)) continue;           // the same sentence, bullet or step again
+    if (k.length > 8) seen.add(k);
+    out.push(raw);
+  }
+  // a bold heading line with no bullets or text under it before the next heading or the end
+  const lines = out.filter((line, i) => {
+    if (!/^\s*\*\*[^*]+\*\*:?\s*$/.test(line)) return true;
+    for (let j = i + 1; j < out.length; j++) { if (!out[j].trim()) continue; return !/^\s*\*\*[^*]+\*\*:?\s*$/.test(out[j]); }
+    return false;
+  });
+  return lines.join('\n').replace(/\n{3,}/g, '\n\n').trim();
 }
 
 /** Same as parseReply, for callers that only need the visible text and map ids. */
@@ -78,7 +104,7 @@ const OFFLINE_CODES = new Set(['not_configured', 'network', 'busy', 'rate_limite
  * offlineAnswer(plan) may return { text, docs } to answer from the best record when the model is unreachable.
  * Without `plan`, getContext(question, language) is used and every question goes to the model.
  */
-export function createSession({ endpoint, headers = {}, mode = 'chat', getContext = async () => '', plan = null, offlineAnswer = null, fetchImpl = (...args) => fetch(...args) } = {}) {
+export function createSession({ endpoint, headers = {}, mode = 'chat', getContext = async () => '', plan = null, offlineAnswer = null, silenceMs = 20_000, fetchImpl = (...args) => fetch(...args) } = {}) {
   let history = [];
   let controller = null;
 
@@ -176,6 +202,8 @@ export function createSession({ endpoint, headers = {}, mode = 'chat', getContex
       } finally { clearTimeout(timer); }
       if (!answer.trim() && streamError !== 'blocked') { const local = answerOffline('upstream'); if (local) return local; }
       if (!answer.trim()) throw fail(streamError === 'blocked' ? 'blocked' : 'upstream');
+      // the model's stream broke part-way: a cut-off answer is worse than none, so report it and let the caller retry
+      if (streamError === 'upstream') { const local = answerOffline('upstream'); if (local) return local; throw fail('upstream'); }
 
       const parsed = parseReply(answer);
       if (parsed.offtopic) {
@@ -183,6 +211,7 @@ export function createSession({ endpoint, headers = {}, mode = 'chat', getContex
         const text = planned.refuseText || parsed.text || '';
         return { text, ids: [], sources: [], local: true, kind: 'refuse', suggestions: true };
       }
+      if (parsed.unclear) return { text: '', ids: [], sources: [], unknown: false, unclear: true };   // a message nobody understood is not kept in the conversation
       history = [...turns, { role: 'assistant', text: answer }].slice(-LIMITS.maxMessages);
       return {
         text: parsed.text,

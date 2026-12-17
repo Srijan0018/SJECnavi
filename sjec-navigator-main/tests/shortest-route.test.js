@@ -82,7 +82,8 @@ test('a route never walks up a path and straight back down it', () => {
     if (r && reverses(r)) spikes++;
   }
   assert.equal(spikes, 0, `${spikes} of ${routes} routes double back on themselves`);
-  assert.ok(NG.route(g, 'ADMIN-ENT', 'AB2-ENT2', {}).distance < 110);
+  // The Admin entrance is now on Upper Ground, so this route includes the mapped stair run to Student Square.
+  assert.ok(NG.route(g, 'ADMIN-ENT', 'AB2-ENT2', {}).distance < 130);
 });
 
 test('the router asks only for the shortest route', () => {

@@ -789,7 +789,7 @@ const INCLUDED_FOOD_PHOTOS = new Map(
   // answers, and it remembers the conversation. voice.js falls back to its keyword matcher if this is unreachable.
   window.SJECAssistant = createMapAssistant({
     endpoint: companionEndpoint,
-    headers: hasSupabase ? publicHeaders : {},
+    headers: {},   // the companion-chat function is public (verify_jwt = false) and needs no key; sending one makes Supabase reject the call whenever the key is wrong or rotated
     brain: companionBrain,
     getHints: (text, language) => (window.HospiVoice && window.HospiVoice.englishHints ? window.HospiVoice.englishHints(text, language) : ''),
     getMapContext: () => {
@@ -808,7 +808,7 @@ const INCLUDED_FOOD_PHOTOS = new Map(
     mountCompanion(view, {
       onBack: goBack,
       endpoint: companionEndpoint,
-      headers: hasSupabase ? publicHeaders : {},
+      headers: {},   // the companion-chat function is public (verify_jwt = false) and needs no key; sending one makes Supabase reject the call whenever the key is wrong or rotated
       brain: companionBrain,
       resolvePlace: (id) => (window.BlockNav && window.BlockNav.byId ? window.BlockNav.byId.get(id) || null : null),
       showOnMap: (id) => navigateTo(id, { fromMyLocation: false }),

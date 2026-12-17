@@ -148,3 +148,10 @@ a.cmp-source:hover { background: color-mix(in srgb, var(--cmp-a) 18%, #fff); }
 .cmp-inline-chips { grid-column: 2; display: grid; gap: 7px; padding-top: 4px; }
 .cmp-chip-sm { padding: 10px 13px; border-radius: 14px; font-size: 13.5px; animation: none; }
 .cmp-bot.is-local .cmp-bodytext { color: var(--ink-2); }
+
+/* Listen: reading an answer aloud is opt-in, one button under each answer */
+.cmp-listenbtn { display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 14px 0 10px; border: 1px solid var(--rule); border-radius: 14px; background: #fff; color: var(--ink-2); font: inherit; font-size: 13px; font-weight: 600; transition: transform .25s var(--spring), color .2s, background .2s; }
+.cmp-listenbtn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.cmp-listenbtn:active { transform: scale(.95); }
+.cmp-listenbtn.is-playing { background: #e8f1ff; color: #1b5fcf; border-color: transparent; }
+.cmp-listenbtn:focus-visible { outline: 2px solid #1b5fcf; outline-offset: 2px; }

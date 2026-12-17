@@ -283,3 +283,14 @@
 [data-portal-screen="food"] .upi-order.is-paid { border-color: #12b76a; background: #f3fbf6; }
 [data-portal-screen="food"] .upi-order.is-failed { border-color: #f04438; background: #fff6f5; }
 @media (prefers-reduced-motion: reduce) { .upi-app { transition: none; } }
+
+[data-portal-screen="food"] .upi-app-fampay { --dot: #f5b400; }
+[data-portal-screen="food"] .upi-app-bhim { --dot: #f26b1d; }
+[data-portal-screen="food"] .upi-app-cred { --dot: #111; }
+[data-portal-screen="food"] .upi-app-amazonpay { --dot: #ff9900; }
+[data-portal-screen="food"] .upi-bill { display: grid; gap: 10px; padding: 14px; border-radius: 16px; background: #fff; border: 1px dashed var(--rule); color: #111; }
+[data-portal-screen="food"] .upi-bill-top { display: flex; align-items: center; justify-content: space-between; }
+[data-portal-screen="food"] .upi-bill-top b { font-size: 17px; font-weight: 850; }
+[data-portal-screen="food"] .upi-stamp { padding: 2px 10px; border: 2px solid #0a7a3d; border-radius: 6px; color: #0a7a3d; font-weight: 850; letter-spacing: .06em; font-size: 12px; transform: rotate(-4deg); }
+[data-portal-screen="food"] .upi-bill-total { margin: 0; padding-top: 8px; border-top: 2px solid #111; font-size: 18px; font-weight: 850; text-align: right; }
+[data-portal-screen="food"] .upi-bill .upi-lines { color: #111; }

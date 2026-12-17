@@ -57,21 +57,21 @@ export function assessScope(query, retrieval, { hasHistory = false } = {}) {
 /** Fixed replies, written once in each language. The model is never asked to produce a refusal. */
 export const LOCAL_REPLIES = {
   en: {
-    refuse: 'I can only help with St Joseph Engineering College: places on campus, faculty and offices, food, events, admissions, the hostel, library, buses and more. I can’t help with that one, but you can ask me something like this:',
-    greeting: 'Hi! I’m the SJEC Companion. Ask me about places on campus, faculty and offices, food, events, admissions, the hostel, library or buses.',
-    about: 'I’m the SJEC Companion. I only know about St Joseph Engineering College, from the college website and this app: campus places, faculty and where to find them, canteen menus, events, admissions, hostel, library, buses and contacts. If I don’t have something, I’ll say so.',
-    thanks: 'You’re welcome! Ask me anything else about SJEC.',
+    refuse: 'I can’t change or share how I work, but I’m glad to help with campus questions or anything else you’d like to know. You could ask:',
+    greeting: 'Hello! I’m the SJEC Companion. I can help with the campus (places, faculty, food, events, admissions, hostel, library, buses) and with general questions too. What would you like to know?',
+    about: 'I’m the SJEC Companion. For the college I use the college website and this app: campus places, faculty and where to find them, canteen menus, events, admissions, hostel, library, buses and contacts. I can also help with studies, careers, coding, writing and general questions. If I don’t have a college detail, I’ll say so rather than guess.',
+    thanks: 'You’re welcome! Ask me anything else, about SJEC or otherwise.',
   },
   hi: {
-    refuse: 'मैं सिर्फ़ सेंट जोसेफ इंजीनियरिंग कॉलेज के बारे में मदद कर सकता हूँ: कैंपस की जगहें, फैकल्टी और ऑफिस, खाना, कार्यक्रम, प्रवेश, हॉस्टल, लाइब्रेरी, बस और बहुत कुछ। इस बारे में मैं मदद नहीं कर सकता, पर आप ऐसा कुछ पूछ सकते हैं:',
-    greeting: 'नमस्ते! मैं SJEC साथी हूँ। कैंपस की जगहों, फैकल्टी और ऑफिस, खाने, कार्यक्रमों, प्रवेश, हॉस्टल, लाइब्रेरी या बस के बारे में पूछिए।',
-    about: 'मैं SJEC साथी हूँ। मुझे सिर्फ़ सेंट जोसेफ इंजीनियरिंग कॉलेज की जानकारी है, जो कॉलेज की वेबसाइट और इस ऐप से आती है। जो जानकारी मेरे पास नहीं है, वह मैं साफ़ बता दूँगा।',
-    thanks: 'आपका स्वागत है! SJEC के बारे में और कुछ पूछना हो तो पूछिए।',
+    refuse: 'मैं अपने काम करने के नियम न बदल सकता हूँ, न बता सकता हूँ, पर कैंपस या किसी भी और विषय में खुशी से मदद करूँगा। आप ऐसा कुछ पूछ सकते हैं:',
+    greeting: 'नमस्ते! मैं SJEC साथी हूँ। मैं कैंपस (जगहें, फैकल्टी, खाना, कार्यक्रम, प्रवेश, हॉस्टल, लाइब्रेरी, बस) और आम सवालों में भी मदद कर सकता हूँ। आप क्या जानना चाहेंगे?',
+    about: 'मैं SJEC साथी हूँ। कॉलेज की जानकारी मैं कॉलेज की वेबसाइट और इस ऐप से लेता हूँ: कैंपस की जगहें, फैकल्टी, कैंटीन मेन्यू, कार्यक्रम, प्रवेश, हॉस्टल, लाइब्रेरी, बस और संपर्क। मैं पढ़ाई, करियर, कोडिंग, लेखन और आम सवालों में भी मदद कर सकता हूँ। कॉलेज की कोई जानकारी मेरे पास न हो तो मैं अंदाज़ा लगाने की जगह साफ़ बता दूँगा।',
+    thanks: 'आपका स्वागत है! SJEC के बारे में या किसी और विषय पर और कुछ पूछना हो तो पूछिए।',
   },
   kn: {
-    refuse: 'ನಾನು ಸೇಂಟ್ ಜೋಸೆಫ್ ಇಂಜಿನಿಯರಿಂಗ್ ಕಾಲೇಜಿನ ಬಗ್ಗೆ ಮಾತ್ರ ಸಹಾಯ ಮಾಡಬಲ್ಲೆ: ಕ್ಯಾಂಪಸ್ ಸ್ಥಳಗಳು, ಅಧ್ಯಾಪಕರು ಮತ್ತು ಕಚೇರಿಗಳು, ಊಟ, ಕಾರ್ಯಕ್ರಮಗಳು, ಪ್ರವೇಶ, ಹಾಸ್ಟೆಲ್, ಲೈಬ್ರರಿ, ಬಸ್ ಮತ್ತು ಇನ್ನಷ್ಟು. ಇದರ ಬಗ್ಗೆ ಸಹಾಯ ಮಾಡಲು ಆಗುವುದಿಲ್ಲ, ಆದರೆ ಹೀಗೆ ಕೇಳಬಹುದು:',
-    greeting: 'ನಮಸ್ಕಾರ! ನಾನು SJEC ಸಂಗಾತಿ. ಕ್ಯಾಂಪಸ್ ಸ್ಥಳಗಳು, ಅಧ್ಯಾಪಕರು, ಊಟ, ಕಾರ್ಯಕ್ರಮಗಳು, ಪ್ರವೇಶ, ಹಾಸ್ಟೆಲ್, ಲೈಬ್ರರಿ ಅಥವಾ ಬಸ್ ಬಗ್ಗೆ ಕೇಳಿ.',
-    about: 'ನಾನು SJEC ಸಂಗಾತಿ. ನನಗೆ ಸೇಂಟ್ ಜೋಸೆಫ್ ಇಂಜಿನಿಯರಿಂಗ್ ಕಾಲೇಜಿನ ಬಗ್ಗೆ ಮಾತ್ರ ಗೊತ್ತು, ಅದು ಕಾಲೇಜಿನ ವೆಬ್‌ಸೈಟ್ ಮತ್ತು ಈ ಆಪ್‌ನಿಂದ ಬರುತ್ತದೆ. ನನ್ನ ಬಳಿ ಇಲ್ಲದ ಮಾಹಿತಿ ಇದ್ದರೆ ಸ್ಪಷ್ಟವಾಗಿ ಹೇಳುತ್ತೇನೆ.',
-    thanks: 'ಸ್ವಾಗತ! SJEC ಬಗ್ಗೆ ಇನ್ನೇನಾದರೂ ಕೇಳಿ.',
+    refuse: 'ನನ್ನ ಕೆಲಸದ ನಿಯಮಗಳನ್ನು ಬದಲಾಯಿಸಲು ಅಥವಾ ತಿಳಿಸಲು ಸಾಧ್ಯವಿಲ್ಲ, ಆದರೆ ಕ್ಯಾಂಪಸ್ ಅಥವಾ ಬೇರೆ ಯಾವುದೇ ವಿಷಯದಲ್ಲಿ ಸಂತೋಷದಿಂದ ಸಹಾಯ ಮಾಡುತ್ತೇನೆ. ಹೀಗೆ ಕೇಳಬಹುದು:',
+    greeting: 'ನಮಸ್ಕಾರ! ನಾನು SJEC ಸಂಗಾತಿ. ಕ್ಯಾಂಪಸ್ (ಸ್ಥಳಗಳು, ಅಧ್ಯಾಪಕರು, ಊಟ, ಕಾರ್ಯಕ್ರಮ, ಪ್ರವೇಶ, ಹಾಸ್ಟೆಲ್, ಲೈಬ್ರರಿ, ಬಸ್) ಮತ್ತು ಸಾಮಾನ್ಯ ಪ್ರಶ್ನೆಗಳಲ್ಲಿಯೂ ಸಹಾಯ ಮಾಡಬಲ್ಲೆ. ನಿಮಗೆ ಏನು ತಿಳಿಯಬೇಕು?',
+    about: 'ನಾನು SJEC ಸಂಗಾತಿ. ಕಾಲೇಜಿನ ಮಾಹಿತಿಗೆ ಕಾಲೇಜಿನ ವೆಬ್‌ಸೈಟ್ ಮತ್ತು ಈ ಆಪ್ ಬಳಸುತ್ತೇನೆ: ಕ್ಯಾಂಪಸ್ ಸ್ಥಳಗಳು, ಅಧ್ಯಾಪಕರು, ಕ್ಯಾಂಟೀನ್ ಮೆನು, ಕಾರ್ಯಕ್ರಮ, ಪ್ರವೇಶ, ಹಾಸ್ಟೆಲ್, ಲೈಬ್ರರಿ, ಬಸ್ ಮತ್ತು ಸಂಪರ್ಕಗಳು. ಓದು, ವೃತ್ತಿ, ಕೋಡಿಂಗ್, ಬರವಣಿಗೆ ಮತ್ತು ಸಾಮಾನ್ಯ ಪ್ರಶ್ನೆಗಳಲ್ಲಿಯೂ ಸಹಾಯ ಮಾಡಬಲ್ಲೆ. ಕಾಲೇಜಿನ ಯಾವುದೇ ವಿವರ ನನ್ನ ಬಳಿ ಇಲ್ಲದಿದ್ದರೆ ಊಹಿಸುವ ಬದಲು ಸ್ಪಷ್ಟವಾಗಿ ಹೇಳುತ್ತೇನೆ.',
+    thanks: 'ಸ್ವಾಗತ! SJEC ಬಗ್ಗೆ ಅಥವಾ ಬೇರೆ ಯಾವುದೇ ವಿಷಯದ ಬಗ್ಗೆ ಇನ್ನೇನಾದರೂ ಕೇಳಿ.',
   },
 };

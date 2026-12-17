@@ -19,34 +19,66 @@
   const tracking = () => NAV.tracking;
 
   // ---------------------------------------------------------------- bottom sheet
-  let snap = 'peek', internal = false;
+  // Phone: the map gets the top two thirds and this sheet the bottom third. Four tabs keep every feature one tap away
+  // (Route, Ask AI, Places, More), and a button tucks the sheet down to just the tab bar so the map is all you see.
+  // snap: min (tab bar only) | third (default) | full
+  let snap = 'third', tab = 'route', internal = false, holdUntil = 0;
   const grip = document.createElement('div');
-  grip.className = 'sheet-grip'; grip.setAttribute('role', 'button'); grip.setAttribute('aria-label', 'Resize directions panel'); grip.tabIndex = 0;
+  grip.className = 'sheet-grip'; grip.setAttribute('role', 'button'); grip.setAttribute('aria-label', 'Resize the panel'); grip.tabIndex = 0;
   panel.insertBefore(grip, panel.firstChild);
 
+  const ICON = {
+    route: '<circle cx="6" cy="18" r="2.2"/><circle cx="18" cy="6" r="2.2"/><path d="M8.2 18H14a3.5 3.5 0 0 0 0-7h-4a3.5 3.5 0 0 1 0-7h5.8"/>',
+    ai: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/>',
+    places: '<path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/>',
+    more: '<rect x="4" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.6"/>',
+  };
+  const TABS = [['route', 'Route'], ['ai', 'Ask AI'], ['places', 'Places'], ['more', 'More']];
+  const tabbar = document.createElement('div');
+  tabbar.className = 'sheet-tabs'; tabbar.setAttribute('role', 'tablist'); tabbar.setAttribute('aria-label', 'Map tools');
+  tabbar.innerHTML = TABS.map(([id, label]) => `<button type="button" role="tab" class="st" data-tab="${id}" aria-selected="false"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[id]}</svg><span>${label}</span><i class="st-dot" hidden></i></button>`).join('')
+    + '<button type="button" class="sheet-min" aria-label="Minimise the panel"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>';
+  panel.insertBefore(tabbar, grip.nextSibling);
+  const minBtn = tabbar.querySelector('.sheet-min');
+
+  function setTab(id) {
+    if (!TABS.some((t) => t[0] === id)) return;
+    tab = id; panel.dataset.tab = id;
+    tabbar.querySelectorAll('.st').forEach((b) => {
+      const on = b.dataset.tab === id;
+      b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false');
+      if (on) b.querySelector('.st-dot').hidden = true;
+    });
+    panel.scrollTop = 0;
+  }
+  const badge = (id) => { const dot = tabbar.querySelector(`.st[data-tab="${id}"] .st-dot`); if (dot && id !== tab) dot.hidden = false; };
+  tabbar.querySelectorAll('.st').forEach((b) => b.addEventListener('click', () => { setTab(b.dataset.tab); if (snap === 'min') setSnap('third'); }));
+  minBtn.addEventListener('click', () => setSnap(snap === 'min' ? 'third' : 'min'));
+
   function setSnap(next) {
-    if (!['peek', 'half', 'full'].includes(next)) return;
+    if (!['min', 'third', 'full'].includes(next)) return;
     snap = next; panel.dataset.snap = next;
     internal = true;
-    panel.classList.toggle('open', next !== 'peek');
-    const dbtn = $('drawerBtn'); if (dbtn) dbtn.setAttribute('aria-expanded', next !== 'peek' ? 'true' : 'false');
+    panel.classList.toggle('open', next !== 'min');
+    const dbtn = $('drawerBtn'); if (dbtn) dbtn.setAttribute('aria-expanded', next !== 'min' ? 'true' : 'false');
     internal = false;
-    if (next === 'peek') panel.scrollTop = 0;
+    minBtn.setAttribute('aria-label', next === 'min' ? 'Show the panel' : 'Minimise the panel');
+    if (next === 'min') panel.scrollTop = 0;
     measure();
   }
-  panel.dataset.snap = 'peek';
+  panel.dataset.snap = 'third'; panel.dataset.tab = 'route';
   // app.js opens / closes the drawer by toggling .open: translate that into snap heights
   new MutationObserver(() => {
     if (internal) return;
     const open = panel.classList.contains('open');
-    if (open && snap === 'peek') setSnap('half');
-    else if (!open && snap !== 'peek') setSnap('peek');
+    if (open && snap === 'min') setSnap('third');
+    else if (!open && snap === 'full') setSnap('third');
   }).observe(panel, { attributes: true, attributeFilter: ['class'] });
 
   function snapHeights() {
     const H = app.clientHeight, safe = parseFloat(getComputedStyle(panel).paddingBottom) || 0;
-    const route = panel.dataset.route === '1', walking = panel.classList.contains('walking');
-    return { peek: (walking ? 108 : route ? 168 : 206) + safe, half: Math.round(H * 0.58), full: H - 12 };
+    const walking = panel.classList.contains('walking');
+    return { min: (walking ? 108 : 66) + safe, third: walking ? Math.round(H * 0.58) : Math.max(Math.round(H * 0.334), 262), full: H - 12 };
   }
   let drag = null;
   grip.addEventListener('pointerdown', (e) => {
@@ -62,40 +94,69 @@
     const now = performance.now(), dt = Math.max(1, now - drag.lastT);
     drag.v = 0.7 * drag.v + 0.3 * ((e.clientY - drag.last) / dt); drag.last = e.clientY; drag.lastT = now;
     const hs = snapHeights();
-    panel.style.height = Math.max(hs.peek - 20, Math.min(hs.full, drag.h - dy)) + 'px';
+    panel.style.height = Math.max(hs.min - 10, Math.min(hs.full, drag.h - dy)) + 'px';
     panel.style.overflow = 'hidden';
     measure();
   });
-  const endDrag = (e) => {
+  const endDrag = () => {
     if (!drag) return;
     const d = drag; drag = null;
     panel.classList.remove('dragging');
     const hs = snapHeights(), cur = panel.getBoundingClientRect().height;
     panel.style.height = ''; panel.style.overflow = '';
-    if (!d.moved) { setSnap(snap === 'peek' ? 'half' : snap === 'half' ? 'full' : 'peek'); return; }
-    const order = ['peek', 'half', 'full'];
-    let target = cur + (-d.v) * 220;   // fling: carry the finger's speed a little further
-    let best = 'peek', bd = Infinity;
-    order.forEach((k) => { const dd = Math.abs(hs[k] - target); if (dd < bd) { bd = dd; best = k; } });
+    if (!d.moved) { setSnap(snap === 'min' ? 'third' : snap === 'third' ? 'full' : 'third'); return; }
+    const target = cur + (-d.v) * 220;   // fling: carry the finger's speed a little further
+    let best = 'min', bd = Infinity;
+    ['min', 'third', 'full'].forEach((k) => { const dd = Math.abs(hs[k] - target); if (dd < bd) { bd = dd; best = k; } });
     setSnap(best);
   };
   grip.addEventListener('pointerup', endDrag);
   grip.addEventListener('pointercancel', endDrag);
   grip.addEventListener('keydown', (e) => {
-    if (e.key === 'ArrowUp') setSnap(snap === 'peek' ? 'half' : 'full');
-    else if (e.key === 'ArrowDown') setSnap(snap === 'full' ? 'half' : 'peek');
-    else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setSnap(snap === 'peek' ? 'half' : 'peek'); }
+    if (e.key === 'ArrowUp') setSnap(snap === 'min' ? 'third' : 'full');
+    else if (e.key === 'ArrowDown') setSnap(snap === 'full' ? 'third' : 'min');
+    else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setSnap(snap === 'min' ? 'third' : 'min'); }
   });
 
   // keep map buttons above the sheet
   function measure() {
-    if (!phone()) { app.style.setProperty('--sheet-h', '0px'); return; }
-    app.style.setProperty('--sheet-h', Math.round(panel.getBoundingClientRect().height) + 'px');
+    if (!phone()) { if (app.style.getPropertyValue('--sheet-h') !== '0px') { app.style.setProperty('--sheet-h', '0px'); window.dispatchEvent(new Event('sheetchange')); } return; }
+    const h = Math.round(panel.getBoundingClientRect().height) + 'px';
+    if (app.style.getPropertyValue('--sheet-h') === h) return;
+    app.style.setProperty('--sheet-h', h);
+    window.dispatchEvent(new Event('sheetchange'));
   }
   if (window.ResizeObserver) new ResizeObserver(measure).observe(panel);
   window.addEventListener('resize', () => { measure(); if (!phone()) { panel.style.height = ''; } });
   // while the sheet animates, follow it
   panel.addEventListener('transitionend', measure);
+
+  // the floor rail scrolls on a short sheet-free area: keep the selected floor in view
+  const railEl = $('rail');
+  if (railEl) {
+    let railSeen = '';
+    const keepFloor = () => {
+      const on = railEl.querySelector('.on'); if (!on) return;
+      const key = on.textContent + railEl.children.length; if (key === railSeen) return; railSeen = key;
+      const t = on.offsetTop - railEl.clientHeight / 2 + on.offsetHeight / 2; railEl.scrollTop = Math.max(0, t);
+    };
+    new MutationObserver(keepFloor).observe(railEl, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+  }
+
+  // first visit: one dismissible line that says what is where
+  try {
+    if (localStorage.getItem('sjecSheetTip') !== '1') {
+      const tip = document.createElement('div');
+      tip.className = 'sheet-tip';
+      tip.innerHTML = '<p>Search below or tap a building. <b>Ask AI</b>, <b>Places</b> and <b>More</b> are up here.</p><button type="button" aria-label="Dismiss">Got it</button>';
+      tip.querySelector('button').onclick = () => { tip.remove(); try { localStorage.setItem('sjecSheetTip', '1'); } catch (e) { /* ignore */ } };
+      panel.insertBefore(tip, panel.querySelector('.route-form'));
+    }
+  } catch (e) { /* storage blocked: no tip */ }
+
+  // other scripts (voice assistant) can switch tabs without stealing the view
+  window.SJECSheet = { setTab, setSnap, badge, holdTab: (ms = 2500) => { holdUntil = Date.now() + ms; }, get tab() { return tab; }, get snap() { return snap; } };
+  if (phone()) { setTab('route'); setSnap('third'); }
 
   // ---------------------------------------------------------------- route card
   const card = document.createElement('div');
@@ -109,6 +170,8 @@
   actions.appendChild(startBtn);
   actions.appendChild($('cancelRoute'));
   $('cancelRoute').textContent = 'Clear';
+  const guideSwitch = document.querySelector('.voice-guide');   // the "Voice guidance" switch (js/voice.js) sits under the Start button
+  if (guideSwitch) actions.appendChild(guideSwitch);
   // Home moves down to the footer
   const foot = panel.querySelector('.panel-foot');
   foot.insertBefore($('homeBtn'), foot.firstChild);
@@ -132,9 +195,12 @@
   NAV.onRoute((res) => {
     const has = !!res;
     panel.dataset.route = has ? '1' : '0';
-    if (phone()) {
-      if (has && !hadRoute) setSnap('half');
-      else if (!has && hadRoute) setSnap('peek');
+    if (phone() && !panel.classList.contains('walking')) {
+      if (has && !hadRoute) {
+        // a route that the assistant just set must not pull the chat away: flag the Route tab instead
+        if (tab === 'ai' && Date.now() < holdUntil) badge('route'); else setTab('route');
+        if (snap !== 'third') setSnap('third');   // typing a destination opens the sheet fully: show the map with the route again
+      } else if (!has && hadRoute && snap === 'full') setSnap('third');
     }
     hadRoute = has;
     measure();
@@ -144,7 +210,7 @@
   // typing a start / destination: give the suggestion list room
   ['from', 'to'].forEach((id) => {
     const el = $(id);
-    el.addEventListener('focus', () => { if (phone() && snap !== 'full') setSnap('full'); });
+    el.addEventListener('focus', () => { if (phone()) { setTab('route'); if (snap !== 'full') setSnap('full'); } });
     el.setAttribute('enterkeyhint', 'search');
   });
 
@@ -215,7 +281,7 @@
     const walking = panel.classList.contains('walking');
     if (walking !== (panel.dataset.walking === '1')) {
       panel.dataset.walking = walking ? '1' : '0';
-      if (phone()) setSnap('peek');
+      if (phone()) { setSnap(walking ? 'min' : 'third'); if (!walking) setTab('route'); }
       paintBar(); measure();
     }
   }).observe(panel, { attributes: true, attributeFilter: ['class'] });
@@ -253,6 +319,11 @@
       bar.className = 'vt-' + (kind || 'info');
       bar.innerHTML = '<div class="vt-msg"></div><div class="vt-langs">' + hv.langs.map((l) => `<button type="button" data-l="${l.code}" class="${l.code === hv.getLang() ? 'on' : ''}">${l.label}</button>`).join('') + '</div>';
       bar.firstChild.textContent = msg;
+      if (hv.inCall && hv.inCall()) {
+        const end = document.createElement('button'); end.type = 'button'; end.className = 'vt-end'; end.textContent = '■ ' + (hv.endLabel ? hv.endLabel() : 'End call');
+        end.onclick = () => { hv.endCall(); mic.classList.remove('rec'); bar.hidden = true; };
+        bar.appendChild(end);
+      }
       bar.querySelectorAll('.vt-langs button').forEach((b) => b.onclick = () => { hv.setLang(b.dataset.l); mic.classList.remove('rec'); hv.listen(); });
     };
     const attach = () => {
@@ -268,7 +339,7 @@
     };
     mic.onclick = () => {
       if (!attach()) return;
-      HV().listen();   // synchronously, inside the user's tap
+      HV().toggle();   // synchronously, inside the user's tap: starts or ends a voice call
     };
   }
 

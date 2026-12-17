@@ -1,8 +1,9 @@
 /*
  * Navigation panel, redesigned (loaded last so it wins over the older rules in index.html).
  *
- *  Phone  (<= 760px): the panel is a bottom sheet with three heights (peek / half / full) that you drag or tap, so the
- *                     map stays visible above it. While you navigate it shrinks to a slim trip bar and a big
+ *  Phone  (<= 760px): the panel is a bottom sheet (min / third / full): by default the bottom third, so the map has the
+ *                     top two thirds. Four tabs (Route, Ask AI, Places, More) keep every feature one tap away, and a
+ *                     button tucks the sheet down to the tab bar. While you navigate it shrinks to a slim trip bar and a big
  *                     "next turn" banner sits at the top of the map, like Google Maps.
  *  Laptop (>  760px): the panel is a floating card on the left of a full-bleed map, and can be tucked away.
  *
@@ -24,7 +25,7 @@
 
 /* ================= shared pieces ================= */
 #app .panel { color: var(--ink); }
-#app .sheet-grip { display: none; }
+#app .sheet-grip, #app .sheet-tabs, #app .sheet-tip { display: none; }
 #app .panel-head { align-items: center; }
 #app .panel .brand-mark { width: 40px; height: 40px; border-radius: 11px; }
 #app .panel-head h1 { font-size: 17px; letter-spacing: -.02em; }
@@ -80,7 +81,7 @@
 #app .rc-time { font-size: 28px; font-weight: 800; letter-spacing: -.03em; color: var(--nv-go); font-variant-numeric: tabular-nums; line-height: 1; }
 #app .rc-dist { font-size: 16px; font-weight: 600; color: var(--ink-2); }
 #app .rc-via { font-size: 12.5px; color: var(--ink-2); line-height: 1.4; }
-#app .rc-actions { display: flex; gap: 8px; }
+#app .rc-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 #app .rc-actions .btn { border-radius: 14px; min-height: 46px; font-weight: 700; font-size: 15px; }
 #app .rc-actions .walkbtn { flex: 1; background: linear-gradient(180deg, #4da3ff, #2f7df6); color: #fff; border: 0; box-shadow: 0 6px 18px rgba(47, 125, 246, .4); display: inline-flex; gap: 8px; align-items: center; justify-content: center; }
 #app .rc-actions .walkbtn[hidden], #app .rc-actions .cancel-btn[hidden] { display: none; }
@@ -179,22 +180,59 @@
     position: absolute; left: 0; right: 0; top: auto; bottom: 0; width: auto; transform: none !important; z-index: 20;
     border: 0; border-radius: var(--nv-radius) var(--nv-radius) 0 0; background: var(--nv-bg); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
     box-shadow: 0 -10px 40px rgba(0, 0, 0, .45); padding: 0 16px max(10px, env(safe-area-inset-bottom, 0px)); overflow: hidden;
-    transition: height .28s cubic-bezier(.22, 1, .36, 1); height: 214px; max-height: 100% !important;
+    transition: height .28s cubic-bezier(.22, 1, .36, 1); height: max(33.4%, 262px); max-height: 100% !important;
   }
   #app .panel.dragging { transition: none; }
-  #app .panel[data-snap="peek"] { height: calc(206px + env(safe-area-inset-bottom, 0px)); }
-  #app .panel[data-snap="peek"][data-route="1"] { height: calc(168px + env(safe-area-inset-bottom, 0px)); }
-  #app .panel[data-snap="peek"].walking { height: calc(108px + env(safe-area-inset-bottom, 0px)); }
-  #app .panel[data-snap="half"] { height: 58%; overflow-y: auto; overscroll-behavior: contain; }
+  #app .panel[data-snap="min"] { height: calc(66px + env(safe-area-inset-bottom, 0px)); overflow: hidden; }
+  #app .panel[data-snap="min"].walking { height: calc(108px + env(safe-area-inset-bottom, 0px)); }
+  #app .panel[data-snap="third"] { height: max(33.4%, 262px); overflow-y: auto; overscroll-behavior: contain; }
+  #app .panel[data-snap="third"].walking { height: 58%; }
   #app .panel[data-snap="full"] { height: calc(100% - 12px); overflow-y: auto; overscroll-behavior: contain; }
-  #app .panel[data-snap="peek"] .panel-head, #app .panel[data-snap="peek"] .voice, #app .panel[data-snap="peek"] .steps-wrap,
-  #app .panel[data-snap="peek"] .panel-foot, #app .panel[data-snap="peek"] .walk { display: none; }
-  #app .panel[data-snap="peek"][data-route="1"] .route-form, #app .panel[data-snap="peek"][data-route="1"] .quick-nav,
-  #app .panel[data-snap="peek"][data-route="1"] .opts, #app .panel[data-snap="peek"] .locate-note { display: none; }
-  #app .panel[data-snap="peek"] .opts { display: none; }
+  #app .panel[data-snap="min"] .panel-head, #app .panel[data-snap="min"] .voice, #app .panel[data-snap="min"] .steps-wrap,
+  #app .panel[data-snap="min"] .panel-foot, #app .panel[data-snap="min"] .walk, #app .panel[data-snap="min"] .route-form,
+  #app .panel[data-snap="min"] .quick-nav, #app .panel[data-snap="min"] .route-card, #app .panel[data-snap="min"] .locate-note,
+  #app .panel[data-snap="min"] .sheet-tip { display: none; }
+
+  /* tabs: each tool has its own tab, so nothing is hidden below the fold */
+  #app .panel:not(.walking) .panel-head { display: none; }
+  #app .panel:not(.walking)[data-tab="route"] :is(.voice, .quick-nav, .panel-foot) { display: none; }
+  #app .panel:not(.walking)[data-tab="route"][data-route="0"] .steps-wrap { display: none; }
+  #app .panel:not(.walking)[data-tab="ai"] :is(.route-form, .route-card, .steps-wrap, .quick-nav, .panel-foot, .sheet-tip, .locate-note) { display: none; }
+  #app .panel:not(.walking)[data-tab="places"] :is(.route-form, .route-card, .voice, .panel-foot, .sheet-tip, .locate-note) { display: none; }
+  #app .panel:not(.walking)[data-tab="places"][data-route="1"] .steps-wrap { display: none; }
+  #app .panel:not(.walking)[data-tab="more"] :is(.route-form, .route-card, .voice, .quick-nav, .steps-wrap, .sheet-tip, .locate-note) { display: none; }
+  #app .panel[data-route="1"] .route-card { order: 1; }   /* time and the Start button first, then the fields */
+  #app .panel.walking .sheet-tabs, #app .panel.walking .sheet-tip { display: none; }
+
+  #app .sheet-tabs {
+    position: sticky; top: 20px; z-index: 3; display: flex; align-items: stretch; gap: 4px; margin: 0 -16px 8px; padding: 0 12px 6px 12px;
+    background: var(--nv-bg); border-bottom: 1px solid var(--nv-line);
+  }
+  #app .sheet-tabs .st {
+    position: relative; flex: 1 1 0; min-width: 0; min-height: 46px; display: grid; place-items: center; align-content: center; gap: 2px; padding: 4px 2px;
+    border: 0; border-radius: 12px; background: transparent; color: var(--ink-2); font: inherit; font-size: 11.5px; font-weight: 650; letter-spacing: .01em;
+  }
+  #app .sheet-tabs .st.on { background: rgba(77, 163, 255, .16); color: var(--nv-accent); box-shadow: inset 0 0 0 1px rgba(77, 163, 255, .4); }
+  #app .sheet-tabs .st:active { transform: scale(.96); }
+  #app .sheet-tabs .st-dot { position: absolute; top: 5px; right: 18%; width: 9px; height: 9px; border-radius: 50%; background: #ff5d5d; box-shadow: 0 0 0 2px var(--nv-bg); }
+  #app .sheet-tabs .st-dot[hidden] { display: none; }
+  #app .sheet-tabs .sheet-min {
+    flex: none; width: 44px; border: 1px solid var(--nv-line); border-radius: 12px; background: rgba(255, 255, 255, .06); color: var(--ink);
+    display: grid; place-items: center; padding: 0;
+  }
+  #app .sheet-tabs .sheet-min svg { transition: transform .25s; }
+  #app .panel[data-snap="min"] .sheet-min svg { transform: rotate(180deg); }
+  #app .panel[data-snap="min"] .sheet-tabs { border-bottom: 0; }
+
+  #app .sheet-tip { order: 2; display: grid; grid-template-columns: 1fr auto; gap: 8px 10px; align-items: center; margin: 0 0 8px; padding: 6px 8px 6px 12px; border-radius: 12px; background: rgba(77, 163, 255, .12); border: 1px solid rgba(77, 163, 255, .3); }
+  #app .sheet-tip p { margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--ink); }
+  #app .sheet-tip button { min-height: 32px; padding: 0 12px; border-radius: 10px; border: 0; background: var(--nv-accent-2); color: #fff; font: inherit; font-size: 12.5px; font-weight: 700; }
+  #app .rc-via { display: none; }
+  #app .v-chat { max-height: none; }
+  #app #voiceToast { bottom: calc(var(--sheet-h) + 12px); }
   #app .panel.walking .route-form { display: none; }
 
-  #app .sheet-grip { display: block; position: sticky; top: 0; z-index: 3; margin: 0 -16px; padding: 9px 0 8px; cursor: grab; touch-action: none; background: var(--nv-bg); }
+  #app .sheet-grip { display: block; position: sticky; top: 0; z-index: 4; height: 20px; box-sizing: border-box; margin: 0 -16px; padding: 8px 0 0; cursor: grab; touch-action: none; background: var(--nv-bg); }
   #app .sheet-grip::after { content: ""; display: block; width: 40px; height: 5px; border-radius: 3px; margin: 0 auto; background: rgba(190, 210, 245, .38); }
   #app .panel-head { padding: 0 0 10px; }
   #app .panel-head .eyebrow { display: none; }
@@ -212,6 +250,9 @@
   body:has(.panel.open) .topbar > :not(.map-back) { display: inline-flex; }
   #app .blockbar { top: calc(62px + var(--banner-h)); max-width: calc(100% - 24px); overflow-x: auto; scrollbar-width: none; }
   #app .rail { top: calc(10px + var(--banner-h)); right: max(10px, env(safe-area-inset-right, 0px)); }
+  /* indoors the floor rail runs down the right edge: it stops above the locate button and the block buttons stop short of it */
+  #app .rail { max-height: calc(100dvh - var(--sheet-h) - 148px - var(--banner-h)); min-height: 96px; }
+  #app .map:not(.is-outside) .blockbar { left: 10px; right: 74px; transform: none; width: auto; max-width: none; justify-content: flex-start; }
   #app .camera-controls { bottom: calc(var(--sheet-h) + 12px); right: max(12px, env(safe-area-inset-right, 0px)); transition: bottom .28s cubic-bezier(.22, 1, .36, 1); }
   #app .camera-controls .btn { min-height: 38px; }
   #app .fab-locate { bottom: calc(var(--sheet-h) + 70px); transition: bottom .28s cubic-bezier(.22, 1, .36, 1); }
@@ -266,6 +307,27 @@
   #app .walkchip { left: 394px; width: min(440px, calc(100% - 440px)); }
 }
 
+/* laptop widths: the block buttons sit at the right (index.html), so they must not also get a left offset (that squeezed the pill and its buttons spilled out) */
+@media (min-width: 901px) and (min-height: 501px) and (max-width: 1500px) {
+  #app .blockbar, #app.panel-collapsed .blockbar { left: auto; right: 84px; transform: none; width: max-content; }
+}
+@media (min-width: 761px) and (max-width: 900px) {
+  #app .blockbar, #app.panel-collapsed .blockbar { left: auto; right: 12px; transform: none; width: max-content; max-width: calc(100vw - 24px); overflow-x: auto; scrollbar-width: none; }
+}
+
+/* 761px and up: the floating card is always the layout. index.html still treats 761-900px wide (and short) screens as a slide-in drawer,
+   which left the card off-screen while its toggle, the block buttons and the hint were placed as if it were open. */
+@media (min-width: 761px) {
+  #app .panel { transform: none; }
+  #app .topbar .drawer-btn, #app .panel .drawer-close { display: none; }
+  #app.panel-off .topbar .drawer-btn { display: inline-flex; }
+  body:has(.panel.open) #app .map-back { position: static; }
+  body:has(.panel.open) .topbar { z-index: 2; }
+  body:has(.panel.open) .topbar > :not(.map-back) { display: inline-flex; }
+  #app .outside-hint { max-width: calc(100% - 500px); white-space: normal; text-align: center; }
+  #app.panel-collapsed .outside-hint, #app.panel-off .outside-hint { max-width: calc(100% - 200px); }
+}
+
 @media (prefers-reduced-motion: reduce) { #app .panel, #app .camera-controls, #app .fab-locate { transition: none !important; } }
 
 /* ---- order of the blocks inside the panel ---- */
@@ -290,8 +352,8 @@
 #app .panel.walking .panel-head { display: none !important; }
 #app .panel.walking .quick-nav, #app .panel.walking .voice { display: none !important; }
 @media (max-width: 760px) {
-  #app .panel[data-snap="peek"].walking .walk, #app .panel[data-snap="peek"].walking .steps-wrap { display: none !important; }
-  #app .panel[data-snap="peek"].walking .panel-foot { display: none !important; }
+  #app .panel[data-snap="min"].walking .walk, #app .panel[data-snap="min"].walking .steps-wrap { display: none !important; }
+  #app .panel[data-snap="min"].walking .panel-foot { display: none !important; }
 }
 #app .panel > .steps-wrap { flex: none; }
 #app .walk-top { flex-wrap: wrap; }
@@ -309,3 +371,29 @@
 #app #voiceToast .vt-langs button.on { background: #2f7df6; border-color: #2f7df6; color: #fff; }
 #app #voiceToast .vt-end { align-self: flex-start; margin-top: 6px; padding: 7px 14px; border-radius: 999px; border: 0; background: #d92d20; color: #fff; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
 #app #voiceToast.vt-reply { border-color: rgba(42, 166, 133, .6); }
+
+/* Laptop and tablet (761px and up): the directions panel is a fixed column on the left. It does not float, hide or minimise;
+   the map fills the rest. Only phones (760px and below) use the bottom sheet. */
+@media (min-width: 761px) {
+  #app:not(.map-preview-mode) { display: grid; grid-template-columns: 396px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+  #app:not(.map-preview-mode).panel-off, #app:not(.map-preview-mode).panel-collapsed { grid-template-columns: 396px minmax(0, 1fr); }
+  #app:not(.map-preview-mode) .panel, #app:not(.map-preview-mode) .panel.collapsed, #app:not(.map-preview-mode).panel-off > .panel {
+    display: block; position: relative; left: auto; top: auto; bottom: auto; width: auto; height: 100%; z-index: 20; grid-column: 1; grid-row: 1;
+    border-radius: 0; border-width: 0 1px 0 0; box-shadow: none; transform: none; backdrop-filter: none; -webkit-backdrop-filter: none; background: var(--nv-bg);
+  }
+  #app:not(.map-preview-mode) > .map { position: relative; inset: auto; grid-column: 2; grid-row: 1; width: 100%; height: 100%; }
+  #app:not(.map-preview-mode) .panel-toggle { display: none !important; }
+  #app:not(.map-preview-mode) .topbar, #app:not(.map-preview-mode).panel-collapsed .topbar { left: 16px; }
+  #app:not(.map-preview-mode) .walkchip, #app:not(.map-preview-mode).panel-collapsed .walkchip { left: 16px; width: min(460px, calc(100% - 100px)); }
+  #app:not(.map-preview-mode) .legend, #app:not(.map-preview-mode).panel-collapsed .legend { left: 16px; }
+  #app:not(.map-preview-mode) .blockbar, #app:not(.map-preview-mode).panel-collapsed .blockbar { left: 50%; }
+  #app:not(.map-preview-mode) .outside-hint, #app:not(.map-preview-mode).panel-collapsed .outside-hint, #app:not(.map-preview-mode).panel-off .outside-hint { left: 50%; max-width: calc(100% - 200px); }
+  #app:not(.map-preview-mode) .placecard, #app:not(.map-preview-mode).panel-collapsed .placecard { left: 50%; }
+  #app:not(.map-preview-mode) .topbar .drawer-btn, #app:not(.map-preview-mode).panel-off .topbar .drawer-btn { display: none; }
+}
+@media (min-width: 761px) and (max-width: 1040px) { #app:not(.map-preview-mode), #app:not(.map-preview-mode).panel-off, #app:not(.map-preview-mode).panel-collapsed { grid-template-columns: 350px minmax(0, 1fr); } }
+
+/* "Voice guidance" switch beside Start Navigation: on its own row, large enough to tap */
+.voice-guide { display: flex; align-items: center; gap: 10px; flex: 1 1 100%; min-height: 44px; padding: 4px 2px; font-size: 14px; font-weight: 650; color: var(--ink, inherit); cursor: pointer; }
+.voice-guide[hidden] { display: none; }
+.voice-guide input { width: 22px; height: 22px; accent-color: #2f7cf6; flex: none; }

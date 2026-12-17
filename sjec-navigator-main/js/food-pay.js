@@ -10,7 +10,7 @@
 import { UPI } from '../data/payment-config.js';
 import {
   clearOrder, deviceKind, loadOrder, makeOrderCode, normalisePhone, normaliseReference, priceCart, rupees, saveOrder,
-  upiLinks, upiQuery, upiUrl,
+  billDate, billHtml, billNumber, upiLinks, upiQuery, upiUrl,
 } from './upi.js';
 
 const STATIC_QR = new URL('../assets/payment/upi-qr.png', import.meta.url).href;
@@ -135,13 +135,13 @@ export function createPayment({ make, rpc, hasBackend, onChange, clearCart }) {
 
       if (device.mobile) {
         const apps = make('div', 'upi-apps');
-        upiLinks(query, { ios: device.ios }).forEach((app) => {
+        upiLinks(query, { ios: device.ios, android: device.android }).forEach((app) => {
           const link = make('a', `upi-app upi-app-${app.id}`, app.label);
           link.href = app.href;
           link.rel = 'noopener';
           apps.append(link);
         });
-        panel.append(apps, make('p', 'upi-note', 'Your app opens with the amount and order code filled in. Pay, then come back here and enter the transaction ID. If an app does not open, try “Other UPI apps” or scan the QR code from another phone.'));
+        panel.append(apps, make('p', 'upi-note', 'Your app opens with the amount and order code filled in. Pay, then come back here and enter the transaction ID. If an app does not open (for example it is not installed), try “Other UPI apps” or scan the QR code from another phone.'));
       }
       const qrWrap = make('div', 'upi-qr');
       const qrBox = make('div', 'upi-qr-box');
@@ -194,6 +194,37 @@ export function createPayment({ make, rpc, hasBackend, onChange, clearCart }) {
       return panel;
     }
 
+    // the bill: shown once the payment is confirmed, with a button to print it or save it as a PDF
+    const bill = (o) => {
+      const paidAt = o.paidAt || Date.now();
+      const box = make('article', 'upi-bill');
+      box.setAttribute('aria-label', 'Bill');
+      const top = make('div', 'upi-bill-top');
+      top.append(make('b', '', 'Bill'), make('span', 'upi-stamp', 'PAID'));
+      box.append(top);
+      const meta = make('dl', 'upi-receipt');
+      const row = (label, value) => { meta.append(make('dt', '', label), make('dd', '', value)); };
+      row('Bill no.', billNumber(o, paidAt)); row('Date', billDate(paidAt)); row('Outlet', o.outletName || ''); row('Customer', o.name);
+      box.append(meta, receiptRows(o));
+      const total = make('p', 'upi-bill-total', `Total paid ${rupees(o.amountPaise)}`);
+      box.append(total);
+      const pay = make('dl', 'upi-receipt');
+      pay.append(make('dt', '', 'Payment'), make('dd', '', 'UPI'));
+      if (o.reference) pay.append(make('dt', '', 'UPI transaction ID'), make('dd', '', o.reference));
+      box.append(pay);
+      const save = make('button', 'btn', 'Print / save bill as PDF');
+      save.type = 'button';
+      save.addEventListener('click', () => {
+        const frame = document.createElement('iframe');
+        frame.style.cssText = 'position:fixed;width:0;height:0;border:0;right:0;bottom:0';
+        frame.srcdoc = billHtml(o, { paidAt, payeeName: UPI.payeeName });
+        frame.onload = () => { try { frame.contentWindow.focus(); frame.contentWindow.print(); } finally { setTimeout(() => frame.remove(), 60000); } };
+        document.body.append(frame);
+      });
+      box.append(save);
+      return box;
+    };
+
     const receipt = () => {
       const box = make('dl', 'upi-receipt');
       const row = (label, value) => { box.append(make('dt', '', label), make('dd', '', value)); };
@@ -220,7 +251,7 @@ export function createPayment({ make, rpc, hasBackend, onChange, clearCart }) {
           try {
             const rows = await rpc('upi_order_status', { p_code: order.code, p_phone: order.phone });
             const state = (Array.isArray(rows) ? rows[0] : rows)?.status;
-            if (state === 'paid') { saveOrder({ ...order, step: 'paid' }); onChange(); }
+            if (state === 'paid') { const at = Date.parse((Array.isArray(rows) ? rows[0] : rows)?.verified_at || '') || Date.now(); saveOrder({ ...order, step: 'paid', paidAt: at }); onChange(); }
             else if (state === 'failed' || state === 'cancelled') { saveOrder({ ...order, step: 'failed' }); onChange(); }
             else status.textContent = 'Still waiting for the outlet to verify your payment. Keep this screen open.';
           } catch { /* try again on the next tick */ }
@@ -238,7 +269,7 @@ export function createPayment({ make, rpc, hasBackend, onChange, clearCart }) {
       title.textContent = 'Order confirmed';
       const status = make('p', 'upi-status', 'The outlet has verified your payment. Show this screen at the counter to collect your order.');
       status.setAttribute('role', 'status');
-      panel.append(status, receiptRows(order), receipt());
+      panel.append(status, bill(order));
     } else {
       panel.classList.add('is-failed');
       title.textContent = 'Payment not verified';

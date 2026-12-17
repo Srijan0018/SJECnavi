@@ -1407,6 +1407,7 @@
     for (let i = 1; i < P.length; i++) if (P[i].floor !== P[i - 1].floor) { floorsMoved++; if (P[i].kind === 'lift') usedLift = P[i].ref.name; else if (P[i].kind !== 'entry') usedStairs = P[i].ref.name; }
     const secs = walk / 1.2 + (usedLift ? 40 + floorsMoved * 4 : 0) + (usedStairs ? floorsMoved * 15 : 0);
     $('sumMetres').textContent = `${Math.round(walk)} m`;
+    const stepsEst = Math.max(1, Math.round(walk / savedStride()));   // walked metres / the step length set in the walking card
     const via = usedLift ? `via ${usedLift}` : usedStairs ? `via the ${usedStairs}` : P.some((n) => n.kind === 'bridge') ? 'via the passage between the blocks' : 'same floor';
     const offMap = NG.unmappedWalk ? NG.unmappedWalk(state.res) : 0;
     const mapNote = B.outdoorScene
@@ -1661,7 +1662,8 @@
   let openedByTap = -1e4;    // when a tap on the map last opened it
   // Laptop and large tablet: the panel stands beside the map; hiding it gives the map the whole screen.
   function showPanel(show) {
-    appEl.classList.toggle('panel-off', !show);
+    // laptop and tablet (761px+): the panel is a fixed column and never hides; only phones use the bottom sheet
+    appEl.classList.toggle('panel-off', !show && matchMedia('(max-width: 760px)').matches);
     if (!isPhone()) $('drawerBtn').setAttribute('aria-expanded', show ? 'true' : 'false');
   }
   // Any tap on the map hides the panel. A tap on empty map brings it back; a tap on a building or room only opens that.
@@ -2014,12 +2016,24 @@
   };
 
   // ---------- render loop ----------
+  // Phone: the bottom sheet covers the lower part of the map. Shifting the view centre up by half of it puts the centre of
+  // what you can see on the camera's target, so a route or a building is framed in the free area, not behind the sheet.
+  // (Live View keeps the true centre so the overlay lines up with the camera picture.)
+  function sheetShift() {
+    if (!matchMedia('(max-width: 760px)').matches || appEl.classList.contains('live-on')) return 0;
+    const v = parseFloat(getComputedStyle(appEl).getPropertyValue('--sheet-h')) || 0;
+    return Math.round(Math.min(v, mapEl.clientHeight * 0.4) / 2);
+  }
   function resize() {
-    const w = mapEl.clientWidth, h = mapEl.clientHeight;
-    renderer.setSize(w, h, false); camera.aspect = w / Math.max(1, h); camera.updateProjectionMatrix();
+    const w = mapEl.clientWidth, h = mapEl.clientHeight, shift = sheetShift();
+    renderer.setSize(w, h, false); camera.aspect = w / Math.max(1, h);
+    if (shift > 0) camera.setViewOffset(w, h, 0, shift, w, h); else camera.clearViewOffset();
+    camera.updateProjectionMatrix();
     requestRender();
   }
   new ResizeObserver(resize).observe(mapEl);
+  window.addEventListener('sheetchange', resize);
+  new MutationObserver(resize).observe(appEl, { attributes: true, attributeFilter: ['class'] });
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let last = performance.now();
   let renderRaf = 0, renderPending = false, renderDirty = true;

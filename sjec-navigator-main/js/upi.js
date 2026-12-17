@@ -70,14 +70,28 @@ export function upiQuery({ vpa, payeeName, amountPaise, code, notePrefix = 'SJEC
   return pairs.map(([key, value]) => `${key}=${enc(value)}`).join('&');
 }
 
-/** Buttons for the apps people use. "Other UPI apps" opens the phone's own chooser. iOS needs its own Google Pay scheme. */
-export function upiLinks(query, { ios = false } = {}) {
-  return [
+/** Android package names of the UPI apps that can take a payment request directly (used in an Android "intent" link). */
+const ANDROID_APPS = [
+  { id: 'fampay', label: 'FamPay', pkg: 'com.fampay.in' },
+  { id: 'bhim', label: 'BHIM', pkg: 'in.org.npci.upiapp' },
+  { id: 'cred', label: 'CRED', pkg: 'com.dreamplug.androidapp' },
+  { id: 'amazonpay', label: 'Amazon Pay', pkg: 'in.amazon.mShop.android.shopping' },
+];
+
+/**
+ * Buttons for the apps people use. "Other UPI apps" opens the phone's own chooser, which lists every UPI app installed.
+ * iOS needs its own Google Pay scheme. FamPay, BHIM, CRED and Amazon Pay have no link of their own, so on Android they
+ * are opened with an intent that names the app; it works only if that app is installed (the others always work).
+ */
+export function upiLinks(query, { ios = false, android = false } = {}) {
+  const links = [
     { id: 'gpay', label: 'Google Pay', href: `${ios ? 'gpay://upi/pay' : 'tez://upi/pay'}?${query}` },
     { id: 'phonepe', label: 'PhonePe', href: `phonepe://pay?${query}` },
     { id: 'paytm', label: 'Paytm', href: `paytmmp://pay?${query}` },
-    { id: 'any', label: 'Other UPI apps', href: `upi://pay?${query}` },
   ];
+  if (android) ANDROID_APPS.forEach((app) => links.push({ id: app.id, label: app.label, href: `intent://pay?${query}#Intent;scheme=upi;package=${app.pkg};end` }));
+  links.push({ id: 'any', label: 'Other UPI apps', href: `upi://pay?${query}` });
+  return links;
 }
 export const upiUrl = (query) => `upi://pay?${query}`;   // what the QR code holds
 
@@ -103,4 +117,38 @@ export function saveOrder(order, storage = globalThis.localStorage) {
 }
 export function clearOrder(storage = globalThis.localStorage) {
   try { storage.removeItem(STORAGE_KEY); } catch { /* nothing to clear */ }
+}
+
+/* ---------- the bill, made once the outlet has confirmed the payment ---------- */
+
+const pad = (n) => String(n).padStart(2, '0');
+const esc = (text) => String(text ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+
+/** Bill number such as SJB-20261217-K7M2QX: the day the payment was confirmed plus the order code. */
+export function billNumber(order, paidAt = Date.now()) {
+  const d = new Date(paidAt);
+  return `SJB-${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${String(order.code).replace('SJ-', '')}`;
+}
+
+export function billDate(paidAt = Date.now()) {
+  const d = new Date(paidAt);
+  const h = d.getHours() % 12 || 12;
+  return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}, ${pad(h)}:${pad(d.getMinutes())} ${d.getHours() < 12 ? 'am' : 'pm'}`;
+}
+
+/** The bill as a small, self-contained HTML page (for printing or saving as a PDF). Every value is escaped. */
+export function billHtml(order, { paidAt = Date.now(), payeeName = 'SJEC Food Order' } = {}) {
+  const rows = order.lines.map((l) => `<tr><td>${esc(l.name)}</td><td class="n">${l.quantity}</td><td class="n">${esc(rupees(l.unitPaise))}</td><td class="n">${esc(rupees(l.linePaise))}</td></tr>`).join('');
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Bill ${esc(billNumber(order, paidAt))}</title>
+<style>body{font:14px/1.5 system-ui,Arial,sans-serif;margin:0;padding:24px;color:#111}.bill{max-width:420px;margin:0 auto}h1{font-size:18px;margin:0}small{color:#555}
+table{width:100%;border-collapse:collapse;margin:12px 0}th,td{padding:6px 4px;border-bottom:1px solid #ddd;text-align:left}th.n,td.n{text-align:right}
+.tot td{font-weight:700;border-bottom:2px solid #111}.paid{display:inline-block;margin:6px 0;padding:2px 10px;border:2px solid #0a7a3d;color:#0a7a3d;font-weight:800;border-radius:6px;letter-spacing:.06em}
+dl{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;margin:8px 0}dt{color:#555}dd{margin:0;text-align:right;word-break:break-all}</style></head><body><div class="bill">
+<h1>St Joseph Engineering College</h1><small>Vamanjoor, Mangaluru 575028 · ${esc(order.outletName || 'Campus food outlet')}</small>
+<div class="paid">PAID</div>
+<dl><dt>Bill no.</dt><dd>${esc(billNumber(order, paidAt))}</dd><dt>Order code</dt><dd>${esc(order.code)}</dd><dt>Date</dt><dd>${esc(billDate(paidAt))}</dd><dt>Customer</dt><dd>${esc(order.name)}</dd></dl>
+<table><thead><tr><th>Item</th><th class="n">Qty</th><th class="n">Rate</th><th class="n">Amount</th></tr></thead><tbody>${rows}</tbody>
+<tfoot><tr class="tot"><td colspan="3">Total paid</td><td class="n">${esc(rupees(order.amountPaise))}</td></tr></tfoot></table>
+<dl><dt>Payment</dt><dd>UPI to ${esc(payeeName)}</dd>${order.reference ? `<dt>UPI transaction ID</dt><dd>${esc(order.reference)}</dd>` : ''}</dl>
+<small>Prices are as listed on the menu. Verified by the outlet before the order was confirmed. Show this bill at the counter to collect your order.</small></div></body></html>`;
 }

@@ -326,7 +326,7 @@ window.NavGraph = (function () {
     sources.forEach(({ doors, ends }) => {
       let linked = 0;
       const join = (n) => {
-        const hit = nearest([n.x, n.y], reachOf(n), n.ref && n.ref.block, n.kind === 'entry' ? 14 : 6);   // a level entrance sits on the (traced, slightly generous) outline
+        const hit = nearest([n.x, n.y], reachOf(n), n.ref && n.ref.block, n.kind === 'entry' ? 14 : 6);
         if (!hit) return false;
         const target = pointOn(hit), t = g.nodes.get(target), d = dist(n, t);
         linkNodes(n.id, target, d, 'approach', null, d * penalty);

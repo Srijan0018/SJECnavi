@@ -9,7 +9,7 @@ import { buildCampusDataset, renderSeedSql, TABLE_ORDER } from '../tools/campus_
 const root = resolve(import.meta.dirname, '..');
 const migrationsDir = resolve(root, 'supabase/migrations');
 const migrationSql = readdirSync(migrationsDir).sort()
-  .map((f) => readFileSync(resolve(migrationsDir, f), 'utf8')).join('\n');
+  .map((f) => readFileSync(resolve(migrationsDir, f), 'utf8')).join('\n').replace(/\r\n/g, '\n');   // Windows checkouts use CRLF
 const dataset = buildCampusDataset();
 const { tables } = dataset;
 

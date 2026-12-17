@@ -148,7 +148,7 @@ export async function handleCompanion(request, { origin, getEnv, fetchImpl = fet
         else if (blocked) controller.enqueue(encoder.encode(sse({ error: 'blocked' })));
       });
       try {
-        const reader = upstream.response.body.getReader();
+        const reader = upstream.body.getReader();
         for (;;) {
           const { done, value } = await reader.read();
           if (done) break;
