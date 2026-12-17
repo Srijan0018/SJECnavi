@@ -877,6 +877,14 @@
       const pos = target.clone().add(new THREE.Vector3(od[0], od[1], od[2]).normalize().multiplyScalar(ext * (narrow ? 2.0 : 1.45) + 70));
       frameCamera(target, pos, animate); return;
     }
+    if (state.outside && B.blocks && state.focusBlock && blockById(state.focusBlock) && blockById(state.focusBlock).rect) {
+      // one block seen from outside: the whole building, all floors, from the entrance side
+      const fbk = blockById(state.focusBlock), [bx, by, bw, bd] = fbk.rect;
+      target = new THREE.Vector3(bx + bw / 2 - CX, Math.min(14, fbk.floors.length * 2.2), -(by + bd / 2 - CY));
+      const dd = (Math.max(bw, bd) * 1.5 + 34) * (narrow ? 1.5 : 1);
+      const pos = target.clone().add(new THREE.Vector3(0, 0.5, 1).normalize().multiplyScalar(dd));
+      frameCamera(target, pos, animate); return;
+    }
     if (state.outside && OD && CAMPUS_OD) {
       const [ox, oy] = narrow ? [OUT.center[0] - 55, OUT.center[1] - 45] : [OUT.center[0] - 20, OUT.center[1] - 40];
       target = new THREE.Vector3(ox - CX, 0, -(oy - CY));
@@ -972,13 +980,13 @@
         const minor = /RESIDENCE|SUBSTATION|DEPOT|PARKINGPAVILION|SCHOLARS/.test(bk.id);
         pills.push({ html: bk.indoor ? `<b style="background:#0f8b8d;box-shadow:0 0 0 1px #0f8b8d">${bk.badge || ''}</b>${bk.name}` : bk.short, x, y, z: bk.indoor ? z + 2 : z, bk, prio: bk.indoor ? 100 : minor ? 1 : 10, small: minor });
       });
-      B.floors[0].rooms.filter((r) => !r.block).forEach((r) => {
+      B.floors[0].rooms.filter((r) => !r.block || r.pill).forEach((r) => {
         const parking = r.id === 'G-STUDENT-PARKING', statue = r.id === 'G-STATUE' && OUT.statue;   // the tag goes where the statue is drawn
         pills.push({
-          html: parking ? '<b>P</b>Parking' : r.name,
+          html: parking ? '<b>P</b>Parking' : r.pill || r.name,
           x: statue ? statue.sx : r.rect[0] + r.rect[2] / 2,
           y: statue ? statue.sy : r.rect[1] + r.rect[3] / 2,
-          z: r.id === 'G-JOSARENA' ? 5 : statue ? 4 : 1.5,
+          z: r.id === 'G-JOSARENA' ? 5 : statue ? 4 : r.pill ? (r.pillZ || 6.5) : 1.5,
           small: !parking,
           prio: parking ? 20 : 2,
           room: r.id,
@@ -1193,7 +1201,7 @@
       if (OUT && OUT.group.userData.key) OUT.group.userData.key.intensity = state.outside ? 2.0 : 1.2;
     }
     mapEl.classList.toggle('is-outside', !!(state.outside && B.blocks));
-    $('floorcap').textContent = state.outside ? (BR.caption || 'SJEC Academic Block 3') : (fbn ? fbn.short + ' · ' : '') + (state.all ? 'All floors' : floorLabel(state.floor));
+    $('floorcap').textContent = state.outside ? (fbn ? fbn.name + ' · whole building' : (BR.caption || 'SJEC Academic Block 3')) : (fbn ? fbn.short + ' · ' : '') + (state.all ? 'All floors' : floorLabel(state.floor));
     buildBlockBar();
     // short screens: the list scrolls, so bring the current floor into view
     const current = rail.querySelector('.on');
@@ -1214,18 +1222,20 @@
     bar.innerHTML = '';
     const mk = (label, id) => {
       const b = document.createElement('button');
-      b.textContent = label; b.className = (state.focusBlock === id && !state.outside) || (!id && !state.focusBlock && !state.outside) ? 'on' : '';
+      b.textContent = label; b.className = id ? (state.focusBlock === id ? 'on' : '') : (!state.focusBlock ? 'on' : '');   // Campus = every building from outside; a block = that whole building from outside
       b.onclick = () => {
         if (id && (follow || state.wasFollowing)) { state.wasFollowing = true; state.browsing = true; follow = false; }
         else if (!id && state.wasFollowing) { state.browsing = false; state.wasFollowing = false; follow = true; if (youPos) { window.BlockNav.focusFloor(youPos.floor, true); return; } }
-        state.focusBlock = id; state.focusPoint = null; state.outside = false; state.all = false;
+        state.focusBlock = id; state.focusPoint = null; state.outside = true; state.all = false;   // always the outside view: the whole campus, or the whole building (pick a floor on the right to go inside)
         const bk = id && blockById(id); if (bk && bk.floors.indexOf(state.floor) < 0) state.floor = 'G';
         refreshView(true);
       };
       bar.appendChild(b);
     };
     mk('Campus', null);
-    B.blocks.filter((bk) => bk.indoor !== false).slice().reverse().forEach((bk) => mk(bk.short.replace(' Block', ''), bk.id));
+    const TAB_ORDER = ['ADMIN', 'AB1', 'AB2', 'AB3'];   // Campus, Admin, AB-I, AB-II, AB-III (any other block after these)
+    const tabs = B.blocks.filter((bk) => bk.indoor !== false), rank = (bk) => { const i = TAB_ORDER.indexOf(bk.id); return i < 0 ? TAB_ORDER.length : i; };
+    tabs.map((bk, i) => [bk, i]).sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1]).forEach(([bk]) => mk(bk.short.replace(' Block', ''), bk.id));
   }
 
   // ---------- campus: directory of every department by block and floor ----------

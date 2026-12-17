@@ -28,6 +28,7 @@
       <b id="arGuideTxt"></b>
     </div>
     <div class="ar-note" id="arNote"></div>
+
     <div class="ar-fallback" id="arFallback" hidden role="alert"><span id="arFallbackText"></span><button class="btn" id="arToMap" type="button">Use map guidance</button><button class="btn" id="arKeep" type="button">Keep AR</button></div>
     <div class="ar-live-top"><span class="ar-live-badge"><i></i>Live View</span>
       <span class="ar-live-btns"><button type="button" id="arFull" title="Full-screen AR" aria-label="Full-screen AR">⤢</button><button type="button" id="arLiveClose" title="Close Live View" aria-label="Close Live View">✕</button></span></div>
@@ -436,7 +437,7 @@
     const note = $('arNote');
     if (note.textContent !== S.noteText) { S.noteText = note.textContent; S.noteAt = t; note.classList.remove('fade'); }
     else if (t - S.noteAt > 7000) note.classList.add('fade');
-    if (S.split) { if (t - (S.cardAt || 0) > 250) { S.cardAt = t; liveCard(); } } else checkReliability(t);
+    if (S.split) { if (t - (S.cardAt || 0) > 250) { S.cardAt = t; liveCard(); } } else { checkReliability(t); if (t - (S.gpsAt || 0) > 400) { S.gpsAt = t; startFromGps(t); } }
     S.renderer.render(scene, cam);
   }
 
@@ -657,7 +658,7 @@
       if (A && !XR.trust) { const q = A.line[1] || A.here, ux = q.x - A.here.x, uy = q.y - A.here.y, l = Math.hypot(ux, uy) || 1; shown = { ...A, rib: [A.here, { x: A.here.x + ux / l * 7, y: A.here.y + uy / l * 7 }] }; }
       placeRoute(shown, t, xrToWorld, XR.floorY, look, XR.trust, XR.dInfo ? (x, y, z) => xrSeen(x, y, z, cam) : null);
     } else placeRoute(null, t);
-    if (t - (S.cardAt || 0) > 250) { S.cardAt = t; mirrorCard(); }
+    if (t - (S.cardAt || 0) > 250) { S.cardAt = t; mirrorCard(); startFromGps(t); }
     XR.renderer.render(scene, xrUserCam);
   }
   // floor detection and the depth sensor, where the phone has them
@@ -720,6 +721,34 @@
     XR.session = null; ov.classList.remove('xr');
     if (!S.on) return;
     if (S.fromSplit) { S.on = false; startCompass(true); } else close();   // back to Live View
+  }
+
+  // ---- start from where you really are ----
+  // A route starts at the place you chose, but you are rarely standing exactly there. Like the map, AR takes the phone's GPS
+  // position (filtered by the tracker) and plans the route from it. Indoors GPS is too weak to use, and then the chosen start stays.
+  function startFromGps(t) {
+    const tr = TR(), R = tr && tr.route && tr.route(); if (!R || S.split || !tr.state.on || !tr.fix) return;
+    if (S.gpsFor !== R) {   // a new route; the one we plan ourselves from the GPS spot does not count
+      S.gpsFor = R; S.gpsSince = t; S.gpsNoteShown = false;
+      if (S.gpsSkip) { S.gpsSkip = 0; S.gpsDone = true; } else S.gpsDone = false;
+    }
+    if (S.gpsDone) return;
+    const start = R.P[0];
+    if (!start || start.floor !== 'G' || tr.state.stage !== 0) { S.gpsDone = true; return; }   // GPS says nothing about upper floors
+    const f = tr.fix();
+    if (f) {
+      S.gpsDone = true;
+      const reach = Math.max(30, 3 * f.radius), q = nearestOnRoute(R, 0, f), near = Math.max(6, 2 * f.radius);
+      if (q && q.off <= near) {   // you are on (or beside) the planned route: join it where you really are
+        if (Math.abs(q.d - tr.state.d) > 1) { tr.addDistance(q.d - tr.state.d); S.vd = undefined; }
+        $('arNote').textContent = `Starting from your GPS position (±${Math.round(f.radius)} m). Face along the route and tap Line up.`;
+      } else if (NAV.setPosition({ floor: 'G', x: f.x, y: f.y, maxDistance: reach })) { S.gpsSkip = 1; $('arNote').textContent = `Starting from your GPS position (±${Math.round(f.radius)} m). Face along the route and tap Line up.`; }
+      else $('arNote').textContent = `GPS puts you ${Math.round(reach)}+ m from any mapped path, so the route starts at the place you chose.`;
+    } else if (t - S.gpsSince > 12000) {
+      S.gpsDone = true;
+      const g = tr.gps && tr.gps(), r = g && g.status && g.status.radius;
+      $('arNote').textContent = r ? `GPS is only about ±${r} m here, too weak to use: the route starts at the place you chose.` : 'No GPS fix yet: the route starts at the place you chose.';
+    } else if (!S.gpsNoteShown) { S.gpsNoteShown = true; $('arNote').textContent = 'Finding your position from GPS…'; }
   }
 
   // AR is only as good as the position and the compass. When either is unreliable for a few seconds,
@@ -826,7 +855,7 @@
     cancelAnimationFrame(S.raf); S.raf = requestAnimationFrame(frame);
   }
   function close() {
-    S.on = false; ov.hidden = true; cancelAnimationFrame(S.raf);
+    S.on = false; ov.hidden = true; cancelAnimationFrame(S.raf); S.gpsFor = null; S.gpsNoteShown = false;
     { const tr = TR(); if (tr && tr.setExternal) tr.setExternal(false); }
     ov.classList.remove('xr');
     if (XR.session) { const s = XR.session; XR.session = null; if (XR.renderer) XR.renderer.setAnimationLoop(null); s.end().catch(() => {}); }

@@ -87,7 +87,7 @@
   function reset() {
     const r = NAV.getRoute();
     route = buildRoute(r.res, r.steps);
-    T.d = 0; T.stage = 0; T.steps = 0; T.holding = null; T.arrived = false; T.gps = false; T.free = null;
+    T.d = 0; T.stage = 0; T.steps = 0; T.holding = null; T.arrived = false; T.gps = false; T.free = null; if (typeof G !== 'undefined') G.est = null;
     anchor = { d: 0, steps: 0, stage: 0 };
     if (typeof G !== 'undefined') { G.match = null; G.offCount = 0; }
     $('walkBtn').hidden = !route || T.on;   // already walking: nothing to start
@@ -481,6 +481,7 @@
     const out = gpsT.ingest({ x: L.x, y: L.y, acc: c.accuracy, t: now });
     if (typeof c.heading === 'number' && isFinite(c.heading)) gpsH.addCourse(c.heading - mapRotation(), c.speed, now);
     const est = out.estimate;
+    G.est = est && out.accepted ? { x: est.x, y: est.y, radius: est.radius, t: now } : G.est;
     G.status = SG.confidence(est ? est.radius : Infinity, c.accuracy);
     if (G.log.length < 5000) G.log.push({ t: now, lat: c.latitude, lng: c.longitude, acc: c.accuracy, speed: c.speed, heading: c.heading, x: +L.x.toFixed(2), y: +L.y.toFixed(2), accepted: out.accepted, reason: out.reason, ex: est && +est.x.toFixed(2), ey: est && +est.y.toFixed(2), radius: est && +est.radius.toFixed(2), d: null, off: null });
     paintGps();
@@ -650,5 +651,7 @@
 
   NAV.onRoute(reset);
   reset();
-  window.BlockNav.tracking = { start, stop, addSteps, fixCandidates, fixAtPlace, fixAt, anchor: () => anchor, addDistance, setExternal: (on) => { T.external = !!on; if (!on) T.free = null; }, setFreePos: (p) => { T.free = p ? { x: p.x, y: p.y } : null; if (T.on && route) paintYou(); }, walking: (ms) => !T.gotSensor || Date.now() - lastStepT < ms, toggleDir, state: T, view: () => T.view, det, stepLen, C, gps: gpsStatus, _onGps: onGps, _gpsLog: () => G.log, _seg: () => route && segsAround(), _bearing: bearingOf, route: () => route, positionAt: (d, s) => route && positionAt(d, s) };
+  // the filtered GPS position, if it is recent and good enough to trust: { x, y, radius, ageMs } (map metres)
+  const gpsFix = () => (G.est && G.status && G.status.usable && Date.now() - G.est.t < 8000 ? { x: G.est.x, y: G.est.y, radius: G.est.radius, ageMs: Date.now() - G.est.t } : null);
+  window.BlockNav.tracking = { start, stop, fix: gpsFix, addSteps, fixCandidates, fixAtPlace, fixAt, anchor: () => anchor, addDistance, setExternal: (on) => { T.external = !!on; if (!on) T.free = null; }, setFreePos: (p) => { T.free = p ? { x: p.x, y: p.y } : null; if (T.on && route) paintYou(); }, walking: (ms) => !T.gotSensor || Date.now() - lastStepT < ms, toggleDir, state: T, view: () => T.view, det, stepLen, C, gps: gpsStatus, _onGps: onGps, _gpsLog: () => G.log, _seg: () => route && segsAround(), _bearing: bearingOf, route: () => route, positionAt: (d, s) => route && positionAt(d, s) };
 })();

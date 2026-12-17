@@ -837,6 +837,15 @@
     setCameraControlMode(cameraViewMode, true);
   }
   function frameCamera(target, pos, animate = true) {
+    if (headingUpActive && !ROTATE_MAP_WITH_WALKER && cameraViewMode === 'front') {
+      // while you navigate, moving to another floor, building or the open campus changes what is in view but not
+      // the direction the person is looking from, so the map does not turn by itself
+      const cur = camera.position.clone().sub(controls.target), off = pos.clone().sub(target), h = Math.hypot(off.x, off.z);
+      if (Math.hypot(cur.x, cur.z) > 0.01 && h > 0.01) {
+        const yaw = Math.atan2(cur.x, cur.z);
+        pos = target.clone().add(new THREE.Vector3(Math.sin(yaw) * h, off.y, Math.cos(yaw) * h));
+      }
+    }
     const distance = target.distanceTo(pos);
     if (cameraViewMode === 'top') {
       frontViewDistance = distance;
@@ -866,6 +875,14 @@
       const ext = Math.max(x1 - x0, (y1 - y0) * (narrow ? 1.6 : 1.25), 60);
       const od = narrow ? [-0.2, 0.65, 1] : [-0.45, 0.75, 1];
       const pos = target.clone().add(new THREE.Vector3(od[0], od[1], od[2]).normalize().multiplyScalar(ext * (narrow ? 2.0 : 1.45) + 70));
+      frameCamera(target, pos, animate); return;
+    }
+    if (state.outside && B.blocks && state.focusBlock && blockById(state.focusBlock) && blockById(state.focusBlock).rect) {
+      // one block seen from outside: the whole building, all floors, from the entrance side
+      const fbk = blockById(state.focusBlock), [bx, by, bw, bd] = fbk.rect;
+      target = new THREE.Vector3(bx + bw / 2 - CX, Math.min(14, fbk.floors.length * 2.2), -(by + bd / 2 - CY));
+      const dd = (Math.max(bw, bd) * 1.5 + 34) * (narrow ? 1.5 : 1);
+      const pos = target.clone().add(new THREE.Vector3(0, 0.5, 1).normalize().multiplyScalar(dd));
       frameCamera(target, pos, animate); return;
     }
     if (state.outside && OD && CAMPUS_OD) {
@@ -963,13 +980,13 @@
         const minor = /RESIDENCE|SUBSTATION|DEPOT|PARKINGPAVILION|SCHOLARS/.test(bk.id);
         pills.push({ html: bk.indoor ? `<b style="background:#0f8b8d;box-shadow:0 0 0 1px #0f8b8d">${bk.badge || ''}</b>${bk.name}` : bk.short, x, y, z: bk.indoor ? z + 2 : z, bk, prio: bk.indoor ? 100 : minor ? 1 : 10, small: minor });
       });
-      B.floors[0].rooms.filter((r) => !r.block).forEach((r) => {
+      B.floors[0].rooms.filter((r) => !r.block || r.pill).forEach((r) => {
         const parking = r.id === 'G-STUDENT-PARKING', statue = r.id === 'G-STATUE' && OUT.statue;   // the tag goes where the statue is drawn
         pills.push({
-          html: parking ? '<b>P</b>Parking' : r.name,
+          html: parking ? '<b>P</b>Parking' : r.pill || r.name,
           x: statue ? statue.sx : r.rect[0] + r.rect[2] / 2,
           y: statue ? statue.sy : r.rect[1] + r.rect[3] / 2,
-          z: r.id === 'G-JOSARENA' ? 5 : statue ? 4 : 1.5,
+          z: r.id === 'G-JOSARENA' ? 5 : statue ? 4 : r.pill ? (r.pillZ || 6.5) : 1.5,
           small: !parking,
           prio: parking ? 20 : 2,
           room: r.id,
@@ -1184,7 +1201,7 @@
       if (OUT && OUT.group.userData.key) OUT.group.userData.key.intensity = state.outside ? 2.0 : 1.2;
     }
     mapEl.classList.toggle('is-outside', !!(state.outside && B.blocks));
-    $('floorcap').textContent = state.outside ? (BR.caption || 'SJEC Academic Block 3') : (fbn ? fbn.short + ' · ' : '') + (state.all ? 'All floors' : floorLabel(state.floor));
+    $('floorcap').textContent = state.outside ? (fbn ? fbn.name + ' · whole building' : (BR.caption || 'SJEC Academic Block 3')) : (fbn ? fbn.short + ' · ' : '') + (state.all ? 'All floors' : floorLabel(state.floor));
     buildBlockBar();
     // short screens: the list scrolls, so bring the current floor into view
     const current = rail.querySelector('.on');
@@ -1205,18 +1222,20 @@
     bar.innerHTML = '';
     const mk = (label, id) => {
       const b = document.createElement('button');
-      b.textContent = label; b.className = (state.focusBlock === id && !state.outside) || (!id && !state.focusBlock && !state.outside) ? 'on' : '';
+      b.textContent = label; b.className = id ? (state.focusBlock === id ? 'on' : '') : (!state.focusBlock ? 'on' : '');   // Campus = every building from outside; a block = that whole building from outside
       b.onclick = () => {
         if (id && (follow || state.wasFollowing)) { state.wasFollowing = true; state.browsing = true; follow = false; }
         else if (!id && state.wasFollowing) { state.browsing = false; state.wasFollowing = false; follow = true; if (youPos) { window.BlockNav.focusFloor(youPos.floor, true); return; } }
-        state.focusBlock = id; state.focusPoint = null; state.outside = false; state.all = false;
+        state.focusBlock = id; state.focusPoint = null; state.outside = true; state.all = false;   // always the outside view: the whole campus, or the whole building (pick a floor on the right to go inside)
         const bk = id && blockById(id); if (bk && bk.floors.indexOf(state.floor) < 0) state.floor = 'G';
         refreshView(true);
       };
       bar.appendChild(b);
     };
     mk('Campus', null);
-    B.blocks.filter((bk) => bk.indoor !== false).slice().reverse().forEach((bk) => mk(bk.short.replace(' Block', ''), bk.id));
+    const TAB_ORDER = ['ADMIN', 'AB1', 'AB2', 'AB3'];   // Campus, Admin, AB-I, AB-II, AB-III (any other block after these)
+    const tabs = B.blocks.filter((bk) => bk.indoor !== false), rank = (bk) => { const i = TAB_ORDER.indexOf(bk.id); return i < 0 ? TAB_ORDER.length : i; };
+    tabs.map((bk, i) => [bk, i]).sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1]).forEach(([bk]) => mk(bk.short.replace(' Block', ''), bk.id));
   }
 
   // ---------- campus: directory of every department by block and floor ----------
@@ -1860,6 +1879,10 @@
   youArrow.renderOrder = 1001; indicatorGroups.arrow.add(youArrow);
   let youPos = null, follow = false, youHeadingTarget = null, youMarkerInitialized = false, characterWalking = false;
   let headingUpActive = false, headingCameraYaw = null;
+  // The camera follows you while you navigate but keeps the direction the person set; it does not swing round
+  // with every turn of the walker. (Set to true to turn the map so that "up" is the way you face.)
+  const ROTATE_MAP_WITH_WALKER = false;
+  let lastFrontYaw = null;   // the direction the person was looking from, kept for when the view is switched back
   const cameraViewButtons = {
     front: $('cameraFront'),
     top: $('cameraTop'),
@@ -1874,7 +1897,7 @@
   function updateNavigationVisual(pos, navigation) {
     const trackingActive = !!(pos && navigation && navigation.active);
     characterWalking = !!(pos && navigation && navigation.walking);
-    if (trackingActive && !headingUpActive && cameraViewMode !== 'front') setCameraView('front');
+    if (ROTATE_MAP_WITH_WALKER && trackingActive && !headingUpActive && cameraViewMode !== 'front') setCameraView('front');   // only the turning map needs the tilted view
     if (!trackingActive || !headingUpActive) headingCameraYaw = null;
     headingUpActive = trackingActive;
     let redrawRoute = liveUserMarker !== !!pos;
@@ -1930,6 +1953,7 @@
     geoToLocal: (la, lo) => (B.geo ? geoToLocal(la, lo) : null),
     demoPlacement: () => { try { return !!localStorage.getItem(ANCHOR_KEY); } catch (e) { return false; } },
     getState() { return { from: state.from, to: state.to, floor: state.floor }; },
+    placeFor(id) { return byId.get(fromUrlId(id)); },
     setStart(id) { const p = byId.get(fromUrlId(id)); if (p) { state.autoStart = false; fromBox.set(p); compute(); } },
     setDestination(id) { const p = byId.get(fromUrlId(id)); if (p) { toBox.set(p); compute(); } },
     setPosition({ floor, x, y, maxDistance = Infinity }) {
@@ -2008,7 +2032,9 @@
   const followDelta = new THREE.Vector3();
   const headingCameraOffset = new THREE.Vector3();
 
+
   function updateHeadingUpCamera(dt) {
+    if (!ROTATE_MAP_WITH_WALKER) return false;
     if (!headingUpActive || !you.visible || cameraViewMode !== 'front' || camGoal.t < 1) return false;
     const target = controls.target;
     const offset = headingCameraOffset.copy(camera.position).sub(target);
@@ -2045,7 +2071,11 @@
 
   function setCameraView(mode) {
     if (!Object.prototype.hasOwnProperty.call(cameraViewButtons, mode) || mode === cameraViewMode) return;
-    if (cameraViewMode === 'front') frontViewDistance = camera.position.distanceTo(controls.target);
+    if (cameraViewMode === 'front') {
+      frontViewDistance = camera.position.distanceTo(controls.target);
+      const away = camera.position.clone().sub(controls.target);
+      if (Math.hypot(away.x, away.z) > 0.01) lastFrontYaw = Math.atan2(away.x, away.z);
+    }
     cameraViewMode = mode;
     updateCameraViewButtons();
     if (headingUpActive && you.visible) {
@@ -2062,13 +2092,14 @@
       const distance = Math.max(30, frontViewDistance || camera.position.distanceTo(controls.target));
       const height = distance * 0.45;
       const horizontalDistance = Math.sqrt(distance * distance - height * height);
-      const yaw = headingUpActive && you.visible ? you.rotation.y : routeBearing();
+      const yaw = ROTATE_MAP_WITH_WALKER && headingUpActive && you.visible ? you.rotation.y
+        : lastFrontYaw !== null && headingUpActive ? lastFrontYaw : routeBearing();
       const pos = target.clone().add(new THREE.Vector3(
         Math.sin(yaw) * horizontalDistance,
         height,
         Math.cos(yaw) * horizontalDistance
       ));
-      headingCameraYaw = headingUpActive && you.visible ? yaw : null;
+      headingCameraYaw = ROTATE_MAP_WITH_WALKER && headingUpActive && you.visible ? yaw : null;
       transitionCamera(target, pos);
     }
     requestRender();
