@@ -26,7 +26,6 @@ button, a, label, select { touch-action: manipulation; -webkit-tap-highlight-col
   .app .btn.small { min-width: 44px; }
   .v-langs button { min-height: 44px; }
   .v-alts button, .dir-chips button { min-height: 44px; padding-inline: 14px; }
-  .quick-items button { min-height: 44px; padding-inline: 4px; font-size: 12.5px; }
   .field input, .sheet-tools input { min-height: 46px; }
   .indicator-head .btn { min-width: 44px; }
   .locate-btn { width: 44px; height: 44px; right: 1px; }

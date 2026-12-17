@@ -56,6 +56,32 @@ AR view (`js/ar.js`)
   your position fills the rest. ✕ closes it; it also closes when you cancel navigation.
 - The route line moves only with your real steps (motion sensor) and GPS outdoors, and stops when you stop.
   A laptop has no motion sensor, so test walking on a phone.
+- **How steps are counted** (`js/step-counter.js`, tested in `tests/step-counter.test.js`): the size of a step bump
+  depends on how the phone is carried (about 0.3 m/s² reading in the hand, 4 m/s² in a pocket), so the threshold adapts
+  to the person's own steps instead of using one fixed value. A bump only counts once five steps in a row form a steady
+  rhythm (0.3 to 1.0 s apart, similar size); those first five are counted at that moment, so none are lost, and
+  fidgeting or waving the phone adds (almost) no steps. The step length you set (− / +) is for a normal pace and
+  scales with walking speed (80 % to 125 %). Checked with simulated accelerometer data, not yet with real walkers.
+- **Distances and step estimates**: the route summary shows the metres walked along floors, the same figure the walking
+  card counts ("of 110 m"); a lift or staircase adds no walking metres. "about N steps" is that walk at your step
+  length, plus about 21 steps for each floor of stairs. All time estimates use one pace, 1.2 m/s (`WALK_SPEED`).
+- Live View guidance: blue arrows on the floor and a big arrow at the next turn (the same blue as the route line);
+  when the phone points away from the path, a round dial says "Turn left / right / around". The card shows the
+  next step, a progress bar and the distance and time left, and turns green on arrival. With no camera or compass
+  (a laptop) it shows a preview that faces along the route.
+- ⤢ in Live View opens full-screen AR: arrows on the floor along the next ~35 m, a big arrow at the next turn and
+  a red pin near the destination. "Back to Live View" returns. The badge at the top says which mode is running:
+  - **AR · tracked** (WebXR, Chrome on Android phones with ARCore / Google Play Services for AR): the phone tracks
+    its own movement through the camera, so the arrows stay pinned to the real floor as you walk. The route is
+    anchored once at your map position and compass direction; drag left/right to fine-tune, or face along the
+    path and tap **Re-centre** to anchor again (do this if your map position was off when you started).
+  - **AR · compass** (all other phones, e.g. iPhone): camera video with the arrows placed from the step counter
+    (and GPS outdoors) and the compass. Indoors the compass can drift: drag left/right to line them up.
+- Phones only allow the camera, compass and WebXR on **https** pages. Test on a phone with either:
+  - the published GitHub Pages site (`npm run build`, then push `docs/`), or
+  - `npm run dev:phone` on a laptop on the same Wi-Fi: it prints a `Network: https://<laptop-ip>:5173/` link.
+    Open it on the phone and accept the certificate warning once (it is a self-signed development certificate).
+    If the phone cannot connect, allow Node.js through the Windows firewall for private networks.
 
 Phones, tablets and other devices
 - `css/devices.css` is loaded last and holds everything device-specific. Phones (both ways up) and portrait tablets get the

@@ -649,11 +649,18 @@
     // per-segment tubes, coloured faint when off the focused floor
     for (let i = 1; i < pts.length; i++) {
       if (state.outside && CAMPUS_OD && OUT && OUT.groundZ && P[i - 1].floor === 'G' && P[i].floor === 'G') continue;   // painted on the ground above
-      const a = pts[i - 1], b = pts[i];
+      let a = pts[i - 1], b = pts[i];
       if (a.distanceTo(b) < 0.01) continue;
       const fiA = P[i - 1].fi, fiB = P[i].fi;
       const onFocus = state.all || (fiA === fidx(state.floor) && fiB === fiA) || (fiA !== fiB && (fiA === fidx(state.floor) || fiB === fidx(state.floor)));
       if (!onFocus && fiA === fiB) continue; // other floors' walking legs would clutter this floor
+      if (!onFocus && fiA !== fiB) continue; // a lift or stair ride between two other floors floats in the air over the building
+      if (fiA !== fiB && !state.all && B.blocks) {
+        // Looking at one floor, a lift or staircase leg is only a short stub that points up or down; the full-height
+        // pipe would run down the outside of the building and over its walls to the ground.
+        const len = a.distanceTo(b), keep = 2.5;
+        if (len > keep) { if (fiA === fidx(state.floor)) b = a.clone().lerp(b, keep / len); else a = b.clone().lerp(a, keep / len); }
+      }
       if (inside && !inBlk(P[i - 1]) && !inBlk(P[i])) continue;   // the outdoor walk belongs to the campus view, not the floor plan
       if (groundRoute && P[i - 1].floor === 'G' && P[i].floor === 'G') continue;   // already painted on the ground
       const geo = new THREE.TubeGeometry(new THREE.LineCurve3(a, b), 1, (onFocus ? 0.38 : 0.2) * big, 8, false);
@@ -707,7 +714,7 @@
       // Static directional arrows keep the remaining route legible without a moving green preview dot.
       const count = total < 0.5 ? 0 : Math.max(2, Math.round(total / 18));
       const arrowGeo = new THREE.ConeGeometry(0.55, 1.4, 12); arrowGeo.rotateX(Math.PI / 2);
-      const arrowMat = new THREE.MeshBasicMaterial({ color: 0xffffff, depthTest: !(state.outside && CAMPUS_OD) });
+      const arrowMat = new THREE.MeshBasicMaterial({ color: 0xffffff });   // depth-tested: an arrow behind a wall or a tree is hidden, never drawn over it
       for (let k = 0; k < count; k++) {
         const arrow = new THREE.Mesh(arrowGeo, arrowMat);
         arrow.renderOrder = 7;
@@ -1328,34 +1335,13 @@
   }
   const routeListeners = [];
 
-  // "You're at Boys Hostel. Where to?" + one tap per building / place
+  // "You're at Boys Hostel. Where to?" One short line; the second box and the map do the choosing.
   function showWhereTo() {
     const el = $('empty'); el.innerHTML = '';
     const h = document.createElement('div'); h.className = 'whereto-h';
-    h.innerHTML = '<b></b><span>Where do you want to go? Pick a place, type a room in the second box, or tap a building on the map.</span>';
+    h.innerHTML = '<b></b><span>Where do you want to go? Type a room in the second box, or tap a building on the map.</span>';
     h.firstChild.textContent = `You're at ${state.from.name.replace(/ entrance$/, '')}.`;
     el.appendChild(h);
-    const groups = [
-      ['Academic & admin blocks', (p) => p.landmark && p.block && blkOf(p.block) && blkOf(p.block).indoor],
-      ['Other buildings', (p) => p.landmark && p.block && !(blkOf(p.block) && blkOf(p.block).indoor)],
-      ['Outdoors', (p) => p.landmark && !p.block],
-    ];
-    const seenB = new Set();
-    groups.forEach(([title, f]) => {
-      const list = places.filter((p) => f(p) && p.id !== state.from.id && !p.id.includes('~') && !p.id.includes('@'))
-        .filter((p) => !p.block || !seenB.has(p.block) && seenB.add(p.block))
-        .sort((x, y) => x.name.localeCompare(y.name));
-      if (!list.length) return;
-      const t = document.createElement('div'); t.className = 'whereto-t'; t.textContent = title; el.appendChild(t);
-      const chips = document.createElement('div'); chips.className = 'dir-chips';
-      list.forEach((p) => {
-        const c = document.createElement('button'); c.type = 'button';
-        c.textContent = p.block ? (blkOf(p.block).indoor ? blkOf(p.block).name.replace(/ \((AB-[IV]+)\)$/, '') : blkOf(p.block).short) : p.name;
-        c.onclick = () => { toBox.set(p); compute(); };
-        chips.appendChild(c);
-      });
-      el.appendChild(chips);
-    });
   }
 
   // The floor badge of a step, in the words of its own block (AB-II's code "4" is its third floor).
@@ -1399,7 +1385,7 @@
     const via = usedLift ? `via ${usedLift}` : usedStairs ? `via the ${usedStairs}` : P.some((n) => n.kind === 'bridge') ? 'via the passage between the blocks' : 'same floor';
     const offMap = NG.unmappedWalk ? NG.unmappedWalk(state.res) : 0;
     const mapNote = B.outdoorScene
-      ? (offMap >= 1 ? ` · ${Math.round(offMap)} m of this route is not on the map (marked in the directions)` : ' · paths from OpenStreetMap; entrances not surveyed')
+      ? (offMap >= 1 ? ` · ${Math.round(offMap)} m of this route is not on the map` : ' · paths from OpenStreetMap; entrances not surveyed')
       : '';
     $('sumMeta').textContent = `about ${Math.max(1, Math.round(secs / 60))} min · about ${stepsEst} steps · ${via}${mapNote}`;
     state.steps.forEach((s, i) => {
@@ -2226,6 +2212,8 @@
         const t = curve.getTangentAt(u, routeTangent);
         a.position.copy(p);
         if (t) a.lookAt(routeLookTarget.copy(p).add(t));
+        // outdoors the arrows ride on the ground (the route itself is painted on it), so buildings and trees can hide them
+        if (state.outside && CAMPUS_OD && OUT && OUT.groundZ && a.userData.directional) a.position.y = OUT.groundZ(p.x + CX, CY - p.z) + 0.6;
       });
     }
     // GPS blue dot: outside view and ground floor, near the campus

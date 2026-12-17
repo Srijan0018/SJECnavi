@@ -347,7 +347,7 @@
     paintGps();
     if (!route || !out.accepted || !est) return;
     if (!G.status.usable) {
-      if (!T.gotSensor || G.active) $('wkSensor').textContent = `GPS is weak here (±${G.status.radius} m): the map follows your steps. Check the directions list.`;
+      if (!T.gotSensor || G.active) $('wkSensor').textContent = `GPS is weak here (±${G.status.radius} m): the map follows your steps.`;
       G.active = false;
       return;
     }
@@ -492,7 +492,7 @@
   sensSel.value = sens;
   sensSel.onchange = () => { sens = sensSel.value; store.set('nav.sens', sens); counter.setSens(sens); };
 
-  // tap a direction while walking = "I'm here now" (fixes drift)
+  // (the list is hidden now, so this only runs if the list is shown again) tap a direction = "I'm here now"
   $('steps').addEventListener('click', (e) => {
     if (!T.on || !route) return;
     const li = e.target.closest('li'); if (!li) return;

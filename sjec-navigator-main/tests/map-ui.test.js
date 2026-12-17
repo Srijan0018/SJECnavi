@@ -9,10 +9,15 @@ const campus = load('data/sjec_campus.js').BUILDING;
 const block3 = load('data/block3.js').BLOCK3;
 const ids = new Set(campus.floors.flatMap((floor) => floor.rooms.map((room) => room.id)));
 
-test('every quick destination is a place on the map', () => {
-  const wanted = [...read('index.html').matchAll(/data-destination="([^"]+)"/g)].map((m) => m[1]);
-  assert.ok(wanted.length >= 6);
-  assert.deepEqual(wanted.filter((id) => !ids.has(id)), []);
+test('the panel is kept simple: no quick-destination block and no step-by-step list on screen', () => {
+  const html = read('index.html'), panel = read('css/panel.css'), all = html + panel + read('css/devices.css');
+  assert.doesNotMatch(all, /quick-nav|quick-items|quickDestinations|data-destination=/, 'quick destinations were removed');
+  // the list stays in the page (walking mode reads its progress from it) but is never shown
+  assert.match(html, /<ol class="steps" id="steps">/);
+  assert.match(panel, /#steps \{ display: none; \}/);
+  assert.doesNotMatch(read('js/app.js') + read('js/tracking.js'), /marked in the directions|Check the directions list|Tap your current direction/);
+  // before a destination is chosen the panel is one short line, not a list of every building
+  assert.doesNotMatch(read('js/app.js'), /whereto-t|Academic & admin blocks/);
 });
 
 test('the campus map was rebuilt after Academic Block III changed (run: npm run build:campus-data)', () => {
@@ -66,4 +71,14 @@ test('a tap on the map hides the side panel, and an empty tap or the Directions 
   assert.match(app, /\$\('drawerBtn'\)\.onclick = .*showPanel\(true\)/);
   assert.match(css, /\.app\.panel-off > \.panel \{ display: none; \}/);
   assert.match(css, /\.app\.panel-off \.drawer-btn \{ display: inline-flex; \}/);
+});
+
+test('route arrows and lift legs never draw over a building', () => {
+  const app = read('js/app.js');
+  // the direction arrows are depth-tested like everything else, and sit on the ground outdoors
+  assert.doesNotMatch(app, /arrowMat = new THREE\.MeshBasicMaterial\(\{ color: 0xffffff, depthTest: !\(state\.outside/);
+  assert.match(app, /OUT\.groundZ\(p\.x \+ CX, CY - p\.z\) \+ 0\.6/);
+  // looking at one floor, a lift or stair leg is a short stub, not a pipe down the outside of the building
+  assert.match(app, /keep = 2\.5/);
+  assert.match(app, /a lift or stair ride between two other floors floats in the air/);
 });

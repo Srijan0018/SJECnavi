@@ -91,7 +91,6 @@ li[data-icon="lift"] .ico, li[data-icon="stairs"] .ico { background: var(--ink);
 .empty { color: var(--ink-2); padding: 18px 4px; line-height: 1.5; }
 .whereto-h { display: grid; gap: 2px; margin-bottom: 10px; }
 .whereto-h b { color: var(--ink); font-size: 15px; }
-.whereto-t { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-2); margin: 10px 0 6px; }
 .panel-foot { border-top: 1px solid var(--rule); padding-block: 10px max(12px, env(safe-area-inset-bottom, 0px)); display: flex; gap: 8px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
 .btn { border: 1px solid var(--rule); background: var(--panel); border-radius: 8px; padding: 8px 12px; font-weight: 500; }
 .btn.primary { background: var(--ink); color: var(--panel); border-color: var(--ink); }
@@ -394,22 +393,6 @@ body {
 .v-out { border: 1px solid var(--rule); background: rgba(255, 255, 255, .045); border-radius: 10px; }
 .v-out.ok { background: rgba(42, 166, 133, .14); }
 .v-out.warn { background: rgba(233, 164, 64, .13); }
-.quick-nav { gap: 11px; padding: 15px 0 16px; }
-.quick-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; margin-bottom: 9px; }
-.quick-head b { font-size: 13px; letter-spacing: -.01em; color: #e4edfa; }
-.quick-head span { font-size: 11px; }
-.quick-items { gap: 7px; }
-.quick-items button {
-  min-height: 38px; border-color: rgba(144, 171, 210, .16); border-radius: 10px;
-  color: #b6c8df; background: linear-gradient(145deg, rgba(255, 255, 255, .07), rgba(255, 255, 255, .025));
-  font-size: 11px; font-weight: 600;
-  transition: transform .18s ease, border-color .18s ease, background .18s ease, box-shadow .18s ease;
-}
-.quick-items button:hover {
-  transform: translateY(-1px); color: #fff; border-color: rgba(91, 174, 255, .58);
-  background: rgba(49, 118, 206, .2); box-shadow: 0 5px 18px rgba(36, 119, 213, .14);
-}
-.quick-items button:active { transform: translateY(0); }
 .route-form { padding-block: 14px 15px; }
 .swap {
   width: 38px; height: 38px; border-radius: 11px; color: #b4c8e1;
@@ -512,13 +495,9 @@ li[data-icon="end"] .ico { background: linear-gradient(135deg, #347fe8, #218eb8)
   }
   .panel-head { padding-block: 14px 10px; }
   .blockbar { top: 60px; max-width: calc(100vw - 24px); overflow-x: auto; }
-  .quick-items { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .map.is-outside .blockbar { max-width: calc(100vw - 24px); }
 }
 @media (max-width: 480px) {
-  .quick-nav { padding-block: 12px; }
-  .quick-items { gap: 6px; }
-  .quick-items button { min-height: 36px; padding-inline: 6px; font-size: 10px; }
   .summary .big { font-size: 25px; }
   .outside-hint { max-width: calc(100vw - 24px); white-space: normal; text-align: center; }
 }
@@ -537,7 +516,7 @@ li[data-icon="end"] .ico { background: linear-gradient(135deg, #347fe8, #218eb8)
   .outside-hint { bottom: calc(66px + env(safe-area-inset-bottom, 0px)); width: max-content; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .quick-items button, .btn, .swap, .v-langs button { transition: none; }
+  .btn, .swap, .v-langs button { transition: none; }
 }
 .map-entry {
   position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; overflow: auto;
@@ -789,17 +768,6 @@ li[data-icon="end"] .ico { background: linear-gradient(135deg, #347fe8, #218eb8)
       <button class="btn drawer-close" id="drawerClose" aria-label="Close directions">✕</button>
     </div>
     <section class="voice" id="voice" aria-label="Voice search"></section>
-    <section class="quick-nav" aria-label="Quick destinations">
-      <div class="quick-head"><b>Quick destinations</b><span>Choose a campus place</span></div>
-      <div class="quick-items" id="quickDestinations">
-        <button type="button" data-destination="G-MAINGATE">Main Gate</button>
-        <button type="button" data-destination="AB2-G-01">Library</button>
-        <button type="button" data-destination="CIVILSOUTH-ENT">Civil Labs</button>
-        <button type="button" data-destination="GENTSHOSTEL-ENT">Boys Hostel</button>
-        <button type="button" data-destination="G-GROUND">Sports Ground</button>
-        <button type="button" data-destination="CANTEENMAIN-ENT">Canteen</button>
-      </div>
-    </section>
     <div class="route-form">
       <span class="dot from" aria-hidden="true"></span>
       <div class="field">
@@ -841,7 +809,7 @@ li[data-icon="end"] .ico { background: linear-gradient(135deg, #347fe8, #218eb8)
         </select>
       </div>
       <div class="walk-gps" id="wkGps" hidden data-level="none" role="status"><span class="walk-gps-dot" aria-hidden="true"></span><span id="wkGpsText">Waiting for GPS…</span><button class="btn small" id="wkGpsLog" type="button" hidden>Save GPS test log</button></div>
-      <div class="walk-hint"><span id="wkSensor">Waiting for motion sensor…</span> · Arrow off route? Tap your current direction to resync.</div>
+      <div class="walk-hint"><span id="wkSensor">Waiting for motion sensor…</span> · Arrow off route? Tap ▲ Forward / ▼ Back.</div>
     </div>
     <div class="summary" id="summary" hidden>
       <span class="big" id="sumMetres"></span>
@@ -964,11 +932,5 @@ window.addEventListener('error', function (e) {
 </script>
 <script type="module" src="js/bootstrap.js"></script>
 <script type="module" src="js/portal.js"></script>
-<script>
-document.getElementById('quickDestinations').addEventListener('click', function (event) {
-  var button = event.target.closest('button[data-destination]');
-  if (button && window.BlockNav) window.BlockNav.setDestination(button.dataset.destination);
-});
-</script>
 </body>
 </html>

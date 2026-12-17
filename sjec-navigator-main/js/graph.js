@@ -202,7 +202,7 @@ window.NavGraph = (function () {
     });
 
     const graph = { nodes, adj, places, blockIds: new Set((B.blocks || []).map((block) => block.id)), approaches: [] };
-    if (B.outdoorScene && B.approach) addApproaches(graph, B, B.approach);
+    if (B.outdoorScene && B.approach) { addApproaches(graph, B, B.approach); bridgeGaps(graph, B, B.approach); }
     return graph;
   }
 
@@ -246,7 +246,7 @@ window.NavGraph = (function () {
   }
   function addApproaches(g, B, opts) {
     const maxDistance = Number.isFinite(opts.maxDistance) ? opts.maxDistance : 45;
-    const penalty = Number.isFinite(opts.costFactor) ? opts.costFactor : 1.6;
+    const penalty = Number.isFinite(opts.costFactor) ? opts.costFactor : 1;   // 1 = a straight stretch costs its own length, so routes are the shortest walk
     const ground = B.floors.find((F) => F.code === 'G');
     if (!ground) return;
     const fi = B.floors.indexOf(ground);
@@ -356,20 +356,115 @@ window.NavGraph = (function () {
     };
     g.nodes.forEach((n, id) => {
       if (n.floor !== 'G' || n.kind !== 'door' || !n.ref || n.ref.block || n.blocks || n.ref.type !== 'outdoor') return;
-      const reach = reachOf(n), D = networkFrom(id);
-      let best = null;
-      segs.forEach((s, k) => {
-        const A = g.nodes.get(s.a), Bn = g.nodes.get(s.b), p = projectOnSeg([n.x, n.y], [A.x, A.y], [Bn.x, Bn.y]);
-        const d = Math.hypot(p.x - n.x, p.y - n.y);
-        if (d < 3 || d > reach) return;
-        const around = Math.min(D.get(s.a) ?? Infinity, D.get(s.b) ?? Infinity);
-        if (around < 3 * d + 60) return;                 // the network already gets there sensibly
-        if ((!best || d < best.d) && clear([n.x, n.y], [p.x, p.y], null)) best = { d, k, p };
+      const reach = reachOf(n), taken = [];
+      // up to three links, each to a different stretch of path, so the route can leave the place on the shortest side
+      for (let round = 0; round < 3; round++) {
+        const D = networkFrom(id);
+        let best = null;
+        segs.forEach((s, k) => {
+          const A = g.nodes.get(s.a), Bn = g.nodes.get(s.b), p = projectOnSeg([n.x, n.y], [A.x, A.y], [Bn.x, Bn.y]);
+          const d = Math.hypot(p.x - n.x, p.y - n.y);
+          if (d < 3 || d > reach) return;
+          if (taken.some((q) => Math.hypot(q[0] - p.x, q[1] - p.y) < 15)) return;
+          const around = Math.min(D.get(s.a) ?? Infinity, D.get(s.b) ?? Infinity);
+          if (around < 2 * d + 30) return;               // the network already gets there sensibly (a link must save at least half the way)
+          if ((!best || d < best.d) && clear([n.x, n.y], [p.x, p.y], null)) best = { d, k, p };
+        });
+        if (!best) break;
+        taken.push([best.p.x, best.p.y]);
+        const target = pointOn(best), t = g.nodes.get(target), d = dist(n, t);
+        linkNodes(id, target, d, 'approach', null, d * penalty);
+        g.approaches.push({ from: id, to: target, distance: d, place: n.ref.name, shortcut: true });
+      }
+    });
+  }
+
+  /*
+   * Gaps in the mapped paths.
+   * Two mapped paths often stop a few metres short of each other (a missing piece in the map), and the only way
+   * from one to the other is then a long way round. Where two path points are close, nothing stands between them
+   * and the mapped network is clearly longer than the gap (a V-shaped pair of paths that meet only at the far tip, say), they are joined by a short straight link (kind 'approach',
+   * so the directions still say that this stretch is not on the map). Routes can then take the shortest way.
+   */
+  function bridgeGaps(g, B, opts) {
+    const maxGap = Number.isFinite(opts.maxGap) ? opts.maxGap : 15;
+    const obstacles = (B.blocks || []).filter((b) => b.outline && b.outline.length > 2).map((b) => b.outline);
+    const open = (a, b) => {
+      const L = dist(a, b), n = Math.max(2, Math.ceil(L / 0.5));
+      for (let k = 1; k < n; k++) {
+        const t = k / n, p = [a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t];
+        if (obstacles.some((poly) => insidePoly(p, poly))) return false;
+      }
+      return true;
+    };
+    const isPath = (n) => n.floor === 'G' && n.kind === 'corridor' && n.zone === 'walkway';
+    const walkway = [], segs = [];
+    g.nodes.forEach((n, id) => {
+      if (!isPath(n)) return;
+      walkway.push(n);
+      g.adj.get(id).forEach((e) => { const nb = g.nodes.get(e.to); if (id < e.to && e.kind === 'walk' && isPath(nb)) segs.push({ a: id, b: e.to, zone: e.zone }); });
+    });
+    const along = (start) => {   // metres along the mapped outdoor network, never through a building
+      const D = new Map([[start, 0]]), pq = [];
+      push(pq, { distance: 0, id: start });
+      while (pq.length) {
+        const { distance: d, id: u } = pop(pq);
+        if (d > D.get(u)) continue;
+        for (const e of g.adj.get(u)) {
+          if (e.zone && g.blockIds && g.blockIds.has(e.zone)) continue;
+          const nd = d + e.distance;
+          if (nd < (D.get(e.to) ?? Infinity)) { D.set(e.to, nd); push(pq, { distance: nd, id: e.to }); }
+        }
+      }
+      return D;
+    };
+    const link = (a, b, d) => {
+      g.adj.get(a).push({ to: b, distance: d, kind: 'approach', zone: null });
+      g.adj.get(b).push({ to: a, distance: d, kind: 'approach', zone: null });
+      g.gapLinks.push({ from: a, to: b, distance: d });
+    };
+    // the node to link to: an end of the segment, or a new node where the segment is split
+    const pointOn = (hit) => {
+      const s = segs[hit.k], A = g.nodes.get(s.a), Bn = g.nodes.get(s.b);
+      if (hit.p.t < 1e-3 || Math.hypot(hit.p.x - A.x, hit.p.y - A.y) < 0.05) return s.a;
+      if (hit.p.t > 1 - 1e-3 || Math.hypot(hit.p.x - Bn.x, hit.p.y - Bn.y) < 0.05) return s.b;
+      const id = `G:${hit.p.x.toFixed(2)},${hit.p.y.toFixed(2)}`;
+      if (!g.nodes.has(id)) {
+        g.nodes.set(id, { id, floor: 'G', fi: A.fi, x: +hit.p.x.toFixed(2), y: +hit.p.y.toFixed(2), kind: 'corridor', zone: 'walkway' });
+        g.adj.set(id, []);
+      }
+      const N = g.nodes.get(id), keep = (x, y) => g.adj.get(x).filter((e) => e.to !== y);
+      g.adj.set(s.a, keep(s.a, s.b)); g.adj.set(s.b, keep(s.b, s.a));
+      [[s.a, id, dist(A, N)], [id, s.b, dist(N, Bn)]].forEach(([x, y, d]) => {
+        g.adj.get(x).push({ to: y, distance: d, kind: 'walk', zone: s.zone });
+        g.adj.get(y).push({ to: x, distance: d, kind: 'walk', zone: s.zone });
       });
-      if (!best) return;
-      const target = pointOn(best), t = g.nodes.get(target), d = dist(n, t);
-      linkNodes(id, target, d, 'approach', null, d * penalty);
-      g.approaches.push({ from: id, to: target, distance: d, place: n.ref.name, shortcut: true });
+      segs.splice(hit.k, 1, { a: s.a, b: id, zone: s.zone }, { a: id, b: s.b, zone: s.zone });
+      return id;
+    };
+    g.gapLinks = [];
+    walkway.forEach((a) => {
+      const reachable = (min) => segs.map((s, k) => {
+        if (s.a === a.id || s.b === a.id) return null;
+        const A = g.nodes.get(s.a), Bn = g.nodes.get(s.b), p = projectOnSeg([a.x, a.y], [A.x, A.y], [Bn.x, Bn.y]);
+        const d = Math.hypot(p.x - a.x, p.y - a.y);
+        return d <= maxGap && d >= min ? { k, p, d } : null;
+      }).filter(Boolean).sort((x, y) => x.d - y.d);
+      let near = reachable(0.05);
+      while (near.length) {
+        const D = along(a.id);
+        const hit = near.find((h) => {
+          const s = segs[h.k], A = g.nodes.get(s.a), Bn = g.nodes.get(s.b);
+          const around = Math.min((D.get(s.a) ?? Infinity) + dist(A, h.p), (D.get(s.b) ?? Infinity) + dist(Bn, h.p));
+          return around > h.d * 2 + 15 && open(a, h.p);   // the map does not already get there sensibly
+        });
+        if (!hit) break;
+        const target = pointOn(hit);
+        if (target === a.id) break;
+        link(a.id, target, dist(a, g.nodes.get(target)));
+        near = reachable(0.05);
+        if (g.gapLinks.length > 400) break;
+      }
     });
   }
 

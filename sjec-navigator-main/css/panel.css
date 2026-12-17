@@ -8,7 +8,7 @@
 .panel-head { padding-block: var(--section); }
 
 /* each section: same space above and below its line */
-.voice, .quick-nav, .route-form { padding: var(--section) 0; gap: var(--gap); border-bottom: 1px solid var(--rule); }
+.voice, .route-form { padding: var(--section) 0; gap: var(--gap); border-bottom: 1px solid var(--rule); }
 .voice { padding-top: 0; }
 
 /* languages: five equal tabs */
@@ -21,12 +21,6 @@
 .v-hint { line-height: 1.4; }
 .v-type { display: grid; grid-template-columns: minmax(0, 1fr) 44px; gap: var(--gap); }
 .v-type .btn { width: 44px; min-height: 44px; padding: 0; display: grid; place-items: center; border-radius: 11px; }
-
-/* quick destinations: 3 × 2 */
-.quick-nav { display: block; }
-.quick-head { justify-content: space-between; margin-bottom: 12px; }
-.quick-items { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--gap); }
-.quick-items button { width: 100%; min-height: var(--ctl); padding: 4px; font-size: 12px; line-height: 1.2; text-align: center; }
 
 /* from / to / swap, then the two options across the full width */
 .route-form { grid-template-columns: 20px minmax(0, 1fr) 44px; }
@@ -67,3 +61,7 @@
 
 /* room colours mean nothing on the outdoor map */
 .map.is-outside .legend { display: none; }
+
+/* The step-by-step list is not shown: the walking card gives the next instruction and the route is on the map.
+   It stays in the page because walking mode and Live View read their progress from it (js/tracking.js). */
+#steps { display: none; }
