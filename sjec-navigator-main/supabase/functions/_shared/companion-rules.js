@@ -10,14 +10,19 @@ export const LANGUAGES = {
 };
 export const LANGUAGE_CODES = Object.keys(LANGUAGES);
 export const DEFAULT_LANGUAGE = 'en';
-export const DEFAULT_MODEL = 'gemini-2.5-flash';
+export const DEFAULT_MODEL = 'gemini-3.5-flash-lite';
+// Tried in order when a model is overloaded, retired, or not offered to this key (Google limits the 2.5 models to past users).
+export const FALLBACK_MODELS = ['gemini-3.8-flash', 'gemini-2.5-flash'];
+export const modelOrder = (configured) => [...new Set([isSafeModelName(configured) ? configured : DEFAULT_MODEL, DEFAULT_MODEL, ...FALLBACK_MODELS])].slice(0, 3);
 
 export const LIMITS = {
   maxBodyChars: 24000,
   maxMessages: 14,
   maxMessageChars: 1200,
   maxContextChars: 6000,
-  maxOutputTokens: 700,
+  maxOutputTokens: 1000,
+  attemptMs: 7000,     // server: how long one model may take to start answering
+  silenceMs: 25000,    // browser: how long to wait without any new text before showing the saved record
   rateLimit: 20,
   rateWindowMs: 10 * 60 * 1000,
 };
@@ -85,15 +90,17 @@ export function buildSystemInstruction(language, context = '', today = '') {
   ].filter(Boolean).join('\n');
 }
 
-export function buildGeminiBody({ language, messages, context }, today = '') {
+/** Hidden reasoning makes replies start late. 2.5 models switch it off with a budget, 3.x models with a level; never send both. */
+export const thinkingFor = (model) => (/^gemini-2\.5/.test(model) ? { thinkingBudget: 0 } : { thinkingLevel: 'minimal' });
+
+export function buildGeminiBody({ language, messages, context }, today = '', model = DEFAULT_MODEL, withThinking = true) {
   return {
     systemInstruction: { parts: [{ text: buildSystemInstruction(language, context, today) }] },
     contents: messages.map((message) => ({
       role: message.role === 'assistant' ? 'model' : 'user',
       parts: [{ text: message.text }],
     })),
-    // thinkingBudget 0 turns off the model's hidden reasoning pass, which is what made replies start late.
-    generationConfig: { temperature: 0.2, maxOutputTokens: LIMITS.maxOutputTokens, thinkingConfig: { thinkingBudget: 0 } },
+    generationConfig: { temperature: 0.2, maxOutputTokens: LIMITS.maxOutputTokens, ...(withThinking ? { thinkingConfig: thinkingFor(model) } : {}) },
   };
 }
 

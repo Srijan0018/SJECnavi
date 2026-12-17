@@ -1,0 +1,69 @@
+/*
+ * Directions panel: one set of edges and one spacing scale (8 / 16 px).
+ * Every row starts and ends on the same two lines; buttons that share a row share its width equally.
+ * Loaded before devices.css, which enlarges the touch targets.
+ */
+.panel { --gap: 8px; --section: 16px; --ctl: 40px; }
+
+.panel-head { padding-block: var(--section); }
+
+/* each section: same space above and below its line */
+.voice, .quick-nav, .route-form { padding: var(--section) 0; gap: var(--gap); border-bottom: 1px solid var(--rule); }
+.voice { padding-top: 0; }
+
+/* languages: five equal tabs */
+.v-langs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.v-langs button { min-width: 0; min-height: 32px; padding: 0 2px; text-align: center; white-space: nowrap; }
+
+/* ask: button, example, then the text box with its arrow */
+.v-row { display: grid; gap: var(--gap); }
+.v-mic { justify-content: center; min-height: 44px; padding-block: 0; border-radius: 11px; }
+.v-hint { line-height: 1.4; }
+.v-type { display: grid; grid-template-columns: minmax(0, 1fr) 44px; gap: var(--gap); }
+.v-type .btn { width: 44px; min-height: 44px; padding: 0; display: grid; place-items: center; border-radius: 11px; }
+
+/* quick destinations: 3 × 2 */
+.quick-nav { display: block; }
+.quick-head { justify-content: space-between; margin-bottom: 12px; }
+.quick-items { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--gap); }
+.quick-items button { width: 100%; min-height: var(--ctl); padding: 4px; font-size: 12px; line-height: 1.2; text-align: center; }
+
+/* from / to / swap, then the two options across the full width */
+.route-form { grid-template-columns: 20px minmax(0, 1fr) 44px; }
+.swap { width: 44px; height: 44px; padding: 0; display: grid; place-items: center; align-self: center; }
+.opts { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap); }
+.opts label { justify-content: center; gap: 8px; min-height: var(--ctl); padding: 0 8px; border-radius: 10px; }
+.opts input { margin: 0; }
+
+/* actions: the main one takes the width; with a route to cancel, Home and Cancel share the second row */
+.summary-actions { gap: var(--gap); padding-block: 12px; }
+.summary-actions .btn { flex: 1 1 0; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding-block: 0; border-radius: 11px; white-space: nowrap; }
+.summary-actions .btn[hidden] { display: none; }
+.summary-actions .walkbtn { order: -1; flex-basis: 100%; }
+.summary { padding-block: var(--section) 4px; }
+.empty { padding: 4px 0 var(--section); }
+
+/* footer: icon choice, then Directory | QR codes, then the small print */
+.panel-foot { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap); padding-block: var(--section) max(var(--section), env(safe-area-inset-bottom, 0px)); }
+.panel-foot .btn { min-height: var(--ctl); padding: 0 8px; border-radius: 10px; }
+.panel-foot #indicatorOpen { grid-column: 1 / -1; }
+.panel-foot .note { grid-column: 1 / -1; order: 1; text-align: center; white-space: normal; }
+
+/* walking card: distance, its buttons in one row, then count and step length */
+.walk { margin-block: var(--section) 8px; min-width: 0; overflow-wrap: anywhere; }
+.walk-top { display: grid; justify-content: stretch; gap: 12px; }
+.walk-btns { display: grid; grid-template-columns: 44px minmax(0, 1.1fr) minmax(0, 1.3fr); gap: var(--gap); }
+.walk-btns .btn { min-height: var(--ctl); padding: 0 6px; line-height: 1.2; font-size: 13px; }
+.walk-btns .live-btn { justify-content: center; white-space: nowrap; gap: 4px; }
+.walk-meta { flex-wrap: wrap; gap: var(--gap); }
+#wkCount { flex: 1 0 100%; }
+#wkDir { flex: 1 1 0; }
+.walk-meta > span:first-child:not(#wkCount) { flex: 1; }
+.walk-meta .btn { min-height: 36px; }
+#wkMinus, #wkPlus { width: 44px; padding: 0; }
+#wkSens { flex: 1 0 100%; }
+.walk-gps { display: grid; grid-template-columns: 8px minmax(0, 1fr); align-items: baseline; gap: 8px; }
+.walk-gps .btn { grid-column: 1 / -1; }
+
+/* room colours mean nothing on the outdoor map */
+.map.is-outside .legend { display: none; }

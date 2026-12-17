@@ -355,7 +355,7 @@ window.NavGraph = (function () {
       return D;
     };
     g.nodes.forEach((n, id) => {
-      if (n.floor !== 'G' || n.kind !== 'door' || !n.ref || n.ref.block || n.blocks || n.ref.type !== 'outdoor' || n.ref.byPathOnly) return;
+      if (n.floor !== 'G' || n.kind !== 'door' || !n.ref || n.ref.block || n.blocks || n.ref.type !== 'outdoor') return;
       const reach = reachOf(n), D = networkFrom(id);
       let best = null;
       segs.forEach((s, k) => {
@@ -640,9 +640,18 @@ window.NavGraph = (function () {
     return res.edges.reduce((metres, edge) => metres + edge.distance, 0);
   }
 
+  // Metres actually walked along a floor: the same figure the live walking card counts. totalWalk() also
+  // includes the vertical cost of a lift ride or a staircase (3 m or 14 m a floor), which is not walking.
+  function levelWalk(res) {
+    const P = res.path, E = res.edges || [];
+    let metres = 0;
+    for (let i = 0; i < E.length; i++) if (P[i].floor === P[i + 1].floor) metres += E[i].distance;
+    return metres;
+  }
+
   function unmappedWalk(res) {
     return (res.edges || []).reduce((metres, edge) => metres + (edge.kind === 'approach' ? edge.distance : 0), 0);
   }
 
-  return { build, route, projectPath, remainingPath, previousPath, directions, totalWalk, unmappedWalk, componentsOf };
+  return { build, route, projectPath, remainingPath, previousPath, directions, totalWalk, levelWalk, unmappedWalk, componentsOf };
 })();

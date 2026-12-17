@@ -93,8 +93,8 @@ export function createBrain({
     const top = planned.docs?.[0];
     if (!top || planned.matched === false) return null;
     // Laid out like an AI answer: the title, then one bullet per sentence.
-    const sentences = top.text.split(/(?<=[.!?])\s+(?=[A-Z0-9])/).map((x) => x.trim()).filter(Boolean);
-    const body = sentences.length > 1 ? sentences.map((x) => `- ${x}`).join('\n') : top.text;
+    const sentences = top.text.split(/(?<=[.!?])\s+(?=[A-Z0-9])/).map((x) => x.trim()).filter((x) => x && !/^Map id /.test(x));   // map ids are for the model, not the reader
+    const body = sentences.length > 1 ? sentences.map((x) => `- ${x}`).join('\n') : sentences[0] || top.text;
     return { text: `**${top.title}**\n\n${body}`, docs: [top] };
   }
 

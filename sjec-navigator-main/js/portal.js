@@ -103,7 +103,7 @@ const INCLUDED_FOOD_PHOTOS = new Map(
 
   async function supabaseGet(path) {
     if (!hasSupabase) throw new Error('Supabase is not configured.');
-    const response = await fetch(`${supabaseUrl}/rest/v1/${path}`, { headers: publicHeaders });
+    const response = await fetch(`${supabaseUrl}/rest/v1/${path}`, { headers: publicHeaders, signal: AbortSignal.timeout(8000) });   // then the saved copy is used
     if (!response.ok) throw new Error(`Supabase request failed (${response.status}).`);
     return response.json();
   }

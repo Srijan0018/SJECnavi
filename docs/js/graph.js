@@ -355,7 +355,7 @@ window.NavGraph = (function () {
       return D;
     };
     g.nodes.forEach((n, id) => {
-      if (n.floor !== 'G' || n.kind !== 'door' || !n.ref || n.ref.block || n.blocks || n.ref.type !== 'outdoor' || n.ref.byPathOnly) return;
+      if (n.floor !== 'G' || n.kind !== 'door' || !n.ref || n.ref.block || n.blocks || n.ref.type !== 'outdoor') return;
       const reach = reachOf(n), D = networkFrom(id);
       let best = null;
       segs.forEach((s, k) => {

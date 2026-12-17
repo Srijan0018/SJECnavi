@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {
+import { DEFAULT_MODEL,
   LANGUAGES, LANGUAGE_CODES, LIMITS, buildGeminiBody, buildSystemInstruction, createRateLimiter, createSseParser,
   OFF_SCOPE_REPLY, extractText, hasRecords, isSafeModelName, validateRequest,
 } from '../supabase/functions/_shared/companion-rules.js';
@@ -112,7 +112,7 @@ test('handler uses GEMINI_MODEL when safe and falls back otherwise', async () =>
   await handle(post(goodBody), { getEnv: env({ GEMINI_API_KEY: 'k', GEMINI_MODEL: 'gemini-test-model' }), fetchImpl });
   await handle(post(goodBody), { getEnv: env({ GEMINI_API_KEY: 'k', GEMINI_MODEL: '../bad' }), fetchImpl });
   assert.match(urls[0], /models\/gemini-test-model:/);
-  assert.match(urls[1], /models\/gemini-2.5-flash:/);
+  assert.ok(urls[1].includes(`models/${DEFAULT_MODEL}:`));
 });
 
 test('handler error paths', async () => {
@@ -276,4 +276,42 @@ test('session answers from the best record when the AI service is unavailable', 
     assert.equal(reply.text, 'Library: Opens at 8.');
     assert.deepEqual(reply.ids, ['LIB-1']);
   }
+});
+
+test('handler moves on to another model when one fails, and stops when the key itself is refused', async () => {
+  const run = async (replies) => {
+    const calls = [];
+    const response = await handle(post(goodBody), { fetchImpl: async (url, init) => {
+      calls.push({ model: url.match(/models\/([^:]+):/)[1], thinking: JSON.parse(init.body).generationConfig.thinkingConfig });
+      const status = replies[calls.length - 1] ?? 200;
+      return new Response(status === 200 ? sseBody(geminiChunk('ok')) : '{}', { status });
+    } });
+    return { status: response.status, calls };
+  };
+  for (const status of [404, 429, 500, 503]) {
+    const { status: final, calls } = await run([status]);
+    assert.equal(final, 200, `recovers from ${status}`);
+    assert.equal(calls.length, 2);
+    assert.notEqual(calls[0].model, calls[1].model);
+  }
+  const strict = await run([400]);                       // the model does not take the thinking setting
+  assert.equal(strict.status, 200);
+  assert.equal(strict.calls[0].model, strict.calls[1].model);
+  assert.equal(strict.calls[1].thinking, undefined);
+  const refused = await run([403]);
+  assert.deepEqual([refused.status, refused.calls.length], [502, 1]);
+});
+
+test('each model family gets its own thinking setting', () => {
+  const of = (model) => buildGeminiBody({ language: 'en', messages: [{ role: 'user', text: 'a' }], context: '' }, '', model).generationConfig.thinkingConfig;
+  assert.deepEqual(of('gemini-2.5-flash'), { thinkingBudget: 0 });
+  assert.deepEqual(of('gemini-3.5-flash-lite'), { thinkingLevel: 'minimal' });
+});
+
+test('session gives up on a silent AI service and answers from the saved record', async () => {
+  const docs = [{ title: 'Library', text: 'Opens at 8.', kind: 'fact', source: {} }];
+  const plan = async () => ({ action: 'answer', context: 'RECORDS\n[S1] x\n', docs, matched: true });
+  const hang = (url, { signal }) => new Promise((_, reject) => { signal.addEventListener('abort', () => reject(Object.assign(new Error('aborted'), { name: 'AbortError' }))); });
+  const reply = await createSession({ endpoint: 'x', plan, silenceMs: 30, offlineAnswer: (p) => ({ text: p.docs[0].text, docs: p.docs }), fetchImpl: hang }).send('library timings');
+  assert.deepEqual([reply.text, reply.offline], ['Opens at 8.', 'upstream']);
 });

@@ -77,6 +77,24 @@
         }
         speckle0(g, S, 2500, 0.5, 1.8, 60, 0.35);
       }, 2.4),
+      rubble: canvasTex(256, (g, S) => {   // rough dark-grey rubble masonry, as on the retaining wall beside the Academic Block III path
+        g.fillStyle = '#74777a'; g.fillRect(0, 0, S, S);
+        for (let i = 0; i < 70; i++) { const x = rand() * S, y = rand() * S, w = 18 + rand() * 40, h = 10 + rand() * 22, v = 92 + rand() * 60;
+          g.fillStyle = `rgb(${v | 0},${(v + 2) | 0},${(v + 4) | 0})`; g.beginPath(); g.ellipse(x, y, w / 2, h / 2, 0, 0, 7); g.fill(); g.strokeStyle = 'rgba(40,42,44,0.55)'; g.lineWidth = 1.6; g.stroke(); }
+        speckle0(g, S, 4200, 0.4, 1.8, 40, 0.5);
+      }, 2.6),
+      carvedstone: canvasTex(256, (g, S) => {   // pale grey stamped-stone cladding, each block with a shallow carved pattern (Student Square terrace wall)
+        g.fillStyle = '#6f7371'; g.fillRect(0, 0, S, S);
+        const cols = 6, rows = 8, w = S / cols, h = S / rows;
+        for (let r = 0; r < rows; r++) for (let k = 0; k < cols; k++) {
+          const x = k * w, y = r * h, v = 176 + rand() * 22;
+          g.fillStyle = `rgb(${v | 0},${(v + 1) | 0},${(v - 2) | 0})`; g.fillRect(x + 1.5, y + 1.5, w - 3, h - 3);
+          g.strokeStyle = 'rgba(95,100,100,0.6)'; g.lineWidth = 1.3; g.beginPath();
+          for (let q = 0; q < 5; q++) { const px = x + 5 + rand() * (w - 10), py = y + 5 + rand() * (h - 10); g.moveTo(px, py); g.lineTo(px + (rand() - 0.5) * 14, py + (rand() - 0.5) * 9); g.lineTo(px + (rand() - 0.5) * 14, py + (rand() - 0.5) * 9); }
+          g.stroke(); g.fillStyle = 'rgba(255,255,255,0.25)'; g.fillRect(x + 1.5, y + 1.5, w - 3, 1.6);
+        }
+        speckle0(g, S, 1200, 0.3, 1.2, 60, 0.3);
+      }, 2.4),
       stonewall: canvasTex(256, (g, S) => {   // dark grey squared stone cladding laid in neat courses (amphitheatre and compound walls in the photographs)
         g.fillStyle = '#2f3234'; g.fillRect(0, 0, S, S);
         const cols = 12, rows = 16, w = S / cols, h = S / rows;
@@ -133,7 +151,7 @@
   function speckle0(g, S, n, r0, r1, spread, alpha) {
     for (let i = 0; i < n; i++) { const v = Math.round(128 + (rand() - 0.5) * 2 * spread); g.fillStyle = `rgba(${v},${v},${v},${alpha * rand()})`; g.fillRect(rand() * S, rand() * S, r0 + rand() * (r1 - r0), r0 + rand() * (r1 - r0)); }
   }
-  const ROUGH = { solar: 0.25, parking: 0.92, soil: 1, asphalt: 0.92, concrete: 0.9, plaster: 0.95, tiles: 0.8, metal: 0.55, grass: 1, pitch: 1, laterite: 0.95, stonewall: 0.95, pavers: 0.9, redpavers: 0.85, track: 0.95 };
+  const ROUGH = { solar: 0.25, parking: 0.92, soil: 1, asphalt: 0.92, concrete: 0.9, plaster: 0.95, tiles: 0.8, metal: 0.55, grass: 1, pitch: 1, laterite: 0.95, stonewall: 0.95, rubble: 0.97, carvedstone: 0.95, pavers: 0.9, redpavers: 0.85, track: 0.95 };
   const matCache = new Map();
   function mat(color, tex, extra) {
     const c = color instanceof T.Color ? color : new T.Color(color);
@@ -157,6 +175,9 @@
     const labels = [];
     // ---- ground height (data/sjec_outdoor.js terrain: SRTM-based, decimetres on a regular grid) ----
     const TER = D.terrain;
+    // the gate cabin was mapped half on the slip road: stand it on the verge, between the road and the compound wall
+    const cabin = D.buildings.find((b) => b.id === 'bldg-main-gate');
+    if (cabin && cabin.gate && !cabin.moved) { cabin.moved = true; cabin.poly = cabin.poly.map(([x, y]) => [x - 0.3, y - 6.7]); }
     // The elevation grid (5 m) is too coarse to hold the level platforms buildings, courts and car parks stand on, so
     // the ground is re-shaped here on a 1.25 m grid: exactly level under each footprint (and 1.5 m beyond it), then
     // easing back into the natural slope over 8 m. Everything (meshes, roads, trees, GPS marker) uses this one surface.
@@ -176,7 +197,8 @@
       // only surfaces that are really level get a platform (courts, car parks, the sports field); lawns and paving
       // are laid over the natural slope instead (see drapePoly)
       const LEVEL = /court|parking|sports_ground|pitch|track/;
-      D.grounds.forEach((g) => { if (Number.isFinite(g.base) && LEVEL.test(g.type)) pads.push({ poly: g.poly, base: g.base, pri: 0 }); });
+      D.grounds.forEach((g) => { if (Number.isFinite(g.base) && LEVEL.test(g.type)) pads.push({ poly: g.poly, base: g.base, pri: 0, blend: g.id === 'parking-ab1' ? 1.8 : undefined }); });
+      D.grounds.forEach((g) => { if (g.id === 'plaza-student-square' && Number.isFinite(g.base)) pads.push({ poly: g.poly, base: g.base, pri: 0, blend: 2.2 }); });   // Student Square is a level terrace   // the level AB-I court yard drops away steeply to the path beside it (retaining wall)
       D.buildings.forEach((b) => { if (Number.isFinite(b.base)) pads.push({ poly: b.poly, base: b.base, pri: 1 }); });
       const adm = D.buildings.find((b) => b.id === 'bldg-admin');
       if (adm && Number.isFinite(adm.base)) {   // the Administrative Block's entrance porch stands on the same level
@@ -376,30 +398,73 @@
       return m;
     }
     // a ribbon along a polyline (roads, paths, court lines)
-    function ribbon(pts0, w, color, z, tex = null, onGround = true) {
-      // densify so the strip follows the terrain, then lift each vertex to the ground under it
+    // `layer` settles which surface wins where roads, kerbs and paving overlap; `caps` rounds the two ends.
+    function ribbon(pts0, w, color, z, tex = null, onGround = true, layer = 0, caps = true) {
+      // wide strips are cut into ~1.2 m cells in both directions, so the ground never shows through between vertices
+      const capEnds = Array.isArray(caps) ? caps : [caps, caps];
+      const wide = onGround && w >= 2, step = wide ? 1.2 : 4, across = wide ? Math.ceil(w / 1.2) : 1;
       const pts = [];
-      pts0.forEach((p, i) => { if (i) { const q = pts0[i - 1], L = Math.hypot(p[0] - q[0], p[1] - q[1]), n = Math.ceil(L / 4); for (let k = 1; k < n; k++) pts.push([q[0] + (p[0] - q[0]) * k / n, q[1] + (p[1] - q[1]) * k / n]); } pts.push(p); });
+      pts0.forEach((p, i) => { if (i) { const q = pts0[i - 1], L = Math.hypot(p[0] - q[0], p[1] - q[1]), n = Math.ceil(L / step); for (let k = 1; k < n; k++) pts.push([q[0] + (p[0] - q[0]) * k / n, q[1] + (p[1] - q[1]) * k / n]); } pts.push(p); });
       const Vr = onGround ? VG : V;
       const pos = [], idx = [];
+      const put = (x, y) => { const v = Vr(x, y, z); pos.push(v.x, v.y, v.z); };
       for (let i = 0; i < pts.length; i++) {
         const p = pts[i], a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)];
         let dx = b[0] - a[0], dy = b[1] - a[1]; const d = Math.hypot(dx, dy) || 1; dx /= d; dy /= d;
-        const l = Vr(p[0] - dy * w / 2, p[1] + dx * w / 2, z), r = Vr(p[0] + dy * w / 2, p[1] - dx * w / 2, z);
-        pos.push(l.x, l.y, l.z, r.x, r.y, r.z);
-        if (i > 0) { const k = i * 2; idx.push(k - 2, k - 1, k, k - 1, k + 1, k); }
+        for (let s = 0; s <= across; s++) { const o = w / 2 - w * s / across; put(p[0] - dy * o, p[1] + dx * o); }
+        if (i > 0) for (let s = 0; s < across; s++) { const k = i * (across + 1) + s, q = k - across - 1; idx.push(q, q + 1, k, q + 1, k + 1, k); }
+      }
+      // round joints so bends don't show gaps; they follow the ground like the strip does
+      if (w >= 2) {
+        const rings = wide ? Math.ceil(w / 2 / 1.2) : 1, seg = 16;
+        pts0.forEach((p, i) => {
+          if ((i === 0 && !capEnds[0]) || (i === pts0.length - 1 && !capEnds[1])) return;
+          const c = pos.length / 3; put(p[0], p[1]);
+          for (let r = 1; r <= rings; r++) for (let s = 0; s < seg; s++) { const t = s / seg * Math.PI * 2, R = w / 2 * r / rings; put(p[0] + Math.cos(t) * R, p[1] + Math.sin(t) * R); }
+          for (let s = 0; s < seg; s++) {
+            const n = (s + 1) % seg; idx.push(c, c + 1 + s, c + 1 + n);
+            for (let r = 1; r < rings; r++) { const i0 = c + 1 + (r - 1) * seg, i1 = i0 + seg; idx.push(i0 + s, i1 + s, i1 + n, i0 + s, i1 + n, i0 + n); }
+          }
+        });
       }
       const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); planarUV(g);
-      const m = new T.Mesh(g, mat(color, tex, { side: T.DoubleSide })); m.userData.ground = true; target.add(m);
-      // round joints so bends don't show gaps
-      if (w >= 2) {
-        const disc = new T.CircleGeometry(w / 2, 14); disc.rotateX(-Math.PI / 2); planarUV(disc);
-        const im = new T.InstancedMesh(disc, m.material, pts0.length); const dm = new T.Object3D();
-        pts0.forEach((p, i) => { dm.position.copy(Vr(p[0], p[1], z)); dm.updateMatrix(); im.setMatrixAt(i, dm.matrix); });
-        im.userData.ground = true; target.add(im);
-      }
+      const m = new T.Mesh(g, mat(color, tex, layer ? { side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -layer, polygonOffsetUnits: -2 * layer } : { side: T.DoubleSide }));
+      m.userData.ground = true; target.add(m);
       return m;
     }
+
+    // ---- what lies where: nothing is drawn on top of, or through, something else ----
+    const within = (P, x, y) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const [xi, yi] = P[i], [xj, yj] = P[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c; } return c; };
+    const toLine = (pts, x, y, closed) => { let best = { d: Infinity }; for (let i = closed ? 0 : 1; i < pts.length; i++) { const a = pts[(i || pts.length) - 1], b = pts[i], dx = b[0] - a[0], dy = b[1] - a[1], l = dx * dx + dy * dy || 1, t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / l)), d = Math.hypot(x - a[0] - dx * t, y - a[1] - dy * t); if (d < best.d) best = { d, ux: dx / Math.sqrt(l), uy: dy / Math.sqrt(l) }; } return best; };
+    const SQUARE = (D.grounds.find((g) => g.id === 'plaza-student-square') || {}).poly;
+    // the brick walk from the road behind Student Square, past its east wall, down to Academic Block III
+    const WALK = SQUARE ? [[-22, 77], [-22.6, 70], [-17, 36], [-16, 33], [2, -10]] : null;
+    // Mapped at the wrong spot (under AB-I, on its level yard, across the canteen and the compound wall, and through Student Square's wall). The real forecourt,
+    // roundabout and gate are drawn from photographs elsewhere in this file.
+    const MISPLACED = new Set(['plaza-admin-forecourt', 'lawn-admin-roundabout', 'plaza-main-gate', 'plaza-chapel-steps']);
+    // Roads as drawn: cut where a building or Student Square stands, and where the brick walk has taken their place.
+    // (Routing is not affected: it has its own copy of the paths in data/sjec_campus.js.)
+    const drawnRoads = [];
+    D.roads.forEach((r) => {
+      const shown = (x, y, ux, uy) => {
+        if (D.buildings.some((b) => within(b.poly, x, y)) || (SQUARE && within(SQUARE, x, y))) return false;
+        if (!WALK) return true;
+        const n = toLine(WALK, x, y); return !(n.d < 9 && Math.abs(n.ux * ux + n.uy * uy) > 0.8);      // runs along the walk, not across it
+      };
+      let run = null, cut = false;
+      const end = (whole) => { if (run && run.pts.length > 1) drawnRoads.push({ ...r, pts: run.pts, caps: [run.start, whole] }); run = null; };
+      for (let i = 1; i < r.pts.length; i++) {
+        const a = r.pts[i - 1], b = r.pts[i], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, n = Math.max(1, Math.ceil(L)), ux = (b[0] - a[0]) / L, uy = (b[1] - a[1]) / L;
+        for (let k = i === 1 ? 0 : 1; k <= n; k++) {
+          const p = k === n ? b : [a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n];
+          if (!shown(p[0], p[1], ux, uy)) { if (run) { if (run.last && run.pts[run.pts.length - 1] !== run.last) run.pts.push(run.last); end(false); } cut = true; continue; }
+          if (!run) run = { pts: [p], start: !cut };
+          else if (k === n) run.pts.push(p);
+          run.last = p;
+        }
+      }
+      end(true);
+    });
 
     // ---- terrain ----
     const [bx0, by0, bx1, by1] = D.bounds;
@@ -408,11 +473,25 @@
       // the ground itself: a height-field from the terrain grid, lighter lawn inside the campus wall
       const pos = [], col = [], idx = [], inB = (x, y) => { const P = D.boundary; let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const [xi, yi] = P[i], [xj, yj] = P[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c; } return c; };
       const cIn = new T.Color(0xa9ac86), cOut = new T.Color(0x989b7d);   // grass-and-laterite tones, as before
-      // the mesh is twice as fine as the height grid, so its triangles follow the same bilinear surface that roads,
-      // trees, plinths and the GPS marker are placed on (otherwise they hover or sink by up to half a metre on slopes)
+      // every second point of the height grid is enough for the mesh (a quarter of the triangles)
       const SUB = 2, st = FG.st * SUB, NX = Math.floor((FG.NX - 1) / SUB) + 1, NY = Math.floor((FG.NY - 1) / SUB) + 1;
+      // The drawn mesh is coarser than the height grid, so on uneven ground its triangles can rise above a road laid on the
+      // exact heights. Under roads and paving the mesh is let down to the lowest height nearby: nothing grows through them.
+      const under = new Uint8Array(NX * NY);
+      const letDown = (pts, half) => { for (let s = 1; s < pts.length; s++) {
+        const a = pts[s - 1], b = pts[s], R0 = half + 1.8;
+        for (let j = Math.max(0, Math.floor((Math.min(a[1], b[1]) - R0 - TER.y0) / st)); j <= Math.min(NY - 1, Math.ceil((Math.max(a[1], b[1]) + R0 - TER.y0) / st)); j++)
+          for (let i = Math.max(0, Math.floor((Math.min(a[0], b[0]) - R0 - TER.x0) / st)); i <= Math.min(NX - 1, Math.ceil((Math.max(a[0], b[0]) + R0 - TER.x0) / st)); i++)
+            if (!under[j * NX + i] && toLine([a, b], TER.x0 + i * st, TER.y0 + j * st).d < R0) under[j * NX + i] = 1;
+      } };
+      drawnRoads.forEach((r) => letDown(r.pts, r.w / 2)); if (WALK) letDown(WALK, 4.2);
+      const meshZ = (i, j) => {
+        const ci = i * SUB, cj = j * SUB, at = (a, b) => FG.z[Math.max(0, Math.min(FG.NY - 1, b)) * FG.NX + Math.max(0, Math.min(FG.NX - 1, a))];
+        if (!under[j * NX + i]) return at(ci, cj) - 0.03;
+        let m = Infinity; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) m = Math.min(m, at(ci + a, cj + b)); return m - 0.16;
+      };
       for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) {
-        const x = TER.x0 + i * st, y = TER.y0 + j * st, v = V(x, y, FG.z[(j * SUB) * FG.NX + i * SUB] - 0.03);
+        const x = TER.x0 + i * st, y = TER.y0 + j * st, v = V(x, y, meshZ(i, j));
         pos.push(v.x, v.y, v.z); const c = inB(x, y) ? cIn : cOut; col.push(c.r, c.g, c.b);
         if (i && j) { const a = (j - 1) * NX + i - 1, b = a + 1, c2 = a + NX, d = c2 + 1; idx.push(a, b, c2, b, d, c2); }   // faces up (north is -z)
       }
@@ -440,16 +519,69 @@
     const PLAZA_TEX = { 'plaza-student-square': 'redpavers', 'plaza-ab3-entrance': 'redpavers' };
 
     // ---- roads and paths ----
-    D.roads.forEach((r) => {
-      if (r.ped) ribbon(r.pts, r.w, r.kind === 'steps' ? 0x9d968a : 0xe6d2c8, 0.02, r.kind === 'steps' ? 'pavers' : 'redpavers');
-      else { ribbon(r.pts, r.w + 1.6, 0x8e6a52, -0.02, 'soil'); ribbon(r.pts, r.w, 0x55585a, 0.04, 'asphalt'); }   // laterite verge + asphalt
+    drawnRoads.forEach((r) => {
+      if (r.ped) ribbon(r.pts, r.w, r.kind === 'steps' ? 0x9d968a : 0xe6d2c8, 0.07, r.kind === 'steps' ? 'pavers' : 'redpavers', true, 3, r.caps);
+      else { ribbon(r.pts, r.w + 1.6, 0x8e6a52, -0.06, 'soil', true, 1, r.caps); ribbon(r.pts, r.w, 0x55585a, 0.07, 'asphalt', true, 2, r.caps); }   // laterite verge + asphalt
     });
+
+    // ---- the path from Student Square to Academic Block III (video stills): a wide red-brick walk falling steadily towards the
+    // building, with a grey granite edge; on its west side the basketball court stands level and higher, held up by a long
+    // rubble-masonry retaining wall that begins at the barricade across the court's end. At the foot of the wall runs a grey
+    // concrete planter trough with plants and pedestal lamps.
+    if (WALK) {
+      target = group;
+      const walk = WALK;
+      ribbon(walk.slice(1), 8.4, 0x9a9a98, 0.02, 'concrete', true, 4, false);          // granite kerb line
+      ribbon(walk, 7.6, 0xe6d2c9, 0.16, 'redpavers', true, 5, false);   // one shade off the footpaths: materials are cached by colour
+      const yard = D.grounds.find((g) => g.id === 'parking-ab1');
+      if (yard) {
+        // the east edge of the level yard (basketball court and its paved surround), from the barricade at its north end southwards
+        const E0 = yard.poly[1], E1 = yard.poly[2], E2 = yard.poly[3], base0 = yard.base;
+        const dir = (p, q) => { const l = Math.hypot(q[0] - p[0], q[1] - p[1]); return [(q[0] - p[0]) / l, (q[1] - p[1]) / l]; };
+        const d1 = dir(E0, E1), d2 = dir(E1, E2), nrm = (d) => [-d[1], d[0]];
+        const n1 = nrm(d1), n2 = nrm(d2), nm = [(n1[0] + n2[0]), (n1[1] + n2[1])], nl = Math.hypot(nm[0], nm[1]); nm[0] /= nl; nm[1] /= nl;
+        const mit = 1 / Math.max(0.5, nm[0] * n1[0] + nm[1] * n1[1]);
+        const at = (P, nv, o) => [P[0] + nv[0] * o, P[1] + nv[1] * o];
+        const line = (o) => [[E0[0] - d1[0] * 3 + n1[0] * o, E0[1] - d1[1] * 3 + n1[1] * o], at(E0, n1, o), at(E1, nm, o * mit), at(E2, n2, o), [E2[0] + d2[0] * 3 + n2[0] * o, E2[1] + d2[1] * 3 + n2[1] * o]];
+        const off = 1.2, pts = line(off), top = base0 + 0.55;
+        const lowG = (x, y) => { let m = 1e9; for (let k = 1.6; k <= 3.4; k += 0.9) { const c = [[x + 0, y + 0]]; void c; } return m; };
+        void lowG;
+        const zf = (x, y) => { let g = 1e9; for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) g = Math.min(g, groundH(x + dx * 2.2, y + dy * 2.2)); return [g - 0.5, Math.max(top, g + 0.3)]; };
+        wallRun(pts, false, 0.7, zf, null, 0xffffff, 'rubble');
+        wallRun(pts, false, 0.95, (x, y) => { const z = zf(x, y)[1]; return [z - 0.02, z + 0.14]; }, null, 0xc8c9c6, 'concrete');   // concrete coping
+        // the planter trough: a low grey concrete box along the foot of the wall, planted
+        const tpts = line(off + 2.4);
+        const gH = (x, y) => groundH(x, y);
+        wallRun(tpts, false, 0.22, (x, y) => [gH(x, y) - 0.3, gH(x, y) + 0.5], null, 0xb9bbb9, 'concrete');
+        wallRun(line(off + 1.75), false, 1.9, (x, y) => [gH(x, y) + 0.1, gH(x, y) + 0.34], null, 0x4b3a2a, null);
+        const lead = new T.MeshLambertMaterial({ color: 0x3f7a3a }), lead2 = new T.MeshLambertMaterial({ color: 0x5c9a46 }), red = new T.MeshLambertMaterial({ color: 0x8c2f35 });
+        const sph = new T.SphereGeometry(0.34, 7, 5), padM = new T.MeshLambertMaterial({ color: 0xcfd0cc });
+        // walk the trough line at even spacing for plants and pedestal lamps
+        const segs = []; let tot = 0; for (let i = 1; i < tpts.length; i++) { const L = Math.hypot(tpts[i][0] - tpts[i - 1][0], tpts[i][1] - tpts[i - 1][1]); segs.push([tpts[i - 1], tpts[i], L]); tot += L; }
+        const along = (s) => { let r = s; for (const [p, q, L] of segs) { if (r <= L) { const t = r / L; return [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, (q[0] - p[0]) / L, (q[1] - p[1]) / L]; } r -= L; } return null; };
+        let ci = 0;
+        for (let s2 = 0.5; s2 < tot; s2 += 0.75, ci++) {
+          const p = along(s2); if (!p) break; const x = p[0] - p[3] * 0.95 + (rand() - 0.5) * 0.5, y = p[1] + p[2] * 0.95 + (rand() - 0.5) * 0.5;   // inside the trough, towards the wall
+          const m = new T.Mesh(sph, ci % 5 === 4 ? red : (rand() < 0.5 ? lead : lead2)); m.position.copy(V(x, y, gH(x, y) + 0.55)); m.scale.set(1 + rand() * 0.5, 0.8 + rand() * 0.9, 1 + rand() * 0.5); target.add(m);
+        }
+        for (let s2 = 5; s2 < tot - 2; s2 += 7) {   // pedestal lamps standing in the trough
+          const p = along(s2); if (!p) break; const x = p[0] - p[3] * 0.95, y = p[1] + p[2] * 0.95, g = gH(x, y), yaw = Math.atan2(p[2], -p[3]);
+          const col = new T.Mesh(new T.BoxGeometry(0.32, 0.9, 0.32), padM); col.position.copy(V(x, y, g + 0.5)); col.rotation.y = yaw; target.add(col);
+          const cap = new T.Mesh(new T.BoxGeometry(0.52, 0.1, 0.52), padM); cap.position.copy(V(x, y, g + 1.0)); cap.rotation.y = yaw; target.add(cap);
+        }
+        {   // the barricade across the yard's north end where the wall begins: yellow and black steel rails
+          const p = pts[1], bx = p[0], by = p[1], g = Math.max(groundH(bx, by), base0) , yaw = Math.atan2(n1[0], -n1[1]);
+          [0.4, 0.8, 1.2].forEach((h, i) => { const r = new T.Mesh(new T.BoxGeometry(3.6, 0.1, 0.06), new T.MeshLambertMaterial({ color: i === 1 ? 0x1b1b1b : 0xe0a41c })); r.position.copy(V(bx + n1[0] * 1.8, by + n1[1] * 1.8, g + h)); r.rotation.y = yaw; target.add(r); });
+        }
+      }
+    }
 
     // ---- sports grounds, plazas, courts ----
     const order = { sports_ground: 0, parking: 0, running_track: 0, football_pitch: 1, plaza_pavement: 0, manicured_lawn: 2, sports_court_apron: 1, basketball_court: 2, volleyball_court: 2, court_marking_zone: 3, court_key_box: 3, court_center_circle: 4, court_circle: 4 };
     const LEVEL_G = /court|parking|sports_ground|pitch|track/;
     D.grounds.forEach((g) => {
-      if (g.id === 'plaza-student-square') studentSquareBeds(g.poly);
+      if (MISPLACED.has(g.id)) return;
+      if (g.id === 'plaza-student-square') drawStudentSquare(g);
       const z = TER ? 0.05 + (order[g.type] ?? 1) * 0.04 : 0.12 + (order[g.type] ?? 1) * 0.22;
       if (TER && /manicured_lawn|plaza_pavement/.test(g.type)) {   // laid over the slope, not a level sheet
         const col = PLAZA_COLOR[g.id] || { manicured_lawn: 0xc2cfa6, plaza_pavement: 0xa59c88 }[g.type], tx = PLAZA_TEX[g.id] || { manicured_lawn: 'grass', plaza_pavement: 'pavers' }[g.type];
@@ -496,28 +628,98 @@
     }
     // Student Square (photos): terracotta paving edged with low white raised beds of potted plants. The beds are drawn
     // inside the traced plaza outline, in short runs with gaps, so every side stays open to walk in.
-    function studentSquareBeds(poly) {
-      const [cx, cy] = centroid(poly);
-      for (let i = 0; i < poly.length; i++) {
-        const a = poly[i], b = poly[(i + 1) % poly.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]);
-        if (L < 7) continue;
-        const ux = (b[0] - a[0]) / L, uy = (b[1] - a[1]) / L;
-        let nx = -uy, ny = ux; if ((cx - a[0]) * nx + (cy - a[1]) * ny < 0) { nx = -nx; ny = -ny; }
-        for (let t = 1.5; t + 3 < L - 1; t += 6.5) {
-          const p0 = [a[0] + ux * t + nx * 0.5, a[1] + uy * t + ny * 0.5], p1 = [p0[0] + ux * 3, p0[1] + uy * 3];
-          const rect = [p0, p1, [p1[0] + nx * 0.8, p1[1] + ny * 0.8], [p0[0] + nx * 0.8, p0[1] + ny * 0.8]];
-          const z0 = Math.max(groundH(p0[0], p0[1]), groundH(p1[0], p1[1])) + 0.04;
-          prism(rect, z0, z0 + 0.42, 0x8f918d, 'laterite');                                  // grey stone-clad planter wall
-          const q0 = [p0[0] + ux * 0.12 + nx * 0.12, p0[1] + uy * 0.12 + ny * 0.12], q1 = [p1[0] - ux * 0.12 + nx * 0.12, p1[1] - uy * 0.12 + ny * 0.12];
-          prism([q0, q1, [q1[0] + nx * 0.56, q1[1] + ny * 0.56], [q0[0] + nx * 0.56, q0[1] + ny * 0.56]], z0 + 0.42, z0 + 0.5, 0x5f8a45, 'grass');   // planted top
-          for (let q = 0; q < 3; q++) { const f = (q + 0.5) / 3, px = (q0[0] + q1[0]) / 2 + (q1[0] - q0[0]) * (f - 0.5) + nx * 0.3, py = (q0[1] + q1[1]) / 2 + (q1[1] - q0[1]) * (f - 0.5) + ny * 0.3;   // potted red-leaved plants on top
-            const pl = new T.Mesh(new T.SphereGeometry(0.34, 8, 6), new T.MeshLambertMaterial({ color: q === 1 ? 0xa83a2c : 0x3f7a3a })); pl.scale.y = 0.8; pl.position.copy(V(px, py, z0 + 0.82)); target.add(pl); }
+    // Student Square, from the video stills: a raised red-brick terrace. Its south edge is a retaining wall of pale carved-stone
+    // blocks with a concrete coping, its east edge (towards the Academic Block III path) a low white-painted wall. Inside: white
+    // concrete planter beds full of potted spider plants, a curved stone-clad tier at the back with potted plants along its top,
+    // wooden benches with scrolled iron legs, white concrete benches with sloping backs, a white pedestal lamp and the
+    // "STUDENT SQUARE" board on a black pole. Large clay pots of tropical plants stand along the front.
+    function drawStudentSquare(g) {
+      const z0 = g.base, white = 0xeeeeea, clay = new T.MeshLambertMaterial({ color: 0xb4532f });
+      const mats = { green: new T.MeshLambertMaterial({ color: 0x3a6f35 }), dark: new T.MeshLambertMaterial({ color: 0x2c5530 }), light: new T.MeshLambertMaterial({ color: 0x77a34e }),
+        spider: new T.MeshLambertMaterial({ color: 0x9fb87a, side: T.DoubleSide }), croton: new T.MeshLambertMaterial({ color: 0x5b2b33 }), wood: new T.MeshLambertMaterial({ color: 0x8a5a36 }), iron: new T.MeshLambertMaterial({ color: 0x1b1b1c }), conc: new T.MeshLambertMaterial({ color: 0xe8e7e1 }) };
+      const lowGround = (x, y) => { let m = 1e9; for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) m = Math.min(m, groundH(x + dx * 2.2, y + dy * 2.2)); return m; };
+      const add = (m) => { target.add(m); return m; };
+      const box = (cx, cy, z, w, h, d, mat0, yaw = 0) => { const m = add(new T.Mesh(new T.BoxGeometry(w, h, d), mat0)); m.position.copy(V(cx, cy, z)); m.rotation.y = yaw; return m; };
+      function pot(x, y, r, h, mat0) { const p = add(new T.Mesh(new T.CylinderGeometry(r, r * 0.68, h, 12), mat0 || clay)); p.position.copy(V(x, y, z0 + 0.04 + h / 2)); return p; }
+      function spiderPlant(x, y, zb, sc) {   // a clay pot with a fountain of long pale-striped leaves
+        const p = add(new T.Mesh(new T.CylinderGeometry(0.24 * sc, 0.17 * sc, 0.34 * sc, 10), clay)); p.position.copy(V(x, y, zb + 0.17 * sc));
+        const origin = new T.Vector3(x, y, zb + 0.3 * sc);
+        for (let i = 0; i < 16; i++) {   // each leaf rises, then arches over and droops
+          const a = i / 16 * Math.PI * 2 + rand() * 0.3, yaw = -a + Math.PI / 2, mt = i % 3 ? mats.spider : mats.light;
+          let px = origin.x + Math.cos(a) * 0.05 * sc, py = origin.y + Math.sin(a) * 0.05 * sc, pz = origin.z, t = 0.25 + rand() * 0.25;
+          for (let k = 0; k < 3; k++) {
+            const len = (0.3 + rand() * 0.06) * sc, w = 0.03 * sc * (1 - k * 0.25), seg = add(new T.Mesh(new T.CylinderGeometry(w * 0.7, w, len, 3), mt));
+            seg.geometry.translate(0, len / 2, 0); seg.position.copy(V(px, py, pz)); seg.rotation.order = 'YXZ'; seg.rotation.y = yaw; seg.rotation.x = t;
+            const d = new T.Vector3(0, Math.cos(t) * len, Math.sin(t) * len).applyEuler(new T.Euler(0, yaw, 0, 'YXZ'));   // three-space offset (x, up, z)
+            px += d.x; pz += d.y; py += -d.z; t += 0.55 + rand() * 0.2;
+          }
         }
+      }
+      function tropical(x, y, zb, sc, red) {   // broad-leaved plant in a big clay pot
+        const p = add(new T.Mesh(new T.CylinderGeometry(0.34 * sc, 0.24 * sc, 0.55 * sc, 12), clay)); p.position.copy(V(x, y, zb + 0.275 * sc));
+        for (let i = 0; i < 7; i++) { const a = i / 7 * Math.PI * 2, lf = add(new T.Mesh(new T.SphereGeometry(0.3 * sc, 7, 5), red && i % 2 ? mats.croton : (i % 3 ? mats.green : mats.dark)));
+          lf.scale.set(0.5, 0.18, 1.1); lf.position.copy(V(x + Math.cos(a) * 0.3 * sc, y + Math.sin(a) * 0.3 * sc, zb + (0.75 + (i % 2) * 0.22) * sc)); lf.rotation.y = -a; lf.rotation.z = 0.4; }
+      }
+      // --- retaining walls
+      const lowZ = (x, y) => [lowGround(x, y) - 0.5, Math.max(z0 + 0.22, lowGround(x, y) + 0.25)];
+      const south = [[-48, 56.7], [-30.6, 56.7]], east = [[-30.6, 56.7], [-26.7, 78.9]];
+      wallRun(south, false, 0.4, lowZ, null, 0xffffff, 'carvedstone');
+      wallRun(south, false, 0.62, (x, y) => { const h = lowZ(x, y)[1]; return [h - 0.02, h + 0.11]; }, null, 0xd5d6d2, 'concrete');
+      wallRun(east, false, 0.32, (x, y) => [lowGround(x, y) - 0.5, Math.max(z0 + 0.5, lowGround(x, y) + 0.3)], null, 0xf2f2ee, 'concrete');
+      wallRun(east, false, 0.46, (x, y) => { const h = Math.max(z0 + 0.5, lowGround(x, y) + 0.3); return [h - 0.02, h + 0.1]; }, null, 0xd8d9d5, 'concrete');
+      // --- white planter beds with spider plants
+      function bed(x0, x1, y0, y1, pots) {
+        const t = 0.2, hh = 0.55, rim = (a0, a1, b0, b1) => prism([[a0, b0], [a1, b0], [a1, b1], [a0, b1]], z0, z0 + hh, white, 'concrete');
+        rim(x0, x1, y0, y0 + t); rim(x0, x1, y1 - t, y1); rim(x0, x0 + t, y0, y1); rim(x1 - t, x1, y0, y1);
+        prism([[x0 + t, y0 + t], [x1 - t, y0 + t], [x1 - t, y1 - t], [x0 + t, y1 - t]], z0, z0 + 0.4, 0x4b3a2a);
+        pots.forEach(([px, py]) => spiderPlant(px, py, z0 + 0.38, 1.0 + rand() * 0.15));
+      }
+      bed(-45.2, -36.4, 60.4, 63.4, [-44.1, -42.5, -40.9, -39.3, -37.7].map((x) => [x, 61.9]));
+      bed(-45.2, -42.2, 63.4, 68.6, [65, 66.3, 67.6].map((y) => [-43.7, y]));
+      // --- the curved tier at the back
+      const C = [-37.8, 79.3], R = 8.6, a0 = 190 * Math.PI / 180, a1 = 350 * Math.PI / 180, arc = (r, n = 28) => Array.from({ length: n + 1 }, (_, i) => { const a = a0 + (a1 - a0) * i / n; return [C[0] + Math.cos(a) * r, C[1] + Math.sin(a) * r]; });
+      const tierH = 0.9;
+      prism([...arc(R - 0.2), ...arc(R - 0.2).slice().reverse().map(() => null)].filter(Boolean).concat([[C[0] + Math.cos(a1) * (R - 0.2), C[1] + 3], [C[0] + Math.cos(a0) * (R - 0.2), C[1] + 3]]), z0 - 0.02, z0 + tierH - 0.04, 0xe6d2c8, 'redpavers');
+      wallRun(arc(R), false, 0.36, () => [z0 - 0.4, z0 + tierH], null, 0xffffff, 'carvedstone');
+      wallRun(arc(R), false, 0.6, () => [z0 + tierH - 0.02, z0 + tierH + 0.1], null, 0xd5d6d2, 'concrete');
+      for (let i = 0; i <= 20; i++) { const a = a0 + (a1 - a0) * i / 20, x = C[0] + Math.cos(a) * (R - 0.55), y = C[1] + Math.sin(a) * (R - 0.55); tropical(x, y, z0 + tierH + 0.1, 0.85, i % 4 === 2); }   // potted plants along the top
+      // --- wooden benches with scrolled iron legs, in front of the tier
+      function woodBench(x, y, yaw) {
+        const c = Math.cos(yaw), sn = Math.sin(yaw);
+        box(x, y, z0 + 0.5, 1.7, 0.06, 0.5, mats.wood, -yaw + Math.PI / 2 * 0);   // seat slats
+        void c; void sn;
+      }
+      [250, 290].forEach((deg) => { const a = deg * Math.PI / 180, x = C[0] + Math.cos(a) * 9.6, y = C[1] + Math.sin(a) * 9.6, rot = Math.atan2(Math.cos(a), -Math.sin(a)) + Math.PI / 2;
+        const grp = new T.Group();
+        const seat = new T.Mesh(new T.BoxGeometry(1.7, 0.06, 0.5), mats.wood); seat.position.y = 0.46; grp.add(seat);
+        const back = new T.Mesh(new T.BoxGeometry(1.7, 0.42, 0.05), mats.wood); back.position.set(0, 0.8, -0.24); back.rotation.x = -0.18; grp.add(back);
+        [-0.75, 0.75].forEach((k) => { const l = new T.Mesh(new T.BoxGeometry(0.06, 0.46, 0.5), mats.iron); l.position.set(k, 0.23, 0); grp.add(l); const r2 = new T.Mesh(new T.BoxGeometry(0.06, 0.55, 0.06), mats.iron); r2.position.set(k, 0.7, -0.26); grp.add(r2); });
+        grp.position.copy(V(x, y, z0 + 0.04)); grp.rotation.y = rot - Math.PI / 2 + Math.PI; add(grp); void woodBench; });
+      // --- white concrete benches with sloping backs, and the white pedestal lamp
+      [[-33.2, 65.2], [-32.6, 70.5]].forEach(([x, y]) => {
+        const grp = new T.Group();
+        [-0.75, 0.75].forEach((k) => { const l = new T.Mesh(new T.BoxGeometry(0.12, 0.45, 0.5), mats.conc); l.position.set(k, 0.225, 0); grp.add(l); });
+        const seat = new T.Mesh(new T.BoxGeometry(1.7, 0.1, 0.5), mats.conc); seat.position.y = 0.46; grp.add(seat);
+        const back = new T.Mesh(new T.BoxGeometry(1.7, 0.5, 0.09), mats.conc); back.position.set(0, 0.78, -0.22); back.rotation.x = -0.28; grp.add(back);
+        grp.position.copy(V(x, y, z0 + 0.04)); grp.rotation.y = Math.PI / 2; add(grp);
+      });
+      { const x = -29.4, y = 60.6; box(x, y, z0 + 0.2, 0.7, 0.4, 0.7, mats.conc); box(x, y, z0 + 0.65, 0.3, 0.5, 0.3, mats.conc);
+        const cup = add(new T.Mesh(new T.CylinderGeometry(0.3, 0.14, 0.26, 12), mats.conc)); cup.position.copy(V(x, y, z0 + 1.05)); }
+      // --- large potted plants along the front edge
+      [-44.8, -41.6, -38.4, -35.2].forEach((x, i) => tropical(x, 58.1, z0 + 0.04, 1.15, i === 2));
+      // --- the board on its black pole
+      {
+        const bx = -33.4, by = 58.9, pole = add(new T.Mesh(new T.CylinderGeometry(0.04, 0.04, 2.3, 8), mats.iron)); pole.position.copy(V(bx, by, z0 + 1.19));
+        const c = document.createElement('canvas'); c.width = 256; c.height = 176; const cg = c.getContext('2d');
+        cg.fillStyle = '#e9e1c8'; cg.fillRect(0, 0, 256, 176); cg.strokeStyle = '#2a2a28'; cg.lineWidth = 7; cg.strokeRect(8, 8, 240, 160);
+        cg.fillStyle = '#1a1a18'; cg.textAlign = 'center'; cg.textBaseline = 'middle'; cg.font = 'bold 54px Georgia, serif'; cg.fillText('STUDENT', 128, 62); cg.fillText('SQUARE', 128, 120);
+        const tx = new T.CanvasTexture(c); tx.anisotropy = 8; const bd = add(new T.Mesh(new T.PlaneGeometry(1.0, 0.69), new T.MeshBasicMaterial({ map: tx, toneMapped: false })));
+        bd.position.copy(V(bx, by - 0.05, z0 + 1.95));
       }
     }
     // a wall run along a polyline as one mesh: neat stone cladding on both faces and the top, following the ground (or the
     // heights zf gives), with gaps wherever skip() says (gates and road crossings)
-    function wallRun(pts, closed, thick, zf, skip, color = 0xcfd2d3) {
+    function wallRun(pts, closed, thick, zf, skip, color = 0xcfd2d3, texName = 'stonewall') {
       const pos = [], uvs = [], nrm = [], n = closed ? pts.length : pts.length - 1;
       const quad = (A, B, C, D, ua, ub, vA, vB, vC, vD, N) => {
         for (let i = 0; i < 6; i++) nrm.push(N[0], N[1], N[2]);   // A,B: bottom/top at one end; C,D: bottom/top at the other
@@ -548,7 +750,7 @@
       }
       if (!pos.length) return null;
       const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uvs, 2)); g.setAttribute('normal', new T.Float32BufferAttribute(nrm, 3));
-      const m = new T.Mesh(g, mat(color, 'stonewall', { side: T.DoubleSide })); target.add(m); return m;
+      const m = new T.Mesh(g, mat(color, texName, { side: T.DoubleSide })); target.add(m); return m;
     }
     // chain-link fence: posts and a see-through mesh panel along a polygon
     function fence(poly, h) {
@@ -935,9 +1137,11 @@
       if (b.id === 'bldg-main-gate') {
         // the four tall sage pylons at the highway entrance
         // four tall pylons across the road, with a beam and name board over the entrance
-        const G = b.gate || { at: centroid(b.poly), dir: [1, 0] }, [ux, uy] = G.dir, nx = -uy, ny = ux, gm = mat(0xa39f7c, 'plaster');
-        [-9, -6.5, 6.5, 9].forEach((d) => { const pyl = new T.Mesh(new T.BoxGeometry(0.9, 9, 0.9), gm); pyl.position.copy(V(G.at[0] + nx * d, G.at[1] + ny * d, 4.5)); pyl.rotation.y = Math.atan2(uy, ux); group.add(pyl); });
-        const beam = new T.Mesh(new T.BoxGeometry(0.8, 1.1, 19.5), gm); beam.position.copy(V(G.at[0], G.at[1], 8.6)); beam.rotation.y = Math.atan2(uy, ux); group.add(beam);
+        // (the mapped gate point is on the slip road beside the highway; the arch stands where the two lanes of the access road pass
+        // the compound wall, square to them)
+        const G = { at: b.gate ? [-178.8, 158.8] : centroid(b.poly), dir: b.gate ? b.gate.dir : [1, 0] }, gz = groundH(G.at[0], G.at[1]), [ux, uy] = G.dir, nx = -uy, ny = ux, gm = mat(0xa39f7c, 'plaster');
+        [-9, -6.5, 6.5, 9].forEach((d) => { const pyl = new T.Mesh(new T.BoxGeometry(0.9, 9, 0.9), gm); pyl.position.copy(V(G.at[0] + nx * d, G.at[1] + ny * d, gz + 4.3)); pyl.rotation.y = Math.atan2(uy, ux); group.add(pyl); });
+        const beam = new T.Mesh(new T.BoxGeometry(0.8, 1.1, 19.5), gm); beam.position.copy(V(G.at[0], G.at[1], gz + 8.4)); beam.rotation.y = Math.atan2(uy, ux); group.add(beam);
       }
       const top = isFlat ? H + 1 : H + 3;
       const labelAt = b.id === 'bldg-main-gate' && b.gate ? b.gate.at : centroid(b.poly);
@@ -1009,6 +1213,15 @@
         const Lu = Math.hypot(eu[0], eu[1]), Lv = Math.hypot(ev[0], ev[1]), dx = x - O[0], dy = y - O[1], a = (dx * eu[0] + dy * eu[1]) / Lu, c = (dx * ev[0] + dy * ev[1]) / Lv;
         return a > -m && a < Lu + m && c > -m && c < Lv + m; });
       D.trees = D.trees.filter((t) => !inside(t[0], t[1])); D.palms = (D.palms || []).filter((t) => !inside(t[0], t[1]));
+    }
+    {   // no trunk on a road, court or car park, and no crown through a wall or roof
+      const boxes = D.buildings.map((b) => { const xs = b.poly.map((p) => p[0]), ys = b.poly.map((p) => p[1]); return { P: b.poly, x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) }; });
+      const paved = D.grounds.filter((g) => !MISPLACED.has(g.id) && /court|parking|plaza|pitch|stage|steps/.test(g.type)).map((g) => g.poly);
+      const lanes = drawnRoads.concat(WALK ? [{ pts: WALK, w: 8.4 }] : []);
+      const free = (x, y, reach) => !boxes.some((b) => x > b.x0 - reach && x < b.x1 + reach && y > b.y0 - reach && y < b.y1 + reach && (within(b.P, x, y) || toLine(b.P, x, y, true).d < reach))
+        && !paved.some((P) => within(P, x, y)) && !lanes.some((r) => toLine(r.pts, x, y).d < r.w / 2 + 0.6);
+      D.trees = D.trees.filter(([x, y, s]) => free(x, y, 3.3 * s * (0.7 + hash(y, x, 11) * 0.7)));
+      D.palms = (D.palms || []).filter(([x, y, s]) => free(x, y, 3.2 * s));
     }
     if (D.trees.length) {
       const variants = [crownGeometry(1), crownGeometry(6), crownGeometry(8), crownGeometry(2, true)];
@@ -1095,7 +1308,7 @@
     };
     // ground level of a building's pad (used to sit a block's floor plan on its own ground)
     const baseOf = (osmId) => { const b = D.buildings.find((x) => x.id === osmId); return b && Number.isFinite(b.base) ? b.base : 0; };
-    return { group, labels, pickables, center: [ccx, ccy], radius: R, sky, groundZ, heightAt: H, baseOf };
+    return { group, labels, pickables, center: [ccx, ccy], radius: R, sky, groundZ, heightAt: H, baseOf, statue: (() => { const g = D.grounds.find((q) => q.type === 'architectural_monument'); return g ? statuePos(g) : null; })() };
   }
 
   window.Outdoor = { build };
