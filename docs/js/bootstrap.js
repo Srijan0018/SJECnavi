@@ -16,9 +16,9 @@ const classicScripts = [
   'js/interior-floor.js?v=2',
   'js/room-models.js?v=6',
   'js/step-counter.js?v=1',
-  'js/app.js?v=83',
+  'js/app.js?v=86',
   'js/gps-engine.js?v=1',
-  'js/tracking.js?v=46',
+  'js/tracking.js?v=47',
   'js/ar.js?v=53',
   'js/voice.js?v=35',
 ];

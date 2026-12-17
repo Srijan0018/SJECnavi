@@ -82,11 +82,13 @@
   // ---------- tracking state ----------
   let gpsWatch = null, lastStepT = 0;
   const T = { on: false, d: 0, stage: 0, steps: 0, holding: null, arrived: false, gotSensor: false, gps: false, wake: null };
+  let anchor = { d: 0, steps: 0, stage: 0 };   // the last place known for sure: the start, or a position fix
 
   function reset() {
     const r = NAV.getRoute();
     route = buildRoute(r.res, r.steps);
-    T.d = 0; T.stage = 0; T.steps = 0; T.holding = null; T.arrived = false; T.gps = false; T.free = null; G.est = null;
+    T.d = 0; T.stage = 0; T.steps = 0; T.holding = null; T.arrived = false; T.gps = false; T.free = null; if (typeof G !== 'undefined') G.est = null;
+    anchor = { d: 0, steps: 0, stage: 0 };
     if (typeof G !== 'undefined') { G.match = null; G.offCount = 0; }
     $('walkBtn').hidden = !route || T.on;   // already walking: nothing to start
     if (T.on && !route) stop();
@@ -100,7 +102,7 @@
   // lines up with the map, then compare. Turned round (heading ~180° off) = walking back.
   // The heading comes from the gyroscope where possible (not thrown off by steel indoors).
   // The ▲ Forward / ▼ Back button overrides it and re-teaches the compass in one tap.
-  const C = { heading: null, src: null, offset: null, samples: [], dir: 1, backVotes: 0, fwdVotes: 0, manualUntil: 0 };
+  const C = { heading: null, spike: null, src: null, offset: null, samples: [], dir: 1, backVotes: 0, fwdVotes: 0, manualUntil: 0 };
   const wrap = (a) => ((a % 360) + 540) % 360 - 180;            // -180..180
   const circMean = (arr) => { let x = 0, y = 0; arr.forEach((a) => { x += Math.cos(a * Math.PI / 180); y += Math.sin(a * Math.PI / 180); }); return Math.atan2(y, x) * 180 / Math.PI; };
   // heading of the phone's top edge / back, valid whether the phone is held flat or upright
@@ -119,10 +121,20 @@
     if (C.src && C.src !== src) {
       if (C.src === 'rel' && src !== 'rel') return;             // keep the gyro source once we have it
       if (src === 'rel') { /* switch to gyro */ } else return;
-      C.heading = null; C.offset = null; C.samples = [];
+      C.heading = null; C.spike = null; C.offset = null; C.samples = [];
     }
     C.src = src;
-    C.heading = C.heading === null ? h : (C.heading + wrap(h - C.heading) * 0.3 + 360) % 360;
+    if (C.heading === null) { C.heading = h; C.spike = null; return; }
+    const diff = wrap(h - C.heading), ad = Math.abs(diff);
+    if (ad > 60) {
+      // a sudden jump: a knock or a magnet can fool the compass for a moment, so believe it only when the next
+      // reading agrees (a real turn is still taken one reading later)
+      if (C.spike !== null && Math.abs(wrap(h - C.spike)) < 25) { C.heading = h; C.spike = null; return; }
+      C.spike = h; return;
+    }
+    C.spike = null;
+    // steady while you hold still or walk straight, quick while you turn
+    C.heading = (C.heading + diff * (ad < 4 ? 0.12 : ad < 20 ? 0.3 : 0.55) + 360) % 360;
   }
   function onOrient(e) {
     // true-north compass for the GPS engine (only absolute readings: the relative gyro stream has no north)
@@ -243,6 +255,118 @@
       segmentIndex: around ? route.P.indexOf(around.cur.a) : null,
     });
     return pos;
+  }
+
+  // ---------- fix my position ----------
+  // Counting steps drifts a little more with every metre. Standing next to something you can name (a room, the lift
+  // lobby, a QR code) tells the app exactly where you are: the arrow jumps there, and the distance you really walked
+  // since the last fix is compared with the steps counted, so your step length is learned as well.
+  function projectOnStage(x, y, floor) {                         // nearest point of this floor's part of the route
+    let best = null;
+    route.segs.forEach((sg) => {
+      if (sg.stage !== T.stage || sg.a.floor !== floor) return;
+      const dx = sg.b.x - sg.a.x, dy = sg.b.y - sg.a.y;
+      const t = Math.max(0, Math.min(1, ((x - sg.a.x) * dx + (y - sg.a.y) * dy) / (sg.len * sg.len)));
+      const off = Math.hypot(x - (sg.a.x + dx * t), y - (sg.a.y + dy * t));
+      if (!best || off < best.off) best = { off, d: sg.d0 + t * sg.len };
+    });
+    return best;
+  }
+  function placeNode(p) { const nodes = NAV.graph.nodes; return nodes.get(`${p.id}#door`) || nodes.get(p.id) || null; }
+  function fixCandidates() {                                     // named places beside the route, close to where the arrow is now
+    if (!T.on || !route || T.holding || T.arrived) return [];
+    const floor = positionAt(T.d, T.stage).floor, seen = new Set(), out = [];
+    NAV.places.forEach((p) => {
+      const n = placeNode(p);
+      if (!n || n.floor !== floor || !p.name || seen.has(p.name)) return;
+      const hit = projectOnStage(n.x, n.y, floor);
+      if (!hit || hit.off > 5 || Math.abs(hit.d - T.d) > 30) return;
+      seen.add(p.name); out.push({ place: p, d: hit.d, gap: Math.abs(hit.d - T.d) });
+    });
+    return out.sort((a, b) => a.gap - b.gap).slice(0, 3);
+  }
+  function fixAt(newD) {
+    const walked = T.d - anchor.d, counted = T.steps - anchor.steps, truth = newD - anchor.d;
+    let learned = false;
+    if (!T.external && anchor.stage === T.stage && counted >= 20 && walked > 10 && truth > 10) {   // (not while AR measures the walk: then the steps are not what moved the arrow)
+      const ratio = truth / walked;
+      if (ratio > 0.6 && ratio < 1.6) {                          // believable: move the step length part of the way
+        stride = Math.max(0.4, Math.min(1.1, +(stride * (1 + (ratio - 1) * 0.6)).toFixed(3)));
+        store.set('nav.stride', stride); learned = true;
+      }
+    }
+    T.d = Math.max(stageStart(), Math.min(newD, route.stops[T.stage] ? route.stops[T.stage].d : route.total));
+    T.arrived = false; T.holding = null; C.backVotes = 0;
+    anchor = { d: T.d, steps: T.steps, stage: T.stage };
+    update(false, true);
+    return { d: T.d, learned, stride };
+  }
+  function fixAtPlace(p) {                                       // a place that is beside the route: snap to it
+    if (!T.on || !route) return { ok: false, why: 'Start navigation first.' };
+    const n = placeNode(p), floor = positionAt(T.d, T.stage).floor;
+    if (!n) return { ok: false, why: 'That place is not on the map.' };
+    if (n.floor !== floor) return { ok: false, why: `That is on another floor. You are on ${floor === 'G' ? 'the ground floor' : 'floor ' + floor}.` };
+    const hit = projectOnStage(n.x, n.y, floor);
+    if (!hit || hit.off > 6) return { ok: false, why: "That place isn't on your route." };
+    return Object.assign({ ok: true, name: p.name }, fixAt(hit.d));
+  }
+
+  // the QR codes on the walls hold a link ending in ?from=<place>; the camera finds them where the browser can read QR codes
+  const qrOk = () => 'BarcodeDetector' in window && !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+  let scan = null;
+  function stopScan() {
+    if (!scan) return;
+    scan.stop = true; clearTimeout(scan.timer);
+    try { scan.stream.getTracks().forEach((t) => t.stop()); } catch (e) { /* ignore */ }
+    scan.box.remove(); scan = null;
+  }
+  async function scanQr(say) {
+    if (scan) return stopScan();
+    try {
+      const detector = new window.BarcodeDetector({ formats: ['qr_code'] });
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
+      const box = document.createElement('div'); box.className = 'qr-scan';
+      const video = document.createElement('video'); video.setAttribute('playsinline', ''); video.muted = true; video.srcObject = stream;
+      const cancel = document.createElement('button'); cancel.className = 'btn small'; cancel.type = 'button'; cancel.textContent = 'Cancel';
+      cancel.onclick = stopScan; box.append(video, cancel); document.body.appendChild(box);
+      scan = { stream, box, stop: false, timer: 0 };
+      await video.play();
+      const started = Date.now(), look = async () => {
+        if (!scan || scan.stop) return;
+        if (Date.now() - started > 30000) { stopScan(); say('No QR code found. Try again, or pick a place from the list.'); return; }
+        try {
+          const codes = await detector.detect(video);
+          for (const c of codes) {
+            let id = null;
+            try { id = new URL(c.rawValue, location.href).searchParams.get('from'); } catch (e) { /* not a link */ }
+            const p = id && NAV.placeFor && NAV.placeFor(id);
+            if (!p) continue;
+            stopScan(); return say(fixResultText(fixAtPlace(p)));
+          }
+        } catch (e) { /* a frame that could not be read */ }
+        if (scan) scan.timer = setTimeout(look, 200);
+      };
+      look();
+    } catch (e) { stopScan(); say('The camera could not be used. Pick a place from the list instead.'); }
+  }
+  const fixResultText = (r) => !r.ok ? r.why : `Position fixed at ${r.name}.${r.learned ? ` Step length now ${r.stride.toFixed(2)} m.` : ''}`;
+
+  const fixBox = () => $('wkFixBox');
+  function openFix() {
+    const box = fixBox(); if (!box) return;
+    if (!box.hidden) { box.hidden = true; stopScan(); return; }
+    box.hidden = false; box.textContent = '';
+    const say = (t) => { const m = box.querySelector('.fix-msg') || box.appendChild(Object.assign(document.createElement('div'), { className: 'fix-msg' })); m.textContent = t; };
+    const list = fixCandidates();
+    const lead = document.createElement('div'); lead.className = 'fix-lead';
+    lead.textContent = list.length ? 'Stand next to one of these, then tap it:' : 'Nothing to pick near you right now. Walk on a little, or scan a QR code.';
+    box.appendChild(lead);
+    list.forEach((c) => {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'btn small'; b.textContent = c.place.name;
+      b.onclick = () => { const r = fixAtPlace(c.place); say(fixResultText(r)); if (r.ok) setTimeout(() => { box.hidden = true; }, 1800); };
+      box.appendChild(b);
+    });
+    if (qrOk()) { const q = document.createElement('button'); q.type = 'button'; q.className = 'btn small'; q.textContent = 'Scan a QR code'; q.onclick = () => scanQr(say); box.appendChild(q); }
   }
 
   function passStop() {
@@ -499,6 +623,7 @@
   setInterval(() => { if (T.on) paintGps(); }, 5000);
   $('wkStop').onclick = NAV.cancelNavigation;
   $('wkFloor').onclick = passStop;
+  if ($('wkFix')) $('wkFix').onclick = openFix;
   $('wcFloor').onclick = passStop;
   $('wcStop').onclick = NAV.cancelNavigation;
   $('wkDir').onclick = toggleDir;
@@ -528,5 +653,5 @@
   reset();
   // the filtered GPS position, if it is recent and good enough to trust: { x, y, radius, ageMs } (map metres)
   const gpsFix = () => (G.est && G.status && G.status.usable && Date.now() - G.est.t < 8000 ? { x: G.est.x, y: G.est.y, radius: G.est.radius, ageMs: Date.now() - G.est.t } : null);
-  window.BlockNav.tracking = { start, stop, fix: gpsFix, addSteps, addDistance, setExternal: (on) => { T.external = !!on; if (!on) T.free = null; }, setFreePos: (p) => { T.free = p ? { x: p.x, y: p.y } : null; if (T.on && route) paintYou(); }, walking: (ms) => !T.gotSensor || Date.now() - lastStepT < ms, toggleDir, state: T, view: () => T.view, det, stepLen, C, gps: gpsStatus, _onGps: onGps, _gpsLog: () => G.log, _seg: () => route && segsAround(), _bearing: bearingOf, route: () => route, positionAt: (d, s) => route && positionAt(d, s) };
+  window.BlockNav.tracking = { start, stop, fix: gpsFix, addSteps, fixCandidates, fixAtPlace, fixAt, anchor: () => anchor, addDistance, setExternal: (on) => { T.external = !!on; if (!on) T.free = null; }, setFreePos: (p) => { T.free = p ? { x: p.x, y: p.y } : null; if (T.on && route) paintYou(); }, walking: (ms) => !T.gotSensor || Date.now() - lastStepT < ms, toggleDir, state: T, view: () => T.view, det, stepLen, C, gps: gpsStatus, _onGps: onGps, _gpsLog: () => G.log, _seg: () => route && segsAround(), _bearing: bearingOf, route: () => route, positionAt: (d, s) => route && positionAt(d, s) };
 })();
