@@ -954,13 +954,13 @@
         const minor = /RESIDENCE|SUBSTATION|DEPOT|PARKINGPAVILION|SCHOLARS/.test(bk.id);
         pills.push({ html: bk.indoor ? `<b style="background:#0f8b8d;box-shadow:0 0 0 1px #0f8b8d">${bk.badge || ''}</b>${bk.name}` : bk.short, x, y, z: bk.indoor ? z + 2 : z, bk, prio: bk.indoor ? 100 : minor ? 1 : 10, small: minor });
       });
-      B.floors[0].rooms.filter((r) => !r.block).forEach((r) => {
+      B.floors[0].rooms.filter((r) => !r.block || r.pill).forEach((r) => {
         const parking = r.id === 'G-STUDENT-PARKING', statue = r.id === 'G-STATUE' && OUT.statue;   // the tag goes where the statue is drawn
         pills.push({
-          html: parking ? '<b>P</b>Parking' : r.name,
+          html: parking ? '<b>P</b>Parking' : r.pill || r.name,
           x: statue ? statue.sx : r.rect[0] + r.rect[2] / 2,
           y: statue ? statue.sy : r.rect[1] + r.rect[3] / 2,
-          z: r.id === 'G-JOSARENA' ? 5 : statue ? 4 : 1.5,
+          z: r.id === 'G-JOSARENA' ? 5 : statue ? 4 : r.pill ? (r.pillZ || 6.5) : 1.5,
           small: !parking,
           prio: parking ? 20 : 2,
           room: r.id,

@@ -163,7 +163,9 @@ Indoor interior rollout (provisional)
 
 Rebuild after changing data:  `python tools/build_sjec_outdoor.py`  then  `npm run build:campus-data`
 (the first needs `pip install shapely`), followed by `node tools/place_parking_area.js` and
-`node tools/place_amphi_path.js` to reapply the campus-specific parking and amphitheatre routes.
+`node tools/place_amphi_path.js` and `node tools/place_canteen_front.js` to reapply the campus-specific parking,
+amphitheatre and canteen routes (the canteen is reached along the car-park footpath; the Punjab National Bank and the
+Xerox Centre are places of their own at its north-west end).
 To re-trace the plans: put the Admin/AB-I plans PDF as `tools/plans/admin_ab1_plans.pdf` and the AB-II one as `tools/plans/ab2_plans.pdf`, then `cd tools/plans && python build_blocks.py`
 (needs `pdftotext`/`pdftoppm`, `pip install opencv-python shapely`) (it rewrites `tools/sjec_plans.json`).
 
