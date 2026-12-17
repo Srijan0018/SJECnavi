@@ -82,3 +82,13 @@ test('route arrows and lift legs never draw over a building', () => {
   assert.match(app, /keep = 2\.5/);
   assert.match(app, /a lift or stair ride between two other floors floats in the air/);
 });
+
+test('the map does not turn by itself while you navigate', () => {
+  const app = read('js/app.js');
+  assert.match(app, /const ROTATE_MAP_WITH_WALKER = false;/);
+  // the camera is not swung round to the walker's heading, nor forced into the tilted view when navigation starts
+  assert.match(app, /if \(!ROTATE_MAP_WITH_WALKER\) return false;/);
+  assert.match(app, /if \(ROTATE_MAP_WITH_WALKER && trackingActive && !headingUpActive/);
+  // moving to another floor, building or the campus keeps the direction the person is looking from
+  assert.match(app, /headingUpActive && !ROTATE_MAP_WITH_WALKER && cameraViewMode === 'front'/);
+});

@@ -74,7 +74,7 @@ h1 { font-family: var(--f-display); font-weight: 800; font-size: 22px; letter-sp
 .summary { display: flex; align-items: baseline; gap: 12px; padding-block: 14px 6px; flex-wrap: wrap; }
 .summary .big { font-family: var(--f-display); font-weight: 700; font-size: 26px; font-variant-numeric: tabular-nums; }
 .summary .meta { color: var(--ink-2); font-size: 13px; }
-.steps-wrap { flex: 1 0 auto; padding-bottom: 12px; }   /* the whole panel scrolls, so short screens never squeeze the directions */
+.steps-wrap { flex: 0 0 auto; padding-bottom: 12px; }   /* sized by its content, so the footer buttons sit right under the directions instead of far below (the whole panel scrolls) */
 ol.steps li { scroll-margin: 12px 0 110px; }
 ol.steps { list-style: none; margin: 0; padding: 0; display: grid; }
 ol.steps li { display: grid; grid-template-columns: 30px 1fr auto; gap: 10px; align-items: start; padding: 10px 6px; border-radius: 8px; cursor: pointer; }
@@ -184,6 +184,10 @@ li[data-icon="lift"] .ico, li[data-icon="stairs"] .ico { background: var(--ink);
 .btn.small { padding: 4px 10px; font-size: 13px; }
 .mono { font-family: var(--f-mono); font-variant-numeric: tabular-nums; }
 .walk-hint { font-size: 12px; color: var(--ink-2); }
+.walk-fix { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 8px 0 2px; }
+.walk-fix .fix-lead, .walk-fix .fix-msg { flex-basis: 100%; font-size: 13px; color: var(--ink-2); }
+.qr-scan { position: fixed; inset: auto 12px 12px 12px; z-index: 60; display: flex; flex-direction: column; gap: 8px; align-items: center; padding: 10px; border-radius: 14px; background: rgba(10, 18, 36, .92); }
+.qr-scan video { width: 100%; max-height: 38vh; border-radius: 10px; object-fit: cover; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 .panel.walking .route-form { display: none; }
 .panel.walking .summary { display: flex; align-items: center; padding-block: 8px 0; }
@@ -794,8 +798,10 @@ li[data-icon="end"] .ico { background: linear-gradient(135deg, #347fe8, #218eb8)
       <button class="btn primary walk-floor" id="wkFloor" hidden>I'm on floor 6</button>
       <div class="walk-meta">
         <span id="wkCount">0 steps</span>
+        <button class="btn small" id="wkFix" type="button" aria-label="Fix my position">📍 Fix my position</button>
         <button class="btn small dirbtn" id="wkDir" aria-label="Change walking direction">▲ Forward</button>
       </div>
+      <div class="walk-fix" id="wkFixBox" hidden role="status"></div>
       <div class="walk-meta">
         <span>Step length</span>
         <button class="btn small" id="wkMinus" aria-label="Shorter steps">−</button>
