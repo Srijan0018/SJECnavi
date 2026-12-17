@@ -92,3 +92,15 @@ test('the map does not turn by itself while you navigate', () => {
   // moving to another floor, building or the campus keeps the direction the person is looking from
   assert.match(app, /headingUpActive && !ROTATE_MAP_WITH_WALKER && cameraViewMode === 'front'/);
 });
+
+test('Campus and block buttons show whole buildings from outside, not one floor', async () => {
+  const fs = await import('node:fs');
+  const src = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
+  assert.match(src, /state\.focusBlock = id; state\.focusPoint = null; state\.outside = true;/);
+  assert.match(src, /\(!state\.focusBlock \? 'on' : ''\)/);
+});
+
+test('block buttons are ordered Campus, Admin, AB-I, AB-II, AB-III', () => {
+  const src = read('js/app.js');
+  assert.match(src, /TAB_ORDER = \['ADMIN', 'AB1', 'AB2', 'AB3'\]/);
+});
