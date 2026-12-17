@@ -37,6 +37,25 @@ export function officeOf(record) {
   return 'Other support';
 }
 
+/** Post groups people can be filtered by. One person can hold several ("Professor & HOD" is both). */
+export const POST_ORDER = ['Dean', 'Head of Department', 'Registrar & CoE', 'Professor', 'Associate Professor', 'Assistant Professor', 'Lecturer', 'Lab staff', 'Programmer & IT', 'Office & clerical', 'Drivers & transport', 'Other'];
+export function postsOf(designation) {
+  const text = String(designation || '');
+  const found = [];
+  if (/\bdean\b/i.test(text)) found.push('Dean');
+  if (/\bhod\b|head of (the )?[a-z ]*dept|head of humanities/i.test(text)) found.push('Head of Department');
+  if (/registrar|\bcoe\b|\bdcoe\b|controller of exam/i.test(text)) found.push('Registrar & CoE');
+  if (/associate\s*professor/i.test(text)) found.push('Associate Professor');
+  else if (/assistant\s*professor/i.test(text)) found.push('Assistant Professor');
+  else if (/\bprofessor\b/i.test(text)) found.push('Professor');
+  if (/lecturer|adjunct faculty/i.test(text)) found.push('Lecturer');
+  if (/\blab\b|technician|foreman/i.test(text) && !/professor/i.test(text)) found.push('Lab staff');
+  if (/programmer|system admin/i.test(text)) found.push('Programmer & IT');
+  if (/clerk|administrative assistant|secretary|accountant|superintendent|administrative officer|accounts officer|in-charge|dept secretary|graphic designer|sound engineer|medical officer/i.test(text) && !/professor/i.test(text)) found.push('Office & clerical');
+  if (/driver|attender|transport/i.test(text) && !/professor/i.test(text)) found.push('Drivers & transport');
+  return found.length ? found : ['Other'];
+}
+
 /** The same person can be listed under several departments (one HOD can head three). Merge them into one entry. */
 function mergePeople(records) {
   const byKey = new Map();
@@ -58,15 +77,16 @@ export function prepare(records) {
     const teaching = record.category === 'teaching';
     const leader = LEADER.test(record.designation || '');
     const office = teaching ? '' : officeOf(record);
+    const postList = postsOf(record.designation);
     return {
-      ...record, id, teaching, leader, office, initials: initials(record.name),
-      text: `${record.name} ${record.designation} ${record.departmentList.join(' ')} ${office}`.toLowerCase(),
+      ...record, id, teaching, leader, office, postList, initials: initials(record.name),
+      text: `${record.name} ${record.designation} ${record.departmentList.join(' ')} ${office} ${postList.join(' ')}`.toLowerCase(),
     };
   });
 }
 
 /** Tokens must all appear (any order), so "maths hod" and "hod maths" both work. */
-export function search(people, { query = '', scope = 'all', department = '', office = '' } = {}) {
+export function search(people, { query = '', scope = 'all', department = '', office = '', post = '' } = {}) {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   const found = people.filter((person) => {
     if (scope === 'teaching' && !person.teaching) return false;
@@ -74,6 +94,7 @@ export function search(people, { query = '', scope = 'all', department = '', off
     if (scope === 'leaders' && !person.leader) return false;
     if (department && !person.departmentList.includes(department)) return false;
     if (office && person.office !== office) return false;
+    if (post && !person.postList.includes(post)) return false;
     return words.every((word) => person.text.includes(word));
   });
   const rank = (person) => {
@@ -89,6 +110,13 @@ export function departments(people) {
   const map = new Map();
   people.filter((p) => p.teaching).forEach((p) => p.departmentList.forEach((name) => map.set(name, (map.get(name) || 0) + 1)));
   return [...map].map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+}
+
+/** Posts that exist in the directory, with how many people hold each, in a fixed sensible order. */
+export function posts(people) {
+  const map = new Map();
+  people.forEach((p) => p.postList.forEach((name) => map.set(name, (map.get(name) || 0) + 1)));
+  return POST_ORDER.filter((name) => map.has(name)).map((name) => ({ name, count: map.get(name) }));
 }
 
 export function offices(people) {

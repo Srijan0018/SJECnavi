@@ -546,12 +546,16 @@ const INCLUDED_FOOD_PHOTOS = new Map(
     const cartItems = [...cart.entries()];
     const cartCount = cartItems.reduce((sum, [, item]) => sum + item.quantity, 0);
     const upiOrder = payment.currentOrder();
-    cartSection.append(make('h3', '', upiOrder ? 'Your order' : `Your cart · ${cartCount} ${cartCount === 1 ? 'item' : 'items'}`));
-    if (upiOrder) {
-      cartSection.append(payment.orderPanel(upiOrder));
+    const orderOnly = upiOrder && (upiOrder.step === 'pay' || cartItems.length === 0);
+    cartSection.append(make('h3', '', orderOnly ? 'Your order' : `Your cart · ${cartCount} ${cartCount === 1 ? 'item' : 'items'}`));
+    if (upiOrder && upiOrder.step === 'pay') {
+      cartSection.append(payment.orderPanel(upiOrder));   // an order waiting for payment: finish or cancel it first
     } else if (cartItems.length === 0) {
-      cartSection.append(make('p', 'portal-empty', 'Your cart is empty.'));
+      // a submitted / paid order shows with its bill, and "Order something else" lets you order again
+      cartSection.append(upiOrder ? payment.orderPanel(upiOrder) : make('p', 'portal-empty', 'Your cart is empty.'));
     } else {
+      // items in the cart: a submitted / paid order stays visible above them, and a new order never replaces it
+      if (upiOrder) cartSection.append(payment.orderPanel(upiOrder));
       const list = make('div', 'portal-cart-items');
       cartItems.forEach(([id, item]) => {
         const row = make('div', 'portal-cart-item');
@@ -643,6 +647,8 @@ const INCLUDED_FOOD_PHOTOS = new Map(
         : 'Pay first with any UPI app. The outlet confirms your order only after it sees your payment.'
     ));
     availability.id = 'foodOrderAvailability';
+    const earlier = payment.historyPanel();
+    if (earlier) cartSection.append(earlier);
     if (/^Payment verified/.test(foodCartNotice)) availability.classList.add('food-success');
     cartSection.append(availability);
     const status = make('p', 'portal-empty', foodDataStatus);

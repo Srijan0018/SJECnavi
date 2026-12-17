@@ -9,3 +9,6 @@ __pycache__/
 
 /sjec-navigator-main/supabase/.temp/
 /sjec-navigator-main/supabase/.branches/
+/_to_delete/
+/sjec-navigator-main/_to_delete/
+/supabase/.temp/

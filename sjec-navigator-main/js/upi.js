@@ -115,6 +115,29 @@ export function loadOrder(storage = globalThis.localStorage, now = Date.now()) {
 export function saveOrder(order, storage = globalThis.localStorage) {
   try { storage.setItem(STORAGE_KEY, JSON.stringify(order)); } catch { /* private mode: the order still works for this visit */ }
 }
+/* Earlier orders. Only one order is "current" (the one being paid or tracked); when a new order starts, a submitted,
+   paid or rejected one moves here, so ordering again is never blocked and the earlier bill can still be opened. */
+export const HISTORY_KEY = 'sjecUpiOrderHistory';
+const HISTORY_MAX = 8;
+export function loadHistory(storage = globalThis.localStorage, now = Date.now()) {
+  try {
+    const list = JSON.parse(storage.getItem(HISTORY_KEY) || '[]');
+    return (Array.isArray(list) ? list : []).filter((o) => o && isOrderCode(o.code) && Array.isArray(o.lines) && ['submitted', 'paid', 'failed'].includes(o.step)
+      && now - Number(o.createdAt) < 7 * 24 * 60 * 60 * 1000);
+  } catch { return []; }
+}
+/** Moves an order into the history (an order still waiting to be paid is not kept). */
+export function archiveOrder(order, storage = globalThis.localStorage) {
+  if (!order || !['submitted', 'paid', 'failed'].includes(order.step)) return;
+  try {
+    const list = loadHistory(storage).filter((o) => o.code !== order.code);
+    list.unshift(order);
+    storage.setItem(HISTORY_KEY, JSON.stringify(list.slice(0, HISTORY_MAX)));
+  } catch { /* private mode: history is optional */ }
+}
+export function removeFromHistory(code, storage = globalThis.localStorage) {
+  try { storage.setItem(HISTORY_KEY, JSON.stringify(loadHistory(storage).filter((o) => o.code !== code))); } catch { /* optional */ }
+}
 export function clearOrder(storage = globalThis.localStorage) {
   try { storage.removeItem(STORAGE_KEY); } catch { /* nothing to clear */ }
 }
