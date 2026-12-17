@@ -1012,8 +1012,14 @@
       const ic = s.icon || (s.id && byId.get(s.id) && window.Interior ? window.Interior.iconFor(roomById.get(s.id) || {}) : '');
       d.textContent = (ic ? ic + ' ' : '') + s.name;
       if (s.no) { const sm = document.createElement('small'); sm.textContent = s.no; d.appendChild(sm); }
-      labelsEl.appendChild(d);
       const rm = roomById.get(s.id);
+      if (rm && rm.target) {
+        // A bridge/waypoint sign: its 3D hitbox can sit far from where the text floats at an oblique
+        // angle, so make the text itself tappable too, going straight to the real room it names.
+        d.classList.add('tapsign');
+        d.onclick = (e) => { e.stopPropagation(); const p = byId.get(s.id); if (p) selectPlace(p); };
+      }
+      labelsEl.appendChild(d);
       const prio = (s.id === toId ? 1e6 : 0) + (s.id === fromId ? 5e5 : 0) + (rm ? (rm.label ? 60 : 0) + rm.rect[2] * rm.rect[3] : 10);
       addLabelNode({ el: d, prio, must: s.id === toId || s.id === fromId }, V(s.x, s.y, s.fi, s.up || (s.id && s.id.includes('LOBBY') ? 0.4 : 1.4)));
     });
@@ -1422,6 +1428,23 @@
     if (window.QRCode) new QRCode(q.querySelector('.code'), { text: qrUrl(p), width: 184, height: 184, correctLevel: QRCode.CorrectLevel.M });
     $('placeCard').hidden = false;
   }
+  function selectPlace(p) {
+    // A bridge waypoint sign (e.g. "To Kalam Auditorium (AB-II)") just names the real room on the far
+    // side; opening it should jump to and show that room itself, not a card for the sign.
+    const sign = p;
+    if (p.target) p = byId.get(p.target) || p;
+    if (sign.target && p !== sign && B.blocks) {
+      // Jump the view to the real room's own block & floor, so opening the sign actually shows that
+      // place — its own 3D model, same as when you browse to it directly — not just a text card.
+      state.focusBlock = p.block || state.focusBlock;
+      state.focusPoint = null; state.outside = false; state.all = false;
+      if (p.floor) state.floor = p.floor;
+      refreshView(true);
+    }
+    if (B.blocks && CAMPUS_OD) { showPlaceCard(p); return; }   // tap a room: choose "Go here" or "I'm here"
+    if (!state.from) fromBox.set(p); else toBox.set(p);
+    compute();
+  }
   const hideCard = () => { $('placeCard').hidden = true; cardPlace = null; };
   $('pcClose').onclick = hideCard;
   $('pcTo').onclick = () => { if (cardPlace) { toBox.set(cardPlace); hideCard(); compute(); } };
@@ -1526,23 +1549,9 @@
     if (!hit) return;
     let owner = hit.object;
     while (owner && !owner.userData.placeId) owner = owner.parent;
-    let p = owner && byId.get(owner.userData.placeId);
+    const p = owner && byId.get(owner.userData.placeId);
     if (!p) return;
-    // A bridge waypoint sign (e.g. "To Kalam Auditorium (AB-II)") just names the real room on the far
-    // side; tapping it should open/route to that room itself, not a card for the sign.
-    const sign = p;
-    if (p.target) p = byId.get(p.target) || p;
-    if (sign.target && p !== sign && B.blocks) {
-      // Jump the view to the real room's own block & floor, so tapping the sign actually shows that
-      // place — its own 3D model, same as when you browse to it directly — not just a text card.
-      state.focusBlock = p.block || state.focusBlock;
-      state.focusPoint = null; state.outside = false; state.all = false;
-      if (p.floor) state.floor = p.floor;
-      refreshView(true);
-    }
-    if (B.blocks && CAMPUS_OD) { showPlaceCard(p); return; }   // tap a room: choose "Go here" or "I'm here"
-    if (!state.from) fromBox.set(p); else toBox.set(p);
-    compute();
+    selectPlace(p);
   });
 
   // ---------- phone: directions panel slides in from the left ----------
