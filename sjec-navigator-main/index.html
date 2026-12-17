@@ -292,6 +292,10 @@ li[data-icon="lift"] .ico, li[data-icon="stairs"] .ico { background: var(--ink);
 .lbl.pill.small { font-size: 11px; font-weight: 500; padding: 3px 8px; background: rgba(38,50,56,.85); }
 .lbl.blockpill { pointer-events: auto; cursor: pointer; }
 .lbl.blockpill:hover { transform: translate(-50%, -50%) scale(1.04); }
+/* a bridge/waypoint sign (e.g. "To Kalam Auditorium") is meant to be tapped directly where its text
+   shows, since the 3D hitbox it floats above can sit far from the text at an oblique camera angle */
+.lbl.tapsign { pointer-events: auto; cursor: pointer; font-weight: 600; }
+.lbl.tapsign:hover { transform: translate(-50%, -50%) scale(1.04); }
 @media (max-width: 760px) { .lbl.pill { font-size: 11px; padding: 4px 9px 4px 4px; gap: 5px; } .lbl.pill b { width: 20px; height: 20px; font-size: 11px; } }
 
 /* ================= CliniFlow look: glass panels over the 3D model ================= */

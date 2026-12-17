@@ -16,7 +16,7 @@
     stoneA: 0x8d7f6b, stoneB: 0xa89a83, stoneC: 0x74685a, plaque: 0xcfe6df, panel: 0xc9cbbb, liftFrame: 0x4d2217,
     curtain: 0xc81e4a, wicker: 0x633a22, table: 0x9c8f84, wood: 0xb98a58, mesh: 0xb59b6c, fan: 0x33302f, glow: 0xfff3c4,
     screen: 0xf7f9fa, seat: 0x3c5673, blue: 0x2a4a9a, gold: 0xe8b23a, drum: 0x7a1c1c, frost: 0xffffff, glass: 0x9fc3cc,
-    window: 0x9db9c4, monitor: 0x2f86c8, tan: 0xb9a48a, tanLow: 0x8d7c68, bench: 0x39434a, liquidA: 0x2f7fb8, liquidB: 0x4fa060, ball: 0xc8641e, teal: 0x2aa6a2, pink: 0xa5707e, alu: 0xb9b4a6, amber: 0xc98a1a, cabinWood: 0x5a2c20, boardGreen: 0x1f4a3f, benchTop: 0xa9713a, benchLeg: 0x3c474f,
+    window: 0x9db9c4, monitor: 0x2f86c8, maroon: 0x7b1f2b, bookA: 0x2f5a86, bookB: 0x9a3f33, bookC: 0x4f7a4a, tan: 0xb9a48a, tanLow: 0x8d7c68, bench: 0x39434a, liquidA: 0x2f7fb8, liquidB: 0x4fa060, ball: 0xc8641e, teal: 0x2aa6a2, pink: 0xa5707e, alu: 0xb9b4a6, amber: 0xc98a1a, cabinWood: 0x5a2c20, boardGreen: 0x1f4a3f, benchTop: 0xa9713a, benchLeg: 0x3c474f,
   };
   const OPACITY = { glass: 0.22, frost: 0.8, window: 0.6 };
   const WALL = 1.25, T = 0.14;
@@ -199,6 +199,10 @@
         x.fillStyle = '#14212b'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = `800 ${h * (no ? 0.34 : 0.4)}px Arial`;
         if (no) { x.fillText(no, w * 0.61, h * 0.26); x.fillRect(w * 0.22, h * 0.49, w * 0.78, 3); x.fillText(name, w * 0.61, h * 0.75, w * 0.72); } else x.fillText(name, w * 0.61, h * 0.52, w * 0.72);
       }, -0.02);
+      if (W < 5) {                                      // a narrow room: one row of desks, no cubicles
+        for (let v = 2.2; v < D - 1; v += 1.9) { k.box('wood', W - 0.5, v, 0.72, 0.65, 1.4, 0.05); k.box('cabinWood', W - 0.5, v, 0, 0.55, 1.25, 0.72); k.box('black', W - 0.35, v + 0.2, 0.8, 0.04, 0.5, 0.33); person(k, W - 1.15, v, 1, 'black'); }
+        s.fan(W / 2, D * 0.35); s.fan(W / 2, D * 0.7); return;
+      }
       const aisle = 0.85, v0 = 1.15, n = Math.max(2, Math.floor((D - v0 - 1.1) / 2.35)), pitch = (D - v0 - 1.1) / n, CH = 1.75;
       [-1, 1].forEach((o) => {
         const near = du + o * aisle, far = o < 0 ? T : W - T, depth = Math.abs(far - near), mid = (near + far) / 2;
@@ -242,6 +246,47 @@
       k.box('walnut', at(W - 1.4), D / 2, 0, 2.2, D * 0.72, 0.16); k.box('black', at(W - 0.2), D / 2, 0.75, 0.05, 3.9, 1.9); k.box('screen', at(W - 0.235), D / 2, 0.83, 0.02, 3.7, 1.74);
       for (let r = 0; r < Math.floor((W - 6.5) / 1.1); r++) for (let c = 0; c < 8; c++) person(k, at(3 + r * 1.1), D / 2 + 0.3 + (c - 3.5) * 0.78 + (c > 3 ? 0.5 : -0.5), dir, 'seat');
       for (let i = 0; i < 4; i++) [0.3, 0.75].forEach((q) => s.fan(W * (0.15 + i * 0.22), D * q));
+    },
+    commonRoom(k, W, D, du, room) {
+      const s = frontOf(k, W, D, du, room, room.name);
+      for (let v = 2.6; v < D - 0.8; v += 2.2) { k.box('seat', W - 0.55, v, 0.1, 0.75, 1.8, 0.32); k.box('seat', W - 0.24, v, 0.42, 0.18, 1.8, 0.42); s.table(W - 1.45, v, 0.5, 0.9, 'wood'); }
+      s.fan(W / 2, D * 0.4);
+    },
+    // shelves along one side, reading tables along the other; the strip by the entrance stays clear
+    library(k, W, D, du, room) {
+      const s = frontOf(k, W, D, du, room, 'Library'), { dir, at } = facing(W, W - du);
+      for (let i = 0; i < 6; i++) {
+        const u = at(W * 0.42 + i * (W * 0.56 / 6)), len = D - 4.5, v = 2.9 + len / 2;
+        k.box('cabinWood', u, v, 0, 0.5, len, 0.12); k.box('cabinWood', u, v, 1.75, 0.5, len, 0.05); [0, 1].forEach((e) => k.box('cabinWood', u, v + (e ? 1 : -1) * len / 2, 0, 0.5, 0.06, 1.8));
+        [0.14, 0.68, 1.22].forEach((z, r) => { k.box('wood', u, v, z - 0.03, 0.48, len, 0.03); for (let j = 0; j < Math.floor(len / 0.8); j++) k.box(['bookA', 'bookB', 'bookC', 'gold'][(j + r + i) % 4], u, v - len / 2 + 0.45 + j * 0.8, z, 0.42, 0.68, 0.32 + ((j * 7 + r) % 4) * 0.035); });
+      }
+      for (let i = 0; i < 2; i++) for (let j = 0; j < Math.floor((D - 4) / 2.6); j++) {
+        const u = at(3.9 + i * 3.2), v = 3.6 + j * 2.6;
+        s.table(u, v, 2.0, 0.95, 'wood'); [-0.5, 0.5].forEach((o) => { s.chair(u + o, v - 0.75, 'seat', -1); s.chair(u + o, v + 0.75, 'seat', 1); });
+      }
+      for (let i = 0; i < 3; i++) [0.3, 0.7].forEach((q) => s.fan(W * (0.2 + i * 0.3), D * q));
+    },
+    // Kalam Auditorium: two blocks of seats facing a stage with curtains and a screen. Typical layout, not measured.
+    auditorium(k, W, D, du, room) {
+      const s = kit(k), half = 1.25, side = k.door2U, sideV = room.door2 ? Math.abs(room.door2[1] - (room.rect[1] + room.rect[3])) : null;
+      s.shell(W, D, du - half, du + half, 'creamTile', { tint: 'tan' });
+      [-1, 1].forEach((o) => { k.box('cabinWood', du + o * half / 2, 0.06, 0, half - 0.06, 0.08, 2.2); k.box('steel', du + o * 0.15, -0.01, 0.95, 0.04, 0.05, 0.4); k.box('walnut', du + o * half, 0.06, 0, 0.14, 0.2, 2.95); });
+      k.box('walnut', du, 0.06, 2.2, half * 2, 0.2, 0.75); k.sign(du, 2.58, 2.4, 0.42, 900, 158, letters(room.name.toUpperCase(), '#f1e3b8'), -0.06);
+      if (side !== null) { k.box('cabinWood', side < W / 2 ? 0.07 : W - 0.07, sideV, 0, 0.2, 1.9, 2.2); k.box('walnut', side < W / 2 ? 0.07 : W - 0.07, sideV, 2.2, 0.24, 2.1, 0.3); }
+      const stage = 6, front = D - stage, rows = Math.floor((front - 6.5) / 1.02), cols = Math.floor((W - 5.4) / 2 / 0.62);
+      k.box('walnut', W / 2, D - stage / 2, 0, W - 3, stage - 0.3, 0.75); k.box('walnutLight', W / 2, front - 0.02, 0, W - 3, 0.35, 0.36);
+      k.box('maroon', W / 2, D - 0.35, 0.75, W - 3.4, 0.1, 3.1); k.box('black', W / 2, D - 0.5, 1.45, 6.4, 0.06, 2.2); k.box('screen', W / 2, D - 0.54, 1.53, 6.2, 0.02, 2.04);
+      [-1, 1].forEach((o) => { for (let i = 0; i < 5; i++) k.box('maroon', W / 2 + o * (W / 2 - 1.9 - i * 0.28), D - 0.9 - i * 0.12, 0.75, 0.26, 0.2, 3.1); k.box('black', W / 2 + o * (W / 2 - 2.6), front + 0.6, 0.75, 0.6, 0.5, 1.3); });
+      k.box('cabinWood', W * 0.26, front + 1.2, 0.75, 0.65, 0.5, 1.15); s.table(W / 2, front + 2.4, 3.6, 0.8, 'wood'); k.box('maroon', W / 2, front + 1.98, 0.75, 3.6, 0.03, 0.7);
+      for (let r = 0; r < rows; r++) { const v = 4.4 + r * 1.02; if (Math.abs(v - (sideV || -9)) < 1.0) continue;   // cross aisle at the side door
+        [-1, 1].forEach((o) => { for (let c = 0; c < cols; c++) { const u = W / 2 + o * (1.0 + c * 0.62); k.box('maroon', u, v, 0.36, 0.5, 0.46, 0.1); k.box('maroon', u, v - 0.25, 0.44, 0.5, 0.09, 0.56); } k.box('black', W / 2 + o * (1.0 + (cols - 1) * 0.31), v, 0.02, cols * 0.62, 0.1, 0.34); }); }
+    },
+    // the link at the north-west stairs: along Block III's side, then west to Block II's door
+    passage(k) {
+      const w = 2.2, x1 = 17.85 - 12.9, len = 56.3 - 40.1;    // u from x = 12.9, v from y = 40.1
+      k.box('creamTile', x1 + w / 2, len / 2, -0.06, w, len, 0.08); k.box('creamTile', x1 / 2, len - w / 2, -0.06, x1, w, 0.08);
+      const rail = (u, v, a, b) => { k.box('wall', u, v, 0, a, b, 0.95); k.box('wallCap', u, v, 0.95, a + 0.04, b + 0.04, 0.06); };
+      rail(x1 + w, len / 2, 0.12, len); rail(x1, (len - w) / 2, 0.12, len - w); rail((x1 + w) / 2, len, x1 + w, 0.12); rail(x1 / 2, len - w, x1, 0.12);
     },
     // one water cooler: steel cabinet, three taps over a drip tray, blue board
     water(k, W) {
@@ -461,6 +506,7 @@
   }
   // Extra finishes listed in a floor's `finish` (block3.js): corridor tiles and the lift front.
   function drawFinish(item, ctx) {
+    if (item.kind === 'passage') { draw('passage', { x: 12.9, y: 40.1, ux: 1, uy: 0 }, 1, 1, 0, { ...ctx, block: item.block }); return; }
     if (item.kind === 'lifts') { const [x, y0, y1] = item.at, up = ctx.fi * ctx.H;
       walls.push({ fi: ctx.fi, box: new window.THREE.Box3(new window.THREE.Vector3(x - ctx.CX, up, -(y1 - ctx.CY)), new window.THREE.Vector3(x + 1 - ctx.CX, up + 2.75, -(y0 - ctx.CY))) });
       draw('lifts', { x, y: y1, ux: 0, uy: -1 }, y1 - y0, 1, 0, { ...ctx, block: item.block }); return; }
