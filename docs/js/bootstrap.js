@@ -18,8 +18,8 @@ const classicScripts = [
   'js/step-counter.js?v=1',
   'js/app.js?v=81',
   'js/gps-engine.js?v=1',
-  'js/tracking.js?v=44',
-  'js/ar.js?v=49',
+  'js/tracking.js?v=45',
+  'js/ar.js?v=50',
   'js/voice.js?v=35',
 ];
 

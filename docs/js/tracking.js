@@ -86,7 +86,7 @@
   function reset() {
     const r = NAV.getRoute();
     route = buildRoute(r.res, r.steps);
-    T.d = 0; T.stage = 0; T.steps = 0; T.holding = null; T.arrived = false; T.gps = false;
+    T.d = 0; T.stage = 0; T.steps = 0; T.holding = null; T.arrived = false; T.gps = false; T.free = null;
     if (typeof G !== 'undefined') { G.match = null; G.offCount = 0; }
     $('walkBtn').hidden = !route || T.on;   // already walking: nothing to start
     if (T.on && !route) stop();
@@ -226,7 +226,13 @@
       T.d = route.total;
       if (!T.arrived) { T.arrived = true; try { navigator.vibrate && navigator.vibrate([120, 80, 120]); } catch (e) { /* ignore */ } }
     }
-    const pos = positionAt(T.d, T.stage);
+    const pos = paintYou();
+    NAV.focusFloor(pos.floor, force);
+    render();
+  }
+  // Where you are drawn on the map: where the route says, or (T.free) where AR has measured you really are
+  function paintYou() {
+    const along = positionAt(T.d, T.stage), pos = T.free && along ? { ...along, x: T.free.x, y: T.free.y } : along;
     const around = segsAround();
     NAV.showYou(pos, {
       active: T.on,
@@ -236,8 +242,7 @@
       direction: C.dir,
       segmentIndex: around ? route.P.indexOf(around.cur.a) : null,
     });
-    NAV.focusFloor(pos.floor, force);
-    render();
+    return pos;
   }
 
   function passStop() {
@@ -520,5 +525,5 @@
 
   NAV.onRoute(reset);
   reset();
-  window.BlockNav.tracking = { start, stop, addSteps, addDistance, setExternal: (on) => { T.external = !!on; }, walking: (ms) => !T.gotSensor || Date.now() - lastStepT < ms, toggleDir, state: T, view: () => T.view, det, stepLen, C, gps: gpsStatus, _onGps: onGps, _gpsLog: () => G.log, _seg: () => route && segsAround(), _bearing: bearingOf, route: () => route, positionAt: (d, s) => route && positionAt(d, s) };
+  window.BlockNav.tracking = { start, stop, addSteps, addDistance, setExternal: (on) => { T.external = !!on; if (!on) T.free = null; }, setFreePos: (p) => { T.free = p ? { x: p.x, y: p.y } : null; if (T.on && route) paintYou(); }, walking: (ms) => !T.gotSensor || Date.now() - lastStepT < ms, toggleDir, state: T, view: () => T.view, det, stepLen, C, gps: gpsStatus, _onGps: onGps, _gpsLog: () => G.log, _seg: () => route && segsAround(), _bearing: bearingOf, route: () => route, positionAt: (d, s) => route && positionAt(d, s) };
 })();
