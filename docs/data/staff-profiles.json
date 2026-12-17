@@ -1,0 +1,4 @@
+{
+  "note": "Optional extra staff details (email, qualification...) keyed by profile_url. Empty until they are collected.",
+  "profiles": {}
+}

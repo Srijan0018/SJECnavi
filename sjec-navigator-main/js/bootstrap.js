@@ -1,4 +1,8 @@
 const base = import.meta.env.BASE_URL;
+// "Add to Home screen". Linked from here because the build renames files it finds in index.html, which would break the icon paths.
+document.head.append(Object.assign(document.createElement('link'), { rel: 'manifest', href: `${base}data/app/manifest.webmanifest` }));
+// A scanned QR code or a shared route link (?from=... / ?to=...) goes straight to the map. Read now: the app tidies the address later.
+const arrivedByLink = /[?&](?:from|to)=/.test(location.search) || /^#(?:from|to)-/.test(location.hash);
 const loadedScripts = new Map();
 const classicScripts = [
   'vendor/three.min.js',
@@ -104,6 +108,7 @@ function ensurePreview() {
 ensurePreview()
   .then(() => {
     previewStatus.textContent = '';
+    if (arrivedByLink && !mapOpen && !loading) document.getElementById('openCampusMap').click();
   })
   .catch((error) => {
     console.error('Unable to load the campus map preview:', error);

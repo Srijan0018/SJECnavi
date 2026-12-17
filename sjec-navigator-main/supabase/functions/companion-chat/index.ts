@@ -1,6 +1,6 @@
 // AI Companion proxy. The Gemini API key lives only here, as a Supabase secret:
 //   supabase secrets set GEMINI_API_KEY=... ALLOWED_ORIGINS=https://your-site.example
-// Optional: GEMINI_MODEL (defaults to the gemini-flash-latest alias).
+// Optional: GEMINI_MODEL (the default and the fallbacks are in ../_shared/companion-rules.js).
 import { allowedOrigin, hmacHex } from '../_shared/edge.ts';
 import { handleCompanion } from '../_shared/companion-handler.js';
 import { LIMITS, createRateLimiter } from '../_shared/companion-rules.js';

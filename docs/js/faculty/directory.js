@@ -6,7 +6,12 @@ import { departmentSpots, officeSpots, roleSpots, personSpots } from '../../data
 const LEADER = /\b(dean|hod|head of|registrar|coe\b|controller|principal|director|chief administrative)\b/i;
 const FLOORS = { G: 'Ground floor', 1: '1st floor', 2: '2nd floor', 3: '3rd floor', 4: '4th floor', 5: '5th floor', 6: '6th floor', 7: '7th floor' };
 
-export const floorName = (code) => FLOORS[code] || (code ? `Floor ${code}` : '');
+// Blocks number their floors differently (the Administrative Block's code 1 is its Upper Ground Floor), so the block's own
+// names from the campus map win when the block is known.
+export const floorName = (code, block = '') => {
+  const own = ((globalThis.BUILDING && globalThis.BUILDING.blocks) || []).find((b) => b.id === block)?.floorNames?.[code];
+  return own ? own.charAt(0) + own.slice(1).toLowerCase() : FLOORS[code] || (code ? `Floor ${code}` : '');
+};
 
 export const slug = (text) => String(text || '').toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
@@ -128,7 +133,7 @@ export function locate(person, lookup) {
     if (!place || used.has(item.place)) continue;
     used.add(item.place);
     const label = item.label || place.name;
-    spots.push({ ...item, label, placeInfo: { name: place.name, block: place.block || '', floor: place.floor || '', floorLabel: place.floor ? floorName(place.floor) : '' } });
+    spots.push({ ...item, label, placeInfo: { name: place.name, block: place.block || '', floor: place.floor || '', floorLabel: place.floor ? floorName(place.floor, place.block) : '' } });
   }
   return { spots, level: spots.length ? level : 'none' };
 }

@@ -61,7 +61,7 @@ window.BLOCK3 = (function () {
     // `label: true` shows the name on the map (toilets are otherwise drawn without one)
     { id: `${f}-GT`, name: 'Ladies Washroom', alt: 'girls toilet restroom', type: 'toilet', rect: r(35.5, 44.6, 33.7, 37.46), door: [35.6, 35.7], label: true },
     { id: `${f}-BT`, name: 'Boys Washroom', alt: 'gents toilet restroom', type: 'toilet', rect: r(G.xE, G.xEast, 2.5, 9.2), door: [55.6, 9.2], label: true },
-    { id: `${f}-WATER`, name: 'Drinking Water', alt: 'water cooler filter', type: 'water', rect: r(23.0, 24.8, 36.85, 37.6), door: [23.9, 36.85], label: true, labelY: 34.6, look: 'water' },   // in the corridor, reached before the north-west stairs
+    { id: `${f}-WATER`, name: 'Drinking Water', alt: 'water cooler filter', type: 'water', rect: r(24.0, 25.8, 35.3, 36.1), door: [24.9, 35.7], label: true, labelY: 34.6, look: 'water' },   // on the north-corridor deck, well clear of the north-west stairs on the opposite side of the corridor
     { id: `${f}-LOBBY`, name: f === 'G' ? 'Main Lobby (entrance)' : 'Lift Lobby', type: 'lobby', rect: r(0, 7.6, 10.07, 19.5), door: [3.0, 15.0], landmark: true },
   ];
 
@@ -259,5 +259,5 @@ window.BLOCK3 = (function () {
     { id: 'L2', name: 'Lift A', kind: 'lift', rect: r(7.6, 9.8, 16.1, 18.8), door: [7.6, 17.45], costPerFloor: 3, waitCost: 24 },
   ];
 
-  return { name: 'Academic Block III', campus: 'St Joseph Engineering College', FLOOR_HEIGHT, grid: G, corridors, outline, floors, connectors };
+  return { name: 'Academic Block III', campus: 'St Joseph Engineering College', FLOOR_HEIGHT, grid: G, corridors, outline, floors, connectors, lookFor };
 })();

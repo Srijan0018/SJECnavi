@@ -5,6 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>SJEC Campus Navigator</title>
 <meta name="claude:viewport-fit-sides" content="cover">
+<meta name="theme-color" content="#080e1a">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="SJEC Navigator">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="icon" href="./assets/sjec-logo.jpg">
+<link rel="apple-touch-icon" href="./data/app/icon-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600;700;800&display=swap">
 <style>
@@ -67,7 +74,8 @@ h1 { font-family: var(--f-display); font-weight: 800; font-size: 22px; letter-sp
 .summary { display: flex; align-items: baseline; gap: 12px; padding-block: 14px 6px; flex-wrap: wrap; }
 .summary .big { font-family: var(--f-display); font-weight: 700; font-size: 26px; font-variant-numeric: tabular-nums; }
 .summary .meta { color: var(--ink-2); font-size: 13px; }
-.steps-wrap { flex: 1; min-height: 0; overflow: auto; padding-bottom: 12px; }
+.steps-wrap { flex: 1 0 auto; padding-bottom: 12px; }   /* the whole panel scrolls, so short screens never squeeze the directions */
+ol.steps li { scroll-margin: 12px 0 110px; }
 ol.steps { list-style: none; margin: 0; padding: 0; display: grid; }
 ol.steps li { display: grid; grid-template-columns: 30px 1fr auto; gap: 10px; align-items: start; padding: 10px 6px; border-radius: 8px; cursor: pointer; }
 ol.steps li + li { border-top: 1px dashed var(--rule); }
@@ -83,7 +91,6 @@ li[data-icon="lift"] .ico, li[data-icon="stairs"] .ico { background: var(--ink);
 .empty { color: var(--ink-2); padding: 18px 4px; line-height: 1.5; }
 .whereto-h { display: grid; gap: 2px; margin-bottom: 10px; }
 .whereto-h b { color: var(--ink); font-size: 15px; }
-.whereto-t { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-2); margin: 10px 0 6px; }
 .panel-foot { border-top: 1px solid var(--rule); padding-block: 10px max(12px, env(safe-area-inset-bottom, 0px)); display: flex; gap: 8px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
 .btn { border: 1px solid var(--rule); background: var(--panel); border-radius: 8px; padding: 8px 12px; font-weight: 500; }
 .btn.primary { background: var(--ink); color: var(--panel); border-color: var(--ink); }
@@ -111,7 +118,9 @@ li[data-icon="lift"] .ico, li[data-icon="stairs"] .ico { background: var(--ink);
 .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
 
 .sheet { position: fixed; inset: 0; background: color-mix(in srgb, var(--ink) 40%, transparent); z-index: 20; display: grid; place-items: center; padding: 16px; }
-.sheet-card { background: var(--panel); border-radius: 12px; width: min(920px, 100%); max-height: 100%; display: flex; flex-direction: column; box-shadow: var(--shadow); }
+.sheet { grid-template-columns: minmax(0, 1fr); }
+.sheet-tools select { max-width: 100%; min-width: 0; }
+.sheet-card { background: var(--panel); border-radius: 12px; min-width: 0; width: min(920px, 100%); max-height: 100%; display: flex; flex-direction: column; box-shadow: var(--shadow); }
 .indicator-sheet { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; padding: 16px; background: rgba(2, 8, 17, .7); backdrop-filter: blur(5px); }
 .indicator-sheet[hidden] { display: none !important; }
 .indicator-dialog { width: min(540px, 100%); max-height: min(90vh, 640px); overflow: auto; background: var(--panel); color: var(--ink); border: 1px solid var(--rule); border-radius: 14px; box-shadow: var(--shadow); }
@@ -187,13 +196,16 @@ li[data-icon="lift"] .ico, li[data-icon="stairs"] .ico { background: var(--ink);
 .drawer-btn { align-items: center; gap: 6px; box-shadow: var(--shadow); font-weight: 600; }
 .map-back { display: inline-flex; align-items: center; gap: 5px; padding: 8px 12px 8px 9px; border-radius: 12px; box-shadow: var(--shadow); font-weight: 650; }
 .map-back svg { flex: none; }
-@media (max-width: 760px) { body:has(.panel.open) .map-back { position: fixed; top: 10px; right: 14px; z-index: 40; padding: 6px 11px 6px 8px; }
+@media (max-width: 900px), (max-height: 500px) { body:has(.panel.open) .map-back { position: fixed; top: 14px; left: calc(min(90vw, 390px) - 138px); z-index: 40; padding: 6px 11px 6px 8px; }
+  .panel-head { align-items: flex-start !important; }
   body:has(.panel.open) .topbar { z-index: 40; }
   body:has(.panel.open) .topbar > :not(.map-back) { display: none; } }
 .outside-hint { position: absolute; left: 50%; bottom: 110px; transform: translateX(-50%); background: var(--ink); color: var(--panel); padding: 8px 14px; border-radius: 999px; font-size: 13px; font-weight: 500; white-space: nowrap; box-shadow: var(--shadow); pointer-events: none; }
 .walkchip { display: none; }
+.live-btn { display: inline-flex; align-items: center; gap: 6px; font-weight: 650; }
+.live-btn.on { background: #1a73e8; border-color: #1a73e8; color: #fff; }
 .backdrop { display: none; }
-@media (max-width: 760px) {
+@media (max-width: 900px), (max-height: 500px) {
   .app { grid-template-columns: 1fr; grid-template-rows: 1fr; }
   .map { grid-row: 1; }
   .camera-controls { right: max(10px, env(safe-area-inset-right, 0px)); bottom: max(10px, env(safe-area-inset-bottom, 0px)); }
@@ -222,7 +234,7 @@ li[data-icon="lift"] .ico, li[data-icon="stairs"] .ico { background: var(--ink);
   .indicator-preview img { width: 44px; height: 44px; }
   .indicator-choice b { align-self: center; }
 }
-@media (max-width: 760px) {
+@media (max-width: 900px), (max-height: 500px) {
   .panel-head { padding-block: 10px 6px; }
   h1 { font-size: 18px; }
   .legend { display: none; }
@@ -266,14 +278,14 @@ li[data-icon="lift"] .ico, li[data-icon="stairs"] .ico { background: var(--ink);
 @media (prefers-reduced-motion: reduce) { .v-b.typing i { animation: none; opacity: .6; } }
 .v-alts { margin-top: 4px; font-size: 13px; color: var(--ink-2); }
 .v-alts button { margin: 4px 4px 0 0; border: 1px solid var(--rule); background: var(--panel); border-radius: 999px; padding: 2px 10px; font-size: 13px; }
-@media (max-width: 760px) { .v-hint { display: none; } }
+@media (max-width: 900px), (max-height: 500px) { .v-hint { display: none; } }
 
 /* ---- campus: block switcher, directory ---- */
 .blockbar { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); display: flex; gap: 2px; padding: 4px; background: var(--panel); border: 1px solid var(--rule); border-radius: 999px; box-shadow: var(--shadow); z-index: 4; }
 .blockbar button { border: 0; background: transparent; color: var(--ink); padding: 6px 12px; border-radius: 999px; font-size: 13px; font-weight: 500; white-space: nowrap; }
 .blockbar button.on { background: var(--ink); color: var(--panel); }
 .rail button.absent { opacity: .35; }
-@media (max-width: 760px) { .blockbar { top: 62px; } .blockbar button { padding: 5px 9px; font-size: 12px; } }
+@media (max-width: 900px), (max-height: 500px) { .blockbar { top: 62px; } .blockbar button { padding: 5px 9px; font-size: 12px; } }
 .dir-filter { width: 100%; padding: 9px 12px; border: 1px solid var(--rule); border-radius: 8px; background: var(--field); margin: 4px 0 10px; font-size: 15px; }
 .dir-body { overflow: auto; max-height: 64vh; display: grid; gap: 14px; }
 .dir-block h3 { margin: 0 0 6px; font-size: 15px; }
@@ -282,7 +294,7 @@ li[data-icon="lift"] .ico, li[data-icon="stairs"] .ico { background: var(--ink);
 .dir-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .dir-chips button { border: 1px solid var(--rule); background: var(--panel); border-radius: 999px; padding: 4px 10px; font-size: 13px; text-align: left; }
 .dir-chips button:hover { border-color: var(--exit); }
-@media (max-width: 760px) { .dir-floor { grid-template-columns: 1fr; } }
+@media (max-width: 900px), (max-height: 500px) { .dir-floor { grid-template-columns: 1fr; } }
 
 /* ---- locate me ---- */
 .locate-btn { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); width: 34px; height: 34px; border: 0; border-radius: 50%; background: transparent; color: #1a73e8; display: grid; place-items: center; }
@@ -305,7 +317,11 @@ li[data-icon="lift"] .ico, li[data-icon="stairs"] .ico { background: var(--ink);
 .lbl.pill.small { font-size: 11px; font-weight: 500; padding: 3px 8px; background: rgba(38,50,56,.85); }
 .lbl.blockpill { pointer-events: auto; cursor: pointer; }
 .lbl.blockpill:hover { transform: translate(-50%, -50%) scale(1.04); }
-@media (max-width: 760px) { .lbl.pill { font-size: 11px; padding: 4px 9px 4px 4px; gap: 5px; } .lbl.pill b { width: 20px; height: 20px; font-size: 11px; } }
+/* a bridge/waypoint sign (e.g. "To Kalam Auditorium") is meant to be tapped directly where its text
+   shows, since the 3D hitbox it floats above can sit far from the text at an oblique camera angle */
+.lbl.tapsign { pointer-events: auto; cursor: pointer; font-weight: 600; }
+.lbl.tapsign:hover { transform: translate(-50%, -50%) scale(1.04); }
+@media (max-width: 900px), (max-height: 500px) { .lbl.pill { font-size: 11px; padding: 4px 9px 4px 4px; gap: 5px; } .lbl.pill b { width: 20px; height: 20px; font-size: 11px; } }
 
 /* ================= CliniFlow look: glass panels over the 3D model ================= */
 :root { --brand: #0b5cad; --brand-2: #0a8f7a; --glass: color-mix(in srgb, var(--panel) 74%, transparent); --glass-line: color-mix(in srgb, var(--ink) 9%, transparent); --soft: 0 10px 30px rgba(16, 32, 56, .14); }
@@ -331,7 +347,7 @@ li[data-icon="lift"] .ico, li[data-icon="stairs"] .ico { background: var(--ink);
 .v-langs button.on { background: var(--brand) !important; border-color: var(--brand) !important; color: #fff !important; }
 .panel-head h1 { letter-spacing: -.01em; }
 .panel-head .eyebrow { color: var(--brand); }
-@media (max-width: 760px) {
+@media (max-width: 900px), (max-height: 500px) {
   .blockbar { top: 60px; }
   .floorcap { font-size: 13px; padding: 6px 10px; }
 }
@@ -339,6 +355,9 @@ li[data-icon="lift"] .ico, li[data-icon="stairs"] .ico { background: var(--ink);
 .lbl.tappill:hover { transform: translate(-50%, -50%) scale(1.05); }
 
 /* Premium 3D explorer theme */
+.panel { overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #344a6a transparent; }
+.panel > * { flex-shrink: 0; }
+.summary-actions { position: sticky; top: 0; bottom: 0; z-index: 5; padding-block: 8px; background: #0c1424; }   /* Start / Cancel stay in reach */
 :root {
   --brand: #5da8ff;
   --brand-2: #42d4e8;
@@ -389,21 +408,6 @@ body {
 .v-out { border: 1px solid var(--rule); background: rgba(255, 255, 255, .045); border-radius: 10px; }
 .v-out.ok { background: rgba(42, 166, 133, .14); }
 .v-out.warn { background: rgba(233, 164, 64, .13); }
-.quick-nav { gap: 11px; padding: 15px 0 16px; }
-.quick-head b { font-size: 13px; letter-spacing: -.01em; color: #e4edfa; }
-.quick-head span { font-size: 11px; }
-.quick-items { gap: 7px; }
-.quick-items button {
-  min-height: 38px; border-color: rgba(144, 171, 210, .16); border-radius: 10px;
-  color: #b6c8df; background: linear-gradient(145deg, rgba(255, 255, 255, .07), rgba(255, 255, 255, .025));
-  font-size: 11px; font-weight: 600;
-  transition: transform .18s ease, border-color .18s ease, background .18s ease, box-shadow .18s ease;
-}
-.quick-items button:hover {
-  transform: translateY(-1px); color: #fff; border-color: rgba(91, 174, 255, .58);
-  background: rgba(49, 118, 206, .2); box-shadow: 0 5px 18px rgba(36, 119, 213, .14);
-}
-.quick-items button:active { transform: translateY(0); }
 .route-form { padding-block: 14px 15px; }
 .swap {
   width: 38px; height: 38px; border-radius: 11px; color: #b4c8e1;
@@ -454,7 +458,7 @@ li[data-icon="end"] .ico { background: linear-gradient(135deg, #347fe8, #218eb8)
 .map canvas { position: relative; z-index: 1; }
 .labels, .rail, .topbar, .placecard, .outside-hint, .walkchip, .legend, .maperr { z-index: 1; }
 .topbar { top: 16px; }
-.floorcap, .rail, .blockbar, .drawer-btn, .outside-hint {
+.floorcap, .rail, .blockbar, .drawer-btn, .map-back, .outside-hint {
   background: rgba(12, 22, 39, .82) !important; border: 1px solid rgba(145, 178, 226, .2) !important;
   color: #e0ecfc !important; box-shadow: 0 12px 32px rgba(0, 0, 0, .3) !important;
   backdrop-filter: blur(18px) saturate(1.35); -webkit-backdrop-filter: blur(18px) saturate(1.35);
@@ -492,12 +496,12 @@ li[data-icon="end"] .ico { background: linear-gradient(135deg, #347fe8, #218eb8)
 .linkish, .locate-btn { color: #83c6ff; }
 .locate-btn:hover { background: rgba(78, 162, 239, .16); }
 .maperr { background: rgba(12, 22, 39, .96); color: var(--ink); border-color: var(--rule); box-shadow: var(--soft); }
-@media (max-width: 1040px) and (min-width: 761px) {
+@media (max-width: 1040px) and (min-width: 901px) and (min-height: 501px) {
   .app { grid-template-columns: minmax(310px, 340px) minmax(0, 1fr); }
   .panel { padding-inline: 16px; }
   .panel-head h1 { font-size: 18px; }
 }
-@media (max-width: 760px) {
+@media (max-width: 900px), (max-height: 500px) {
   .app { grid-template-columns: 1fr; }
   .panel {
     background: linear-gradient(165deg, rgba(15, 26, 45, .99), rgba(8, 14, 25, .99));
@@ -506,19 +510,28 @@ li[data-icon="end"] .ico { background: linear-gradient(135deg, #347fe8, #218eb8)
   }
   .panel-head { padding-block: 14px 10px; }
   .blockbar { top: 60px; max-width: calc(100vw - 24px); overflow-x: auto; }
-  .quick-items { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .map.is-outside .blockbar { max-width: calc(100vw - 24px); }
 }
 @media (max-width: 480px) {
-  .quick-nav { padding-block: 12px; }
-  .quick-items { gap: 6px; }
-  .quick-items button { min-height: 36px; padding-inline: 6px; font-size: 10px; }
   .summary .big { font-size: 25px; }
   .outside-hint { max-width: calc(100vw - 24px); white-space: normal; text-align: center; }
-  .walkchip { right: 56px; }
+}
+/* laptops: long floor names need the room, so the block buttons move over beside the floor selector */
+@media (min-width: 901px) and (min-height: 501px) and (max-width: 1500px) { .blockbar { left: auto; right: 84px; transform: none; } }
+@media (min-width: 901px) and (min-height: 501px) and (max-width: 1180px) { .blockbar { top: 64px; } }
+@media (max-width: 900px), (max-height: 500px) {
+  /* phone map: title row, block buttons, then the floor selector below both; bottom cards sit above Front/Top View */
+  .panel-head { position: sticky; top: 0; z-index: 6; background: #0f1a2d; }   /* Back and Close stay put while the panel scrolls */
+  .summary-actions { top: auto; }
+  .topbar { right: 12px; }
+  .topbar > .btn { flex: none; }
+  .topbar .floorcap { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .rail { top: 108px; }
+  .walkchip { right: 12px; bottom: calc(62px + env(safe-area-inset-bottom, 0px)); }
+  .outside-hint { bottom: calc(66px + env(safe-area-inset-bottom, 0px)); width: max-content; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .quick-items button, .btn, .swap, .v-langs button { transition: none; }
+  .btn, .swap, .v-langs button { transition: none; }
 }
 .map-entry {
   position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; overflow: auto;
@@ -708,9 +721,9 @@ li[data-icon="end"] .ico { background: linear-gradient(135deg, #347fe8, #218eb8)
   <div class="sj-intro-bar"><i></i></div>
 </div>
 <script>
-  // logo intro plays on every fresh load of the portal; only ?nointro=1 skips it (reduced motion gets a calm fade)
+  // logo intro plays on every fresh load of the portal; ?nointro=1 and QR code links skip it (reduced motion gets a calm fade)
   (function () {
-    var skip = /[?&]nointro=1\b/.test(location.search);
+    var skip = /[?&](?:nointro=1\b|from=|to=)/.test(location.search);
     if (skip) { document.getElementById('sjIntro').remove(); return; }
     document.documentElement.classList.add('sj-intro-on', 'sj-intro-used');
   })();
@@ -736,7 +749,7 @@ li[data-icon="end"] .ico { background: linear-gradient(135deg, #347fe8, #218eb8)
     </section>
     <nav class="portal-features" aria-label="Campus services">
       <button class="portal-feature" type="button" data-portal-view="faculty">
-        <b>Faculty Finder</b><span>Find verified faculty and cabin details</span>
+        <b>Faculty Finder</b><span>Find staff and where their department sits</span>
       </button>
       <button class="portal-feature" type="button" data-portal-view="food">
         <b>Food Ordering</b><span>Browse campus food outlets</span>
@@ -769,17 +782,6 @@ li[data-icon="end"] .ico { background: linear-gradient(135deg, #347fe8, #218eb8)
       <button class="btn drawer-close" id="drawerClose" aria-label="Close directions">✕</button>
     </div>
     <section class="voice" id="voice" aria-label="Voice search"></section>
-    <section class="quick-nav" aria-label="Quick destinations">
-      <div class="quick-head"><b>Quick destinations</b><span>Choose a campus place</span></div>
-      <div class="quick-items" id="quickDestinations">
-        <button type="button" data-destination="G-MAINGATE">Main Gate</button>
-        <button type="button" data-destination="2-LIB">Library</button>
-        <button type="button" data-destination="CIVILSOUTH-ENT">Civil Labs</button>
-        <button type="button" data-destination="GENTSHOSTEL-ENT">Boys Hostel</button>
-        <button type="button" data-destination="G-GROUND">Sports Ground</button>
-        <button type="button" data-destination="CANTEENMAIN-ENT">Canteen</button>
-      </div>
-    </section>
     <div class="route-form">
       <span class="dot from" aria-hidden="true"></span>
       <div class="field">
@@ -800,14 +802,13 @@ li[data-icon="end"] .ico { background: linear-gradient(135deg, #347fe8, #218eb8)
     <div class="walk" id="walk" hidden aria-live="polite">
       <div class="walk-top">
         <span class="walk-head" id="wkHead">In 8 m</span>
-        <span class="walk-btns"><button class="btn" id="wkAR" title="Optional: see the route through your camera">AR (optional)</button><button class="btn" id="wkStop">Cancel Navigation</button></span>
+        <span class="walk-btns"><button class="btn live-btn" id="wkAR" type="button" title="Camera view with the route on top, map below"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M4 8h3l2-2.5h6L17 8h3v11H4z M12 16.5a3.3 3.3 0 1 0 0-6.6 3.3 3.3 0 0 0 0 6.6z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/></svg><span>Live View</span></button><button class="btn" id="wkStop">Cancel Navigation</button></span>
       </div>
       <p class="walk-text" id="wkText"></p>
       <button class="btn primary walk-floor" id="wkFloor" hidden>I'm on floor 6</button>
       <div class="walk-meta">
         <span id="wkCount">0 steps</span>
         <button class="btn small dirbtn" id="wkDir" aria-label="Change walking direction">▲ Forward</button>
-        <button class="btn small" id="wkSim" hidden>+1 step</button>
       </div>
       <div class="walk-meta">
         <span>Step length</span>
@@ -822,7 +823,7 @@ li[data-icon="end"] .ico { background: linear-gradient(135deg, #347fe8, #218eb8)
         </select>
       </div>
       <div class="walk-gps" id="wkGps" hidden data-level="none" role="status"><span class="walk-gps-dot" aria-hidden="true"></span><span id="wkGpsText">Waiting for GPS…</span><button class="btn small" id="wkGpsLog" type="button" hidden>Save GPS test log</button></div>
-      <div class="walk-hint"><span id="wkSensor">Waiting for motion sensor…</span> · Arrow off route? Tap your current direction to resync.</div>
+      <div class="walk-hint"><span id="wkSensor">Waiting for motion sensor…</span> · Arrow off route? Tap ▲ Forward / ▼ Back.</div>
     </div>
     <div class="summary" id="summary" hidden>
       <span class="big" id="sumMetres"></span>
@@ -833,8 +834,8 @@ li[data-icon="end"] .ico { background: linear-gradient(135deg, #347fe8, #218eb8)
         <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m2 7 6-5 6 5M4 6v8h8V6M6.5 14V9h3v5"/></svg>
         <span>Home</span>
       </button>
-      <button class="btn cancel-btn" id="cancelRoute" type="button" hidden>Cancel Navigation</button>
-      <button class="btn primary walkbtn" id="walkBtn" type="button" hidden>Start Navigation</button>
+      <button class="btn cancel-btn" id="cancelRoute" type="button" aria-label="Cancel Navigation" hidden>Cancel<span class="long"> Navigation</span></button>
+      <button class="btn primary walkbtn" id="walkBtn" type="button" aria-label="Start Navigation" hidden>Start<span class="long"> Navigation</span></button>
     </div>
     <div class="steps-wrap">
       <ol class="steps" id="steps"></ol>
@@ -873,9 +874,10 @@ li[data-icon="end"] .ico { background: linear-gradient(135deg, #347fe8, #218eb8)
       <div class="wc-row"><b id="wcHead"></b><span id="wcText"></span><span class="wc-gps" id="wcGps" hidden data-level="none"></span></div>
       <div class="wc-row wc-btns">
         <button class="btn primary" id="wcFloor" hidden>I'm on floor 3</button>
+        <button class="btn live-btn" id="wcLive" type="button" title="Camera view with the route on top, map below"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M4 8h3l2-2.5h6L17 8h3v11H4z M12 16.5a3.3 3.3 0 1 0 0-6.6 3.3 3.3 0 0 0 0 6.6z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/></svg><span>Live View</span></button>
         <button class="btn" id="wcIndicatorOpen" type="button" aria-label="Choose Navigation Icon">Icon</button>
         <button class="btn dirbtn" id="wcDir" aria-label="Change walking direction">▲ Forward</button>
-        <button class="btn" id="wcStop">Cancel Navigation</button>
+        <button class="btn" id="wcStop" aria-label="Cancel Navigation">Cancel<span class="long"> Navigation</span></button>
       </div>
     </div>
     <nav class="rail" id="rail" aria-label="Floors"></nav>
@@ -944,11 +946,5 @@ window.addEventListener('error', function (e) {
 </script>
 <script type="module" src="js/bootstrap.js"></script>
 <script type="module" src="js/portal.js"></script>
-<script>
-document.getElementById('quickDestinations').addEventListener('click', function (event) {
-  var button = event.target.closest('button[data-destination]');
-  if (button && window.BlockNav) window.BlockNav.setDestination(button.dataset.destination);
-});
-</script>
 </body>
 </html>

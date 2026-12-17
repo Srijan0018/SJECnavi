@@ -35,7 +35,7 @@ export function buildDocs({ facts = [], gaps = [], places = [], blockName = () =
   }
   for (const place of places) {
     if (!place || !place.id || place.id.includes('~') || place.id.includes('@')) continue;
-    const where = [blockName(place.block) || place.block, place.floor ? floorName(place.floor) : ''].filter(Boolean).join(', ');
+    const where = [blockName(place.block) || place.block, place.floor ? floorName(place.floor, place.block) : ''].filter(Boolean).join(', ');
     const type = PLACE_TYPE[place.type] || place.type || 'place';
     const others = [...new Set((sameBlock.get(place.block) || []).filter((o) => o.id !== place.id && o.type !== 'toilet' && o.type !== 'utility').map((o) => o.name))].slice(0, 5);
     docs.push(doc(

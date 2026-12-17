@@ -189,6 +189,9 @@
     const labels = [];
     // ---- ground height (data/sjec_outdoor.js terrain: SRTM-based, decimetres on a regular grid) ----
     const TER = D.terrain;
+    // the gate cabin was mapped half on the slip road: stand it on the verge, between the road and the compound wall
+    const cabin = D.buildings.find((b) => b.id === 'bldg-main-gate');
+    if (cabin && cabin.gate && !cabin.moved) { cabin.moved = true; cabin.poly = cabin.poly.map(([x, y]) => [x - 0.3, y - 6.7]); }
     // The elevation grid (5 m) is too coarse to hold the level platforms buildings, courts and car parks stand on, so
     // the ground is re-shaped here on a 1.25 m grid: exactly level under each footprint (and 1.5 m beyond it), then
     // easing back into the natural slope over 8 m. Everything (meshes, roads, trees, GPS marker) uses this one surface.
@@ -428,30 +431,73 @@
       return m;
     }
     // a ribbon along a polyline (roads, paths, court lines)
-    function ribbon(pts0, w, color, z, tex = null, onGround = true) {
-      // densify so the strip follows the terrain, then lift each vertex to the ground under it
+    // `layer` settles which surface wins where roads, kerbs and paving overlap; `caps` rounds the two ends.
+    function ribbon(pts0, w, color, z, tex = null, onGround = true, layer = 0, caps = true) {
+      // wide strips are cut into ~1.2 m cells in both directions, so the ground never shows through between vertices
+      const capEnds = Array.isArray(caps) ? caps : [caps, caps];
+      const wide = onGround && w >= 2, step = wide ? 1.2 : 4, across = wide ? Math.ceil(w / 1.2) : 1;
       const pts = [];
-      pts0.forEach((p, i) => { if (i) { const q = pts0[i - 1], L = Math.hypot(p[0] - q[0], p[1] - q[1]), n = Math.ceil(L / 4); for (let k = 1; k < n; k++) pts.push([q[0] + (p[0] - q[0]) * k / n, q[1] + (p[1] - q[1]) * k / n]); } pts.push(p); });
+      pts0.forEach((p, i) => { if (i) { const q = pts0[i - 1], L = Math.hypot(p[0] - q[0], p[1] - q[1]), n = Math.ceil(L / step); for (let k = 1; k < n; k++) pts.push([q[0] + (p[0] - q[0]) * k / n, q[1] + (p[1] - q[1]) * k / n]); } pts.push(p); });
       const Vr = onGround ? VG : V;
       const pos = [], idx = [];
+      const put = (x, y) => { const v = Vr(x, y, z); pos.push(v.x, v.y, v.z); };
       for (let i = 0; i < pts.length; i++) {
         const p = pts[i], a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)];
         let dx = b[0] - a[0], dy = b[1] - a[1]; const d = Math.hypot(dx, dy) || 1; dx /= d; dy /= d;
-        const l = Vr(p[0] - dy * w / 2, p[1] + dx * w / 2, z), r = Vr(p[0] + dy * w / 2, p[1] - dx * w / 2, z);
-        pos.push(l.x, l.y, l.z, r.x, r.y, r.z);
-        if (i > 0) { const k = i * 2; idx.push(k - 2, k - 1, k, k - 1, k + 1, k); }
+        for (let s = 0; s <= across; s++) { const o = w / 2 - w * s / across; put(p[0] - dy * o, p[1] + dx * o); }
+        if (i > 0) for (let s = 0; s < across; s++) { const k = i * (across + 1) + s, q = k - across - 1; idx.push(q, q + 1, k, q + 1, k + 1, k); }
+      }
+      // round joints so bends don't show gaps; they follow the ground like the strip does
+      if (w >= 2) {
+        const rings = wide ? Math.ceil(w / 2 / 1.2) : 1, seg = 16;
+        pts0.forEach((p, i) => {
+          if ((i === 0 && !capEnds[0]) || (i === pts0.length - 1 && !capEnds[1])) return;
+          const c = pos.length / 3; put(p[0], p[1]);
+          for (let r = 1; r <= rings; r++) for (let s = 0; s < seg; s++) { const t = s / seg * Math.PI * 2, R = w / 2 * r / rings; put(p[0] + Math.cos(t) * R, p[1] + Math.sin(t) * R); }
+          for (let s = 0; s < seg; s++) {
+            const n = (s + 1) % seg; idx.push(c, c + 1 + s, c + 1 + n);
+            for (let r = 1; r < rings; r++) { const i0 = c + 1 + (r - 1) * seg, i1 = i0 + seg; idx.push(i0 + s, i1 + s, i1 + n, i0 + s, i1 + n, i0 + n); }
+          }
+        });
       }
       const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); planarUV(g);
-      const m = new T.Mesh(g, mat(color, tex, { side: T.DoubleSide })); m.userData.ground = true; target.add(m);
-      // round joints so bends don't show gaps
-      if (w >= 2) {
-        const disc = new T.CircleGeometry(w / 2, 14); disc.rotateX(-Math.PI / 2); planarUV(disc);
-        const im = new T.InstancedMesh(disc, m.material, pts0.length); const dm = new T.Object3D();
-        pts0.forEach((p, i) => { dm.position.copy(Vr(p[0], p[1], z)); dm.updateMatrix(); im.setMatrixAt(i, dm.matrix); });
-        im.userData.ground = true; target.add(im);
-      }
+      const m = new T.Mesh(g, mat(color, tex, layer ? { side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -layer, polygonOffsetUnits: -2 * layer } : { side: T.DoubleSide }));
+      m.userData.ground = true; target.add(m);
       return m;
     }
+
+    // ---- what lies where: nothing is drawn on top of, or through, something else ----
+    const within = (P, x, y) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const [xi, yi] = P[i], [xj, yj] = P[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c; } return c; };
+    const toLine = (pts, x, y, closed) => { let best = { d: Infinity }; for (let i = closed ? 0 : 1; i < pts.length; i++) { const a = pts[(i || pts.length) - 1], b = pts[i], dx = b[0] - a[0], dy = b[1] - a[1], l = dx * dx + dy * dy || 1, t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / l)), d = Math.hypot(x - a[0] - dx * t, y - a[1] - dy * t); if (d < best.d) best = { d, ux: dx / Math.sqrt(l), uy: dy / Math.sqrt(l) }; } return best; };
+    const SQUARE = (D.grounds.find((g) => g.id === 'plaza-student-square') || {}).poly;
+    // the brick walk from the road behind Student Square, past its east wall, down to Academic Block III
+    const WALK = SQUARE ? [[-22, 77], [-22.6, 70], [-17, 36], [-16, 33], [2, -10]] : null;
+    // Mapped at the wrong spot (under AB-I, on its level yard, across the canteen and the compound wall, and through Student Square's wall). The real forecourt,
+    // roundabout and gate are drawn from photographs elsewhere in this file.
+    const MISPLACED = new Set(['plaza-admin-forecourt', 'lawn-admin-roundabout', 'plaza-main-gate', 'plaza-chapel-steps']);
+    // Roads as drawn: cut where a building or Student Square stands, and where the brick walk has taken their place.
+    // (Routing is not affected: it has its own copy of the paths in data/sjec_campus.js.)
+    const drawnRoads = [];
+    D.roads.forEach((r) => {
+      const shown = (x, y, ux, uy) => {
+        if (D.buildings.some((b) => within(b.poly, x, y)) || (SQUARE && within(SQUARE, x, y))) return false;
+        if (!WALK) return true;
+        const n = toLine(WALK, x, y); return !(n.d < 9 && Math.abs(n.ux * ux + n.uy * uy) > 0.8);      // runs along the walk, not across it
+      };
+      let run = null, cut = false;
+      const end = (whole) => { if (run && run.pts.length > 1) drawnRoads.push({ ...r, pts: run.pts, caps: [run.start, whole] }); run = null; };
+      for (let i = 1; i < r.pts.length; i++) {
+        const a = r.pts[i - 1], b = r.pts[i], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, n = Math.max(1, Math.ceil(L)), ux = (b[0] - a[0]) / L, uy = (b[1] - a[1]) / L;
+        for (let k = i === 1 ? 0 : 1; k <= n; k++) {
+          const p = k === n ? b : [a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n];
+          if (!shown(p[0], p[1], ux, uy)) { if (run) { if (run.last && run.pts[run.pts.length - 1] !== run.last) run.pts.push(run.last); end(false); } cut = true; continue; }
+          if (!run) run = { pts: [p], start: !cut };
+          else if (k === n) run.pts.push(p);
+          run.last = p;
+        }
+      }
+      end(true);
+    });
 
     // ---- terrain ----
     const [bx0, by0, bx1, by1] = D.bounds;
@@ -460,11 +506,25 @@
       // the ground itself: a height-field from the terrain grid, lighter lawn inside the campus wall
       const pos = [], col = [], idx = [], inB = (x, y) => { const P = D.boundary; let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const [xi, yi] = P[i], [xj, yj] = P[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c; } return c; };
       const cIn = new T.Color(0xa9ac86), cOut = new T.Color(0x989b7d);   // grass-and-laterite tones, as before
-      // the mesh is twice as fine as the height grid, so its triangles follow the same bilinear surface that roads,
-      // trees, plinths and the GPS marker are placed on (otherwise they hover or sink by up to half a metre on slopes)
+      // every second point of the height grid is enough for the mesh (a quarter of the triangles)
       const SUB = 2, st = FG.st * SUB, NX = Math.floor((FG.NX - 1) / SUB) + 1, NY = Math.floor((FG.NY - 1) / SUB) + 1;
+      // The drawn mesh is coarser than the height grid, so on uneven ground its triangles can rise above a road laid on the
+      // exact heights. Under roads and paving the mesh is let down to the lowest height nearby: nothing grows through them.
+      const under = new Uint8Array(NX * NY);
+      const letDown = (pts, half) => { for (let s = 1; s < pts.length; s++) {
+        const a = pts[s - 1], b = pts[s], R0 = half + 1.8;
+        for (let j = Math.max(0, Math.floor((Math.min(a[1], b[1]) - R0 - TER.y0) / st)); j <= Math.min(NY - 1, Math.ceil((Math.max(a[1], b[1]) + R0 - TER.y0) / st)); j++)
+          for (let i = Math.max(0, Math.floor((Math.min(a[0], b[0]) - R0 - TER.x0) / st)); i <= Math.min(NX - 1, Math.ceil((Math.max(a[0], b[0]) + R0 - TER.x0) / st)); i++)
+            if (!under[j * NX + i] && toLine([a, b], TER.x0 + i * st, TER.y0 + j * st).d < R0) under[j * NX + i] = 1;
+      } };
+      drawnRoads.forEach((r) => letDown(r.pts, r.w / 2)); if (WALK) letDown(WALK, 4.2);
+      const meshZ = (i, j) => {
+        const ci = i * SUB, cj = j * SUB, at = (a, b) => FG.z[Math.max(0, Math.min(FG.NY - 1, b)) * FG.NX + Math.max(0, Math.min(FG.NX - 1, a))];
+        if (!under[j * NX + i]) return at(ci, cj) - 0.03;
+        let m = Infinity; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) m = Math.min(m, at(ci + a, cj + b)); return m - 0.16;
+      };
       for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) {
-        const x = TER.x0 + i * st, y = TER.y0 + j * st, v = V(x, y, FG.z[(j * SUB) * FG.NX + i * SUB] - 0.03);
+        const x = TER.x0 + i * st, y = TER.y0 + j * st, v = V(x, y, meshZ(i, j));
         pos.push(v.x, v.y, v.z); const c = inB(x, y) ? cIn : cOut; col.push(c.r, c.g, c.b);
         if (i && j) { const a = (j - 1) * NX + i - 1, b = a + 1, c2 = a + NX, d = c2 + 1; idx.push(a, b, c2, b, d, c2); }   // faces up (north is -z)
       }
@@ -517,9 +577,9 @@ bool inHole(vec2 p) {
     const PLAZA_TEX = { 'plaza-student-square': 'redpavers', 'plaza-ab3-entrance': 'redpavers' };
 
     // ---- roads and paths ----
-    D.roads.forEach((r) => {
-      if (r.ped) ribbon(r.pts, r.w, r.kind === 'steps' ? 0x9d968a : 0xe6d2c8, 0.02, r.kind === 'steps' ? 'pavers' : 'redpavers');
-      else { ribbon(r.pts, r.w + 1.6, 0x8e6a52, -0.02, 'soil'); ribbon(r.pts, r.w, 0x55585a, 0.04, 'asphalt'); }   // laterite verge + asphalt
+    drawnRoads.forEach((r) => {
+      if (r.ped) ribbon(r.pts, r.w, r.kind === 'steps' ? 0x9d968a : 0xe6d2c8, 0.07, r.kind === 'steps' ? 'pavers' : 'redpavers', true, 3, r.caps);
+      else { ribbon(r.pts, r.w + 1.6, 0x8e6a52, -0.06, 'soil', true, 1, r.caps); ribbon(r.pts, r.w, 0x55585a, 0.07, 'asphalt', true, 2, r.caps); }   // laterite verge + asphalt
     });
 
     // ---- the path from Student Square to Academic Block III (video stills): a wide red-brick walk that falls steadily towards
@@ -1410,7 +1470,7 @@ bool inHole(vec2 p) {
     };
     // ground level of a building's pad (used to sit a block's floor plan on its own ground)
     const baseOf = (osmId) => { const b = D.buildings.find((x) => x.id === osmId); return b && Number.isFinite(b.base) ? b.base : 0; };
-    return { group, labels, pickables, center: [ccx, ccy], radius: R, sky, groundZ, heightAt: H, baseOf };
+    return { group, labels, pickables, center: [ccx, ccy], radius: R, sky, groundZ, heightAt: H, baseOf, statue: (() => { const g = D.grounds.find((q) => q.type === 'architectural_monument'); return g ? statuePos(g) : null; })() };
   }
 
   window.Outdoor = { build };

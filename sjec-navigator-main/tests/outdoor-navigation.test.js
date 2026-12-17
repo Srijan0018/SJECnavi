@@ -24,7 +24,8 @@ test('outdoor paths come from the OpenStreetMap ways, at their GPS positions', (
   // every OSM vertex near the campus is a vertex of the routing network (within rounding)
   const keys = new Set(walk.flatMap((seg) => [seg.a, seg.b]).map((p) => `${Math.round(p[0])},${Math.round(p[1])}`));
   let checked = 0, missing = 0;
-  osm.features.forEach((f) => f.geometry.coordinates.forEach(([lng, lat]) => {
+  // the outside road behind the Boys Hostel was taken off the map on purpose (tools/place_parking_area.js)
+  osm.features.filter((f) => String(f.properties.osm_id) !== '1376961165').forEach((f) => f.geometry.coordinates.forEach(([lng, lat]) => {
     const p = geoToLocal(lat, lng);
     if (Math.abs(p.x) > 300 || Math.abs(p.y) > 300) return;
     checked++;

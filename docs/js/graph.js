@@ -66,10 +66,30 @@ window.NavGraph = (function () {
       // things on this floor that must connect to a corridor
       const attach = [];
       const SEGS = segsOf(F);
+      // a corridor tagged with a building but lying wholly outside that building's outline (ends and middle) is an
+      // outdoor link between buildings, e.g. AB-I to the Admin block: treat it as a walkway, so routes may use it
+      if (B.outdoorScene && F.code === 'G') {
+        SEGS.forEach((s, i) => {
+          const bk = s.zone && (B.blocks || []).find((b) => b.id === s.zone);
+          if (!bk || !bk.outline || bk.outline.length < 3) return;
+          const mid = [(s.a[0] + s.b[0]) / 2, (s.a[1] + s.b[1]) / 2];
+          if (![s.a, s.b, mid].some((p) => insidePoly(p, bk.outline))) SEGS[i] = Object.assign({}, s, { zone: 'walkway' });
+        });
+      }
       F.rooms.forEach((rm) => {
         const [rx, ry, rw, rh] = rm.rect;
         const centre = addNode({ id: `${rm.id}`, floor: F.code, fi, x: rx + rw / 2, y: ry + rh / 2, kind: 'room', ref: rm });
         const door = addNode({ id: `${rm.id}#door`, floor: F.code, fi, x: rm.door[0], y: rm.door[1], kind: 'door', ref: rm });
+        // an open-air place inside a building's footprint (a courtyard, like the statue in AB-I) is reached
+        // through the buildings around it, so routes to and from it may use their corridors
+        if (!rm.block && B.outdoorScene) {
+          const host = (B.blocks || []).find((b) => b.outline && b.outline.length > 2 && insidePoly(rm.door, b.outline));
+          if (host) {
+            const near = (B.blocks || []).filter((b) => b.outline && b.outline.length > 2 && outlineDistance(rm.door, b.outline) <= 20).map((b) => b.id);
+            centre.block = door.block = host.id;
+            centre.blocks = door.blocks = [host.id, ...near.filter((id) => id !== host.id)];
+          }
+        }
         link(centre.id, door.id, dist(centre, door), 'inside', rm.block);
         attach.push(door);
         if (rm.door2) {   // a room with two entrances
@@ -77,7 +97,7 @@ window.NavGraph = (function () {
           link(centre.id, second.id, dist(centre, second), 'inside', rm.block);
           attach.push(second);
         }
-        places.push({ id: rm.id, floor: F.code, fi, name: rm.name, no: rm.no || '', type: rm.type, verify: !!rm.verify, landmark: !!rm.landmark, dept: rm.dept || null, names: rm.names || null, block: rm.block || null, alt: rm.alt || '' });
+        places.push({ id: rm.id, floor: F.code, fi, name: rm.name, no: rm.no || '', type: rm.type, verify: !!rm.verify, landmark: !!rm.landmark, dept: rm.dept || null, names: rm.names || null, block: rm.block || null, alt: rm.alt || '', target: rm.target || null });
       });
       B.connectors.filter((c) => servesFloor(c, F.code)).forEach((c) => {
         const n = addNode({ id: `${c.id}@${F.code}`, floor: F.code, fi, x: c.door[0], y: c.door[1], kind: c.kind, ref: c });
@@ -89,14 +109,33 @@ window.NavGraph = (function () {
       const cuts = SEGS.map((seg) => [{ x: seg.a[0], y: seg.a[1], t: 0 }, { x: seg.b[0], y: seg.b[1], t: 1 }]);
       const attachTo = []; // [nodeId, corridorIndex, point]
       const maxSnapDistance = B.outdoorScene && F.code === 'G' ? 3 : Infinity;
+      const blockIdSet = new Set((B.blocks || []).map((b) => b.id));
+      const outdoorZone = (z) => !z || z === 'walkway' || z === 'outer';
       attach.forEach((n) => {
+        const own = (n.ref && n.ref.block) || n.block;
+        // an open-air place (no building) must join a path, never a building's own corridor: routes may not
+        // pass through a building that is not their start or end, so it would be cut off (the statue was)
+        const allowed = (seg) => own || !blockIdSet.has(seg.zone);
         let best = null;
         SEGS.forEach((seg, ci) => {
+          if (!allowed(seg)) return;
           const p = projectOnSeg([n.x, n.y], seg.a, seg.b);
           const d = Math.hypot(p.x - n.x, p.y - n.y);
           if (!best || d < best.d) best = { d, ci, p };
         });
-        if (!best || best.d > maxSnapDistance) return;
+        // a room whose mapped door sits a little further from the corridor still opens onto its own building's
+        // corridor (or the path right outside it), rather than being left unreachable
+        if (B.outdoorScene && own && best && best.d > maxSnapDistance) {
+          let near = null;
+          SEGS.forEach((seg, ci) => {
+            if (seg.zone !== own && !outdoorZone(seg.zone)) return;
+            const p = projectOnSeg([n.x, n.y], seg.a, seg.b);
+            const d = Math.hypot(p.x - n.x, p.y - n.y);
+            if (d <= 12 && (!near || d < near.d)) near = { d, ci, p };
+          });
+          if (near) best = near;
+        }
+        if (!best || best.d > Math.max(maxSnapDistance, own && B.outdoorScene ? 12 : 0)) return;
         cuts[best.ci].push(best.p);
         attachTo.push([n.id, best.ci, best.p]);
       });
@@ -151,8 +190,19 @@ window.NavGraph = (function () {
       }
     });
 
+    // Level passages between two blocks whose floors are numbered differently (6th floor here = 4th floor there).
+    (B.bridges || []).forEach((bridge) => {
+      const ids = bridge.ends.map((end) => {
+        const key = `${end.floor}:${end.at[0].toFixed(2)},${end.at[1].toFixed(2)}`, id = `${bridge.id}@${end.floor}`;
+        addNode({ id, floor: end.floor, fi: B.floors.findIndex((F) => F.code === end.floor), x: end.at[0], y: end.at[1], kind: 'bridge', ref: { id, name: bridge.name, kind: 'bridge', block: end.block } });
+        if (nodes.has(key)) link(key, id, 0, 'walk', end.block);
+        return id;
+      });
+      link(ids[0], ids[1], dist(nodes.get(ids[0]), nodes.get(ids[1])), 'bridge', null);
+    });
+
     const graph = { nodes, adj, places, blockIds: new Set((B.blocks || []).map((block) => block.id)), approaches: [] };
-    if (B.outdoorScene && B.approach) addApproaches(graph, B, B.approach);
+    if (B.outdoorScene && B.approach) { addApproaches(graph, B, B.approach); bridgeGaps(graph, B, B.approach); }
     return graph;
   }
 
@@ -178,6 +228,14 @@ window.NavGraph = (function () {
     });
     return comp;
   }
+  function outlineDistance(pt, poly) {
+    let best = Infinity;
+    for (let i = 0; i < poly.length; i++) {
+      const p = projectOnSeg(pt, poly[i], poly[(i + 1) % poly.length]);
+      best = Math.min(best, Math.hypot(p.x - pt[0], p.y - pt[1]));
+    }
+    return best;
+  }
   function insidePoly(pt, poly) {
     let c = false;
     for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
@@ -188,7 +246,7 @@ window.NavGraph = (function () {
   }
   function addApproaches(g, B, opts) {
     const maxDistance = Number.isFinite(opts.maxDistance) ? opts.maxDistance : 45;
-    const penalty = Number.isFinite(opts.costFactor) ? opts.costFactor : 1.6;
+    const penalty = Number.isFinite(opts.costFactor) ? opts.costFactor : 1;   // 1 = a straight stretch costs its own length, so routes are the shortest walk
     const ground = B.floors.find((F) => F.code === 'G');
     if (!ground) return;
     const fi = B.floors.indexOf(ground);
@@ -278,6 +336,136 @@ window.NavGraph = (function () {
       doors.forEach((n) => { if (join(n)) linked++; });
       if (!linked) ends.some((n) => join(n));
     });
+
+    // Open-air places that are connected, but only the long way round: Student Parking sits on a road that joins
+    // the campus paths only outside the Main Gate, so every route from inside campus went out of the gate, along the
+    // public road and back in. When a nearby path (within reach, crossing no building) is much further away along
+    // the network than in a straight line, add the same kind of short "not on the map" approach to it.
+    const networkFrom = (start) => {
+      const D = new Map([[start, 0]]), pq = [];
+      push(pq, { distance: 0, id: start });
+      while (pq.length) {
+        const { distance: d, id: u } = pop(pq);
+        if (d > D.get(u)) continue;
+        for (const e of g.adj.get(u)) {
+          const nd = d + (Number.isFinite(e.cost) ? e.cost : e.distance);
+          if (nd < (D.get(e.to) ?? Infinity)) { D.set(e.to, nd); push(pq, { distance: nd, id: e.to }); }
+        }
+      }
+      return D;
+    };
+    g.nodes.forEach((n, id) => {
+      if (n.floor !== 'G' || n.kind !== 'door' || !n.ref || n.ref.block || n.blocks || n.ref.type !== 'outdoor') return;
+      const reach = reachOf(n), taken = [];
+      // up to three links, each to a different stretch of path, so the route can leave the place on the shortest side
+      for (let round = 0; round < 3; round++) {
+        const D = networkFrom(id);
+        let best = null;
+        segs.forEach((s, k) => {
+          const A = g.nodes.get(s.a), Bn = g.nodes.get(s.b), p = projectOnSeg([n.x, n.y], [A.x, A.y], [Bn.x, Bn.y]);
+          const d = Math.hypot(p.x - n.x, p.y - n.y);
+          if (d < 3 || d > reach) return;
+          if (taken.some((q) => Math.hypot(q[0] - p.x, q[1] - p.y) < 15)) return;
+          const around = Math.min(D.get(s.a) ?? Infinity, D.get(s.b) ?? Infinity);
+          if (around < 2 * d + 30) return;               // the network already gets there sensibly (a link must save at least half the way)
+          if ((!best || d < best.d) && clear([n.x, n.y], [p.x, p.y], null)) best = { d, k, p };
+        });
+        if (!best) break;
+        taken.push([best.p.x, best.p.y]);
+        const target = pointOn(best), t = g.nodes.get(target), d = dist(n, t);
+        linkNodes(id, target, d, 'approach', null, d * penalty);
+        g.approaches.push({ from: id, to: target, distance: d, place: n.ref.name, shortcut: true });
+      }
+    });
+  }
+
+  /*
+   * Gaps in the mapped paths.
+   * Two mapped paths often stop a few metres short of each other (a missing piece in the map), and the only way
+   * from one to the other is then a long way round. Where two path points are close, nothing stands between them
+   * and the mapped network is clearly longer than the gap (a V-shaped pair of paths that meet only at the far tip, say), they are joined by a short straight link (kind 'approach',
+   * so the directions still say that this stretch is not on the map). Routes can then take the shortest way.
+   */
+  function bridgeGaps(g, B, opts) {
+    const maxGap = Number.isFinite(opts.maxGap) ? opts.maxGap : 15;
+    const obstacles = (B.blocks || []).filter((b) => b.outline && b.outline.length > 2).map((b) => b.outline);
+    const open = (a, b) => {
+      const L = dist(a, b), n = Math.max(2, Math.ceil(L / 0.5));
+      for (let k = 1; k < n; k++) {
+        const t = k / n, p = [a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t];
+        if (obstacles.some((poly) => insidePoly(p, poly))) return false;
+      }
+      return true;
+    };
+    const isPath = (n) => n.floor === 'G' && n.kind === 'corridor' && n.zone === 'walkway';
+    const walkway = [], segs = [];
+    g.nodes.forEach((n, id) => {
+      if (!isPath(n)) return;
+      walkway.push(n);
+      g.adj.get(id).forEach((e) => { const nb = g.nodes.get(e.to); if (id < e.to && e.kind === 'walk' && isPath(nb)) segs.push({ a: id, b: e.to, zone: e.zone }); });
+    });
+    const along = (start) => {   // metres along the mapped outdoor network, never through a building
+      const D = new Map([[start, 0]]), pq = [];
+      push(pq, { distance: 0, id: start });
+      while (pq.length) {
+        const { distance: d, id: u } = pop(pq);
+        if (d > D.get(u)) continue;
+        for (const e of g.adj.get(u)) {
+          if (e.zone && g.blockIds && g.blockIds.has(e.zone)) continue;
+          const nd = d + e.distance;
+          if (nd < (D.get(e.to) ?? Infinity)) { D.set(e.to, nd); push(pq, { distance: nd, id: e.to }); }
+        }
+      }
+      return D;
+    };
+    const link = (a, b, d) => {
+      g.adj.get(a).push({ to: b, distance: d, kind: 'approach', zone: null });
+      g.adj.get(b).push({ to: a, distance: d, kind: 'approach', zone: null });
+      g.gapLinks.push({ from: a, to: b, distance: d });
+    };
+    // the node to link to: an end of the segment, or a new node where the segment is split
+    const pointOn = (hit) => {
+      const s = segs[hit.k], A = g.nodes.get(s.a), Bn = g.nodes.get(s.b);
+      if (hit.p.t < 1e-3 || Math.hypot(hit.p.x - A.x, hit.p.y - A.y) < 0.05) return s.a;
+      if (hit.p.t > 1 - 1e-3 || Math.hypot(hit.p.x - Bn.x, hit.p.y - Bn.y) < 0.05) return s.b;
+      const id = `G:${hit.p.x.toFixed(2)},${hit.p.y.toFixed(2)}`;
+      if (!g.nodes.has(id)) {
+        g.nodes.set(id, { id, floor: 'G', fi: A.fi, x: +hit.p.x.toFixed(2), y: +hit.p.y.toFixed(2), kind: 'corridor', zone: 'walkway' });
+        g.adj.set(id, []);
+      }
+      const N = g.nodes.get(id), keep = (x, y) => g.adj.get(x).filter((e) => e.to !== y);
+      g.adj.set(s.a, keep(s.a, s.b)); g.adj.set(s.b, keep(s.b, s.a));
+      [[s.a, id, dist(A, N)], [id, s.b, dist(N, Bn)]].forEach(([x, y, d]) => {
+        g.adj.get(x).push({ to: y, distance: d, kind: 'walk', zone: s.zone });
+        g.adj.get(y).push({ to: x, distance: d, kind: 'walk', zone: s.zone });
+      });
+      segs.splice(hit.k, 1, { a: s.a, b: id, zone: s.zone }, { a: id, b: s.b, zone: s.zone });
+      return id;
+    };
+    g.gapLinks = [];
+    walkway.forEach((a) => {
+      const reachable = (min) => segs.map((s, k) => {
+        if (s.a === a.id || s.b === a.id) return null;
+        const A = g.nodes.get(s.a), Bn = g.nodes.get(s.b), p = projectOnSeg([a.x, a.y], [A.x, A.y], [Bn.x, Bn.y]);
+        const d = Math.hypot(p.x - a.x, p.y - a.y);
+        return d <= maxGap && d >= min ? { k, p, d } : null;
+      }).filter(Boolean).sort((x, y) => x.d - y.d);
+      let near = reachable(0.05);
+      while (near.length) {
+        const D = along(a.id);
+        const hit = near.find((h) => {
+          const s = segs[h.k], A = g.nodes.get(s.a), Bn = g.nodes.get(s.b);
+          const around = Math.min((D.get(s.a) ?? Infinity) + dist(A, h.p), (D.get(s.b) ?? Infinity) + dist(Bn, h.p));
+          return around > h.d * 2 + 15 && open(a, h.p);   // the map does not already get there sensibly
+        });
+        if (!hit) break;
+        const target = pointOn(hit);
+        if (target === a.id) break;
+        link(a.id, target, dist(a, g.nodes.get(target)));
+        near = reachable(0.05);
+        if (g.gapLinks.length > 400) break;
+      }
+    });
   }
 
   // Dijkstra with options: {avoidStairs, avoidLifts}
@@ -287,11 +475,11 @@ window.NavGraph = (function () {
     let target = destination.kind === 'room' && g.nodes.has(`${to}#door`) ? `${to}#door` : to;
     const otherDoor = destination.kind === 'room' && g.nodes.has(`${to}#door2`) ? `${to}#door2` : null;
     const D = new Map([[from, 0]]), prev = new Map(), prevEdge = new Map();
-    const endpointBlocks = new Set([from, target].map((id) => {
+    const endpointBlocks = new Set([from, target].flatMap((id) => {
       const n = g.nodes.get(id);
-      const block = (n.zone && n.zone !== 'walkway' ? n.zone : null) || (n.ref && n.ref.block);
-      return block && g.blockIds && g.blockIds.has(block) ? block : null;
-    }).filter(Boolean));
+      const block = (n.zone && n.zone !== 'walkway' ? n.zone : null) || (n.ref && n.ref.block) || n.block;
+      return [block, ...(n.blocks || [])];
+    }).filter((block) => block && g.blockIds && g.blockIds.has(block)));
     const pq = [];
     push(pq, { distance: 0, id: from });
     while (pq.length) {
@@ -484,6 +672,11 @@ window.NavGraph = (function () {
         steps.push({ icon: 'end', text: `You have arrived at ${last.ref ? rn(last.ref) : 'your destination'}.`, floor, at: pts[pts.length - 1] });
       } else {
         const mv = moves[li];
+        const across = legs[li + 1][0];
+        if (mv.conn.kind === 'bridge') {
+          steps.push({ icon: 'walk', text: `Go straight across the passage into ${theB(across.ref.block)}. You are now on ${floorName(mv.to, across.ref.block)} there, with no stairs to climb.`, floor: mv.to, at: across, vertical: true, toFloor: mv.to });
+          return;
+        }
         const up = fidx(mv.to) > fidx(mv.from) ? 'up' : 'down';
         const what = mv.conn.kind === 'lift' ? mv.conn.name : `the ${mv.conn.name}`;
         if (mv.conn.kind === 'entry') {
@@ -547,9 +740,18 @@ window.NavGraph = (function () {
     return res.edges.reduce((metres, edge) => metres + edge.distance, 0);
   }
 
+  // Metres actually walked along a floor: the same figure the live walking card counts. totalWalk() also
+  // includes the vertical cost of a lift ride or a staircase (3 m or 14 m a floor), which is not walking.
+  function levelWalk(res) {
+    const P = res.path, E = res.edges || [];
+    let metres = 0;
+    for (let i = 0; i < E.length; i++) if (P[i].floor === P[i + 1].floor) metres += E[i].distance;
+    return metres;
+  }
+
   function unmappedWalk(res) {
     return (res.edges || []).reduce((metres, edge) => metres + (edge.kind === 'approach' ? edge.distance : 0), 0);
   }
 
-  return { build, route, projectPath, remainingPath, previousPath, directions, totalWalk, unmappedWalk, componentsOf };
+  return { build, route, projectPath, remainingPath, previousPath, directions, totalWalk, levelWalk, unmappedWalk, componentsOf };
 })();

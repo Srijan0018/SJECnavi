@@ -25,7 +25,19 @@
   B.floors.forEach((F) => F.rooms.forEach((r) => { [r.name, r.no].forEach((n) => { if (/^\d[0-9UM]\d{2}$/.test(n || '') && !byAlias[n.toLowerCase()]) byAlias[n.toLowerCase()] = r.id; }); if (!r.landmark) return; const s = slug(r.name); if (s && !byAlias[s]) { byAlias[s] = r.id; aliasOf[r.id] = s; } }));
   [['bank', 'PNB-ENT'], ['atm', 'CANARA-ENT'], ['ab-iii', 'G-LOBBY'], ['ab3', 'G-LOBBY'], ['amphitheatre', 'G-JOSARENA'], ['josarena', 'G-JOSARENA'], ['gate', 'G-MAINGATE'], ['ground', 'G-GROUND'], ['statue', 'G-STATUE']].forEach(([s, id]) => { if (!byAlias[s]) byAlias[s] = id; });
   urlAlias = (id) => aliasOf[id] || null;
-  const fromUrlId = (s) => byAlias[String(s).toLowerCase()] || byAlias[slug(String(s))] || s.replace('-at-', '@');
+  // QR codes printed from the first version of the site: the place id in the code -> the room with that door number today,
+  // or else the room now at that door. Never reuse or drop an id that has been printed; add a line here instead.
+  const PRINTED_QR = {
+    "G-HW": "G-W1", "G-HE": "G-E1", "1-HW": "1-W1", "1-HE": "1-E1", "2-LIB": "2-E1", "2-CCC": "2-C3",
+    "3-HW": "3-W1", "3-HE": "3-E1", "4-HW": "4-W1B", "4-HE": "4-E1", "4-T1": "4-C1", "4-T2": "4-C2",
+    "4-T3": "4-C3", "4-T4": "4-C4", "4-T5": "4-C5", "4-T6": "4-C5", "5-HW": "5-W1", "5-HE": "5-E1",
+    "5-T1": "5-C1", "5-T2": "5-C2", "5-T3": "5-C3", "5-T4": "5-C4", "5-T5": "5-C5", "5-T6": "5-C6",
+    "6-HW": "6-W1", "6-CISCO": "6-E1", "6-IOT": "6-E2", "6-T1": "6-C1", "6-T2": "6-C2", "6-T3": "6-C3",
+    "6-T4": "6-C4", "6-T5": "6-C5", "6-T6": "6-C6", "7-NW": "7-MEETING", "7-NE": "7-HR", "7-HW": "7-RESEARCH",
+    "7-HE": "7-SPORTS", "7-T1": "7-C1", "7-T2": "7-C4", "7-T3": "7-C5", "7-T4": "7-C6", "7-T5": "7-RESEARCH",
+    "7-T6": "7-COMPUTER", "STB-at-G": "G-EXIT-AB2", "food-court": "CANTEENMAIN-ENT", "stationery": "CANTEENMAIN-IN2"
+  };
+  const fromUrlId = (s) => byAlias[String(s).toLowerCase()] || byAlias[slug(String(s))] || PRINTED_QR[s] || s.replace('-at-', '@');
   const curFocus = () => { try { return state.focusBlock; } catch (e) { return null; } };
   const blkOf = (id) => id && B.blocks && B.blocks.find((b) => b.id === id);
   const floorLabel = (c, bid) => { const bk = blkOf(bid || curFocus()); return (bk && bk.floorNames && bk.floorNames[c]) || (B.floorNames && B.floorNames[c]) || (c === 'G' ? 'Ground floor' : `Floor ${c}`); };
@@ -67,6 +79,10 @@
   const display = (p) => `${p.no ? p.no + ' · ' : ''}${p.name} · ${p.block ? blockShort(p.block) + ' · ' : ''}${floorWord(p.floor, p.block)}`;
 
   // ---------- state ----------
+  // Walking pace used for every time estimate (route summary and Live View), and the step length the
+  // person set in the walking card (js/tracking.js keeps it in localStorage) for the step estimate.
+  const WALK_SPEED = 1.2;   // m/s
+  const savedStride = () => { try { const v = JSON.parse(localStorage.getItem('nav.stride')); return v >= 0.4 && v <= 1.1 ? v : 0.7; } catch (e) { return 0.7; } };
   const state = { from: null, to: null, floor: 'G', all: false, outside: true, res: null, steps: [], activeStep: -1, focusBlock: null, focusPoint: null, autoStart: true };
   const blockById = (id) => (B.blocks || []).find((b) => b.id === id);
   function showIndoorStart(place, node) {
@@ -196,6 +212,7 @@
       // rooms modelled from photos of the real building (js/room-models.js)
       const RM = B.blocks && window.RoomModels;
       if (RM) {
+        F.rooms.forEach((rm) => { if (!rm.look) rm.look = RM.lookFor(rm) || undefined; });   // AB-I, AB-II and Admin: furnished by room type
         const ctx = { fi, grp, mat, CX, CY, H, registerMaterial: (m, base, floor, kind, block) => { mats.push({ m, base, fi: floor, kind, block }); } };
         (F.finish || []).forEach((item) => RM.drawFinish(item, ctx));
         F.rooms.filter((rm) => RM.has(rm) && !inInt(rm)).forEach((rm) => RM.drawRoom(rm, ctx));
@@ -641,11 +658,18 @@
     // per-segment tubes, coloured faint when off the focused floor
     for (let i = 1; i < pts.length; i++) {
       if (state.outside && CAMPUS_OD && OUT && OUT.groundZ && P[i - 1].floor === 'G' && P[i].floor === 'G') continue;   // painted on the ground above
-      const a = pts[i - 1], b = pts[i];
+      let a = pts[i - 1], b = pts[i];
       if (a.distanceTo(b) < 0.01) continue;
       const fiA = P[i - 1].fi, fiB = P[i].fi;
       const onFocus = state.all || (fiA === fidx(state.floor) && fiB === fiA) || (fiA !== fiB && (fiA === fidx(state.floor) || fiB === fidx(state.floor)));
       if (!onFocus && fiA === fiB) continue; // other floors' walking legs would clutter this floor
+      if (!onFocus && fiA !== fiB) continue; // a lift or stair ride between two other floors floats in the air over the building
+      if (fiA !== fiB && !state.all && B.blocks) {
+        // Looking at one floor, a lift or staircase leg is only a short stub that points up or down; the full-height
+        // pipe would run down the outside of the building and over its walls to the ground.
+        const len = a.distanceTo(b), keep = 2.5;
+        if (len > keep) { if (fiA === fidx(state.floor)) b = a.clone().lerp(b, keep / len); else a = b.clone().lerp(a, keep / len); }
+      }
       if (inside && !inBlk(P[i - 1]) && !inBlk(P[i])) continue;   // the outdoor walk belongs to the campus view, not the floor plan
       if (groundRoute && P[i - 1].floor === 'G' && P[i].floor === 'G') continue;   // already painted on the ground
       const geo = new THREE.TubeGeometry(new THREE.LineCurve3(a, b), 1, (onFocus ? 0.38 : 0.2) * big, 8, false);
@@ -699,7 +723,7 @@
       // Static directional arrows keep the remaining route legible without a moving green preview dot.
       const count = total < 0.5 ? 0 : Math.max(2, Math.round(total / 18));
       const arrowGeo = new THREE.ConeGeometry(0.55, 1.4, 12); arrowGeo.rotateX(Math.PI / 2);
-      const arrowMat = new THREE.MeshBasicMaterial({ color: 0xffffff, depthTest: !(state.outside && CAMPUS_OD) });
+      const arrowMat = new THREE.MeshBasicMaterial({ color: 0xffffff });   // depth-tested: an arrow behind a wall or a tree is hidden, never drawn over it
       for (let k = 0; k < count; k++) {
         const arrow = new THREE.Mesh(arrowGeo, arrowMat);
         arrow.renderOrder = 7;
@@ -937,15 +961,15 @@
         const L = OUT.labels.find((l) => l.id === bk.osm);
         const x = L ? L.x : bk.rect[0] + bk.rect[2] / 2, y = L ? L.y : bk.rect[1] + bk.rect[3] / 2, z = L ? L.z : 10;
         const minor = /RESIDENCE|SUBSTATION|DEPOT|PARKINGPAVILION|SCHOLARS/.test(bk.id);
-        pills.push({ html: bk.indoor ? `<b style="background:#0f8b8d;box-shadow:0 0 0 1px #0f8b8d">${bk.badge || ''}</b>${bk.name}` : bk.short, x, y, z: bk.indoor ? B.floors.length * H + 8 : z, bk, prio: bk.indoor ? 100 : minor ? 1 : 10, small: minor });
+        pills.push({ html: bk.indoor ? `<b style="background:#0f8b8d;box-shadow:0 0 0 1px #0f8b8d">${bk.badge || ''}</b>${bk.name}` : bk.short, x, y, z: bk.indoor ? z + 2 : z, bk, prio: bk.indoor ? 100 : minor ? 1 : 10, small: minor });
       });
       B.floors[0].rooms.filter((r) => !r.block).forEach((r) => {
-        const parking = r.id === 'G-STUDENT-PARKING';
+        const parking = r.id === 'G-STUDENT-PARKING', statue = r.id === 'G-STATUE' && OUT.statue;   // the tag goes where the statue is drawn
         pills.push({
-          html: parking ? '<b>P</b>Student Parking' : r.name,
-          x: r.rect[0] + r.rect[2] / 2,
-          y: r.rect[1] + r.rect[3] / 2,
-          z: r.id === 'G-JOSARENA' ? 5 : 1.5,
+          html: parking ? '<b>P</b>Parking' : r.name,
+          x: statue ? statue.sx : r.rect[0] + r.rect[2] / 2,
+          y: statue ? statue.sy : r.rect[1] + r.rect[3] / 2,
+          z: r.id === 'G-JOSARENA' ? 5 : statue ? 4 : 1.5,
           small: !parking,
           prio: parking ? 20 : 2,
           room: r.id,
@@ -1021,16 +1045,52 @@
       const ic = s.icon || (s.id && byId.get(s.id) && window.Interior ? window.Interior.iconFor(roomById.get(s.id) || {}) : '');
       d.textContent = (ic ? ic + ' ' : '') + s.name;
       if (s.no) { const sm = document.createElement('small'); sm.textContent = s.no; d.appendChild(sm); }
-      labelsEl.appendChild(d);
       const rm = roomById.get(s.id);
+      if (rm && rm.target) {
+        // A bridge/waypoint sign: its 3D hitbox can sit far from where the text floats at an oblique
+        // angle, so make the text itself tappable too, going straight to the real room it names.
+        d.classList.add('tapsign');
+        d.onclick = (e) => { e.stopPropagation(); const p = byId.get(s.id); if (p) selectPlace(p); };
+      }
+      labelsEl.appendChild(d);
       const prio = (s.id === toId ? 1e6 : 0) + (s.id === fromId ? 5e5 : 0) + (rm ? (rm.label ? 60 : 0) + rm.rect[2] * rm.rect[3] : 10);
       addLabelNode({ el: d, prio, must: s.id === toId || s.id === fromId }, V(s.x, s.y, s.fi, s.up || (s.id && s.id.includes('LOBBY') ? 0.4 : 1.4)));
     });
     labelNodes.sort((a, b) => b.prio - a.prio);
     labelNodes.forEach((n) => { n.w = n.el.offsetWidth; n.h = n.el.offsetHeight; });
   }
+  // Screen areas covered by the map's own controls; name tags keep out of them. Re-read twice a second, not every frame.
+  let uiRects = [], uiRectsAt = -1e9;
+  function controlRects() {
+    const now = performance.now();
+    if (now - uiRectsAt < 500) return uiRects;
+    uiRectsAt = now;
+    const o = mapEl.getBoundingClientRect();
+    uiRects = [...mapEl.querySelectorAll('.rail, .topbar > *, .blockbar, .camera-controls, .legend, .outside-hint, .walkchip')]
+      .map((el) => ({ rail: el.classList.contains('rail'), b: el.getBoundingClientRect() })).filter((x) => x.b.width > 0)
+      .map(({ rail, b }) => ({ rail, l: b.left - o.left, r: b.right - o.left, t: b.top - o.top, b: b.bottom - o.top }));
+    return uiRects;
+  }
+  // Is a building standing between the camera and this point? (its own building does not count)
+  const solids = !CAMPUS_OD || !OD ? [] : OD.buildings.map((b) => ({ P: b.poly, top: (b.base || 0) + b.h + 1 }));
+  solids.forEach((s) => { const xs = s.P.map((p) => p[0]), ys = s.P.map((p) => p[1]); s.x0 = Math.min(...xs); s.x1 = Math.max(...xs); s.y0 = Math.min(...ys); s.y1 = Math.max(...ys); });
+  function behindBuilding(pos) {
+    const ax = camera.position.x + CX, ay = CY - camera.position.z, az = camera.position.y, dx = pos.x + CX - ax, dy = CY - pos.z - ay, dz = pos.y - az;
+    return solids.some(({ P, top, x0, x1, y0, y1 }) => {
+      if (Math.max(ax, ax + dx) < x0 || Math.min(ax, ax + dx) > x1 || Math.max(ay, ay + dy) < y0 || Math.min(ay, ay + dy) > y1) return false;
+      const cuts = []; let own = false;
+      for (let i = 0, j = P.length - 1; i < P.length; j = i++) {
+        const [px, py] = P[j], ex = P[i][0] - px, ey = P[i][1] - py;
+        if ((P[i][1] > ay + dy) !== (py > ay + dy) && ax + dx < (px - P[i][0]) * (ay + dy - P[i][1]) / (py - P[i][1]) + P[i][0]) own = !own;
+        const det = dx * ey - dy * ex; if (Math.abs(det) < 1e-9) continue;
+        const t = ((px - ax) * ey - (py - ay) * ex) / det, u = ((px - ax) * dy - (py - ay) * dx) / det;
+        if (t > 0 && t < 1 && u >= 0 && u <= 1) cuts.push(t);
+      }
+      return !own && cuts.some((t) => az + dz * t < top);
+    });
+  }
   function placeLabels() {
-    const w = mapEl.clientWidth, h = mapEl.clientHeight;
+    const w = mapEl.clientWidth, h = mapEl.clientHeight, ui = controlRects();
     const userX = liveUserMarker && youPos ? youPos.x - CX : null;
     const userZ = liveUserMarker && youPos ? -(youPos.y - CY) : null;
     let placedCount = 0;
@@ -1041,7 +1101,15 @@
       if (vis && userX !== null && Math.hypot(n.position.x - userX, n.position.z - userZ) < 8) vis = false;
       // a name tag must not show through a full-height wall and look like it belongs to that wall
       if (vis && !n.must && !state.all && !state.outside && window.RoomModels && window.RoomModels.hides(fidx(state.floor), camera.position, n.position)) vis = false;
-      const sx = (p.x + 1) / 2 * w, sy = (1 - p.y) / 2 * h;
+      if (vis && state.outside && solids.length && behindBuilding(n.position)) vis = false;
+      let sx = (p.x + 1) / 2 * w, sy = (1 - p.y) / 2 * h;
+      if (vis) {
+        for (const q of ui) {
+          if (sx - n.w / 2 >= q.r || sx + n.w / 2 <= q.l || sy - n.h / 2 >= q.b || sy + n.h / 2 <= q.t) continue;
+          if (n.must && q.rail) sx = q.l - n.w / 2 - 6;      // start and destination move beside the floor selector
+          else if (!n.must) { vis = false; break; }
+        }
+      }
       if (vis && (B.blocks || (OD && state.outside))) {
         const r = n.bounds;
         r.l = sx - n.w / 2 - 3; r.r = sx + n.w / 2 + 3;
@@ -1050,6 +1118,13 @@
           for (let j = 0; j < placedCount; j++) {
             const q = placedLabelBounds[j];
             if (r.l < q.r && r.r > q.l && r.t < q.b && r.b > q.t) { vis = false; break; }
+          }
+        }
+        if (vis && n.must && state.outside) {      // block tags always show, so a crowded one moves up instead of covering another
+          for (let tries = 0; tries < 5; tries++) {
+            const q = placedLabelBounds.slice(0, placedCount).find((o) => r.l < o.r && r.r > o.l && r.t < o.b && r.b > o.t);
+            if (!q) break;
+            const up = r.b - q.t + 1; sy -= up; r.t -= up; r.b -= up;
           }
         }
         if (vis) placedLabelBounds[placedCount++] = r;
@@ -1111,6 +1186,9 @@
     mapEl.classList.toggle('is-outside', !!(state.outside && B.blocks));
     $('floorcap').textContent = state.outside ? (BR.caption || 'SJEC Academic Block 3') : (fbn ? fbn.short + ' · ' : '') + (state.all ? 'All floors' : floorLabel(state.floor));
     buildBlockBar();
+    // short screens: the list scrolls, so bring the current floor into view
+    const current = rail.querySelector('.on');
+    if (current) rail.scrollTop = current.offsetTop - (rail.clientHeight - current.offsetHeight) / 2;
   }
 
   function refreshView(animate) {
@@ -1231,7 +1309,11 @@
       if (B.blocks && !indoorStart) {
         // Cross-building trips stay in a campus context so both buildings and the connecting walkway remain visible.
         const end = state.res.path[state.res.path.length - 1];
-        if (CAMPUS_OD && spansCampusRoute()) {
+        const bridged = state.res.path.some((n) => n.kind === 'bridge') && !state.res.path.some((n) => n.zone === 'walkway');
+        if (CAMPUS_OD && bridged) {   // indoors all the way, through the passage between two blocks: begin on the first floor of the trip
+          state.outside = false; state.all = false; state.floor = startNode.floor;
+          state.focusBlock = (startNode.ref && startNode.ref.block) || startNode.zone || null; state.focusPoint = [startNode.x, startNode.y];
+        } else if (CAMPUS_OD && spansCampusRoute()) {
           state.outside = true; state.all = false; state.focusBlock = null; state.focusPoint = null;
         } else if (spansCampusRoute()) {
           state.all = true;
@@ -1262,34 +1344,28 @@
   }
   const routeListeners = [];
 
-  // "You're at Boys Hostel. Where to?" + one tap per building / place
+  // "You're at Boys Hostel. Where to?" One short line; the second box and the map do the choosing.
   function showWhereTo() {
     const el = $('empty'); el.innerHTML = '';
     const h = document.createElement('div'); h.className = 'whereto-h';
-    h.innerHTML = '<b></b><span>Where do you want to go? Pick a place, type a room in the second box, or tap a building on the map.</span>';
+    h.innerHTML = '<b></b><span>Where do you want to go? Type a room in the second box, or tap a building on the map.</span>';
     h.firstChild.textContent = `You're at ${state.from.name.replace(/ entrance$/, '')}.`;
     el.appendChild(h);
-    const groups = [
-      ['Academic & admin blocks', (p) => p.landmark && p.block && blkOf(p.block) && blkOf(p.block).indoor],
-      ['Other buildings', (p) => p.landmark && p.block && !(blkOf(p.block) && blkOf(p.block).indoor)],
-      ['Outdoors', (p) => p.landmark && !p.block],
-    ];
-    const seenB = new Set();
-    groups.forEach(([title, f]) => {
-      const list = places.filter((p) => f(p) && p.id !== state.from.id && !p.id.includes('~') && !p.id.includes('@'))
-        .filter((p) => !p.block || !seenB.has(p.block) && seenB.add(p.block))
-        .sort((x, y) => x.name.localeCompare(y.name));
-      if (!list.length) return;
-      const t = document.createElement('div'); t.className = 'whereto-t'; t.textContent = title; el.appendChild(t);
-      const chips = document.createElement('div'); chips.className = 'dir-chips';
-      list.forEach((p) => {
-        const c = document.createElement('button'); c.type = 'button';
-        c.textContent = p.block ? (blkOf(p.block).indoor ? blkOf(p.block).name.replace(/ \((AB-[IV]+)\)$/, '') : blkOf(p.block).short) : p.name;
-        c.onclick = () => { toBox.set(p); compute(); };
-        chips.appendChild(c);
-      });
-      el.appendChild(chips);
-    });
+  }
+
+  // The floor badge of a step, in the words of its own block (AB-II's code "4" is its third floor).
+  function stepFloor(s) {
+    const at = s.at || {}, ref = at.ref || {};
+    const bk = blkOf((at.zone && at.zone !== 'walkway' && at.zone) || ref.block);
+    return (bk && bk.floorShort && bk.floorShort[s.floor]) || s.floor;
+  }
+  // Why there is no route: the two boxes match, the stairs/lift options rule it out, or the place is not linked to the paths.
+  function noRouteText() {
+    if (state.from.id === state.to.id) return 'You are already there.';
+    if (NG.route(g, state.from.id, state.to.id, {})) return `There is no route with "${$('noStairs').checked ? 'Avoid stairs' : 'Avoid lifts'}" on. Untick it and try again.`;
+    const alone = (p) => !NG.route(g, p.id, B.defaults && B.defaults.from !== p.id ? B.defaults.from : 'G-GROUND', {});
+    const p = alone(state.to) ? state.to : state.from, bk = blkOf(p.block);
+    return `${p.name} is not linked to the campus paths yet, so directions to it are not available. ${bk ? `Choose the ${bk.short} entrance instead and ask there.` : 'Choose a nearby building instead.'}`;
   }
 
   function renderSteps() {
@@ -1299,29 +1375,29 @@
     $('cancelRoute').hidden = !(state.from && state.to);
     if (state.from && state.to && !state.res) {
       $('empty').hidden = false;
-      $('empty').textContent = state.from.id === state.to.id ? 'You are already there.' : 'No route was found with these options. Try allowing stairs or lifts. If it still fails, this place has no mapped path within reach in OpenStreetMap.';
+      $('empty').textContent = noRouteText();
     } else if (!state.res && state.from && !state.to && B.blocks) {
       showWhereTo();
     } else if (!state.res) {
       $('empty').textContent = B.blocks ? 'Pick where you are and where you want to go, or tap a building on the map. Scanning a QR code at any building fills in the first box for you.' : "Pick where you are and where you want to go. Scanning a room's QR code fills in the first box for you.";
     }
     if (!state.res) return;
-    const walk = NG.totalWalk(state.res);
+    const walk = NG.levelWalk(state.res);   // metres walked along floors; the lift or stairs "cost" is not walking
     const P = state.res.path;
     let floorsMoved = 0, usedLift = null, usedStairs = null;
     for (let i = 1; i < P.length; i++) if (P[i].floor !== P[i - 1].floor) { floorsMoved++; if (P[i].kind === 'lift') usedLift = P[i].ref.name; else if (P[i].kind !== 'entry') usedStairs = P[i].ref.name; }
     const secs = walk / 1.2 + (usedLift ? 40 + floorsMoved * 4 : 0) + (usedStairs ? floorsMoved * 15 : 0);
     $('sumMetres').textContent = `${Math.round(walk)} m`;
-    const via = usedLift ? `via ${usedLift}` : usedStairs ? `via the ${usedStairs.toLowerCase()}` : 'same floor';
+    const via = usedLift ? `via ${usedLift}` : usedStairs ? `via the ${usedStairs}` : P.some((n) => n.kind === 'bridge') ? 'via the passage between the blocks' : 'same floor';
     const offMap = NG.unmappedWalk ? NG.unmappedWalk(state.res) : 0;
     const mapNote = B.outdoorScene
-      ? (offMap >= 1 ? ` · ${Math.round(offMap)} m of this route is not on the map (marked in the directions)` : ' · paths from OpenStreetMap; entrances not surveyed')
+      ? (offMap >= 1 ? ` · ${Math.round(offMap)} m of this route is not on the map` : ' · paths from OpenStreetMap; entrances not surveyed')
       : '';
-    $('sumMeta').textContent = `about ${Math.max(1, Math.round(secs / 60))} min · ${via}${mapNote}`;
+    $('sumMeta').textContent = `about ${Math.max(1, Math.round(secs / 60))} min · about ${stepsEst} steps · ${via}${mapNote}`;
     state.steps.forEach((s, i) => {
       const li = document.createElement('li');
       li.dataset.icon = s.icon; li.tabIndex = 0;
-      li.innerHTML = `<span class="ico">${icons[s.icon] || icons.walk}</span><span class="stxt"></span><span class="sfl">${s.floor}</span>`;
+      li.innerHTML = `<span class="ico">${icons[s.icon] || icons.walk}</span><span class="stxt"></span><span class="sfl">${stepFloor(s)}</span>`;
       li.querySelector('.stxt').textContent = s.text;
       const go = () => { state.activeStep = i; [...ol.children].forEach((c, k) => c.classList.toggle('active', k === i)); state.all = false; state.outside = false; state.floor = s.floor;
         if (B.blocks && s.at) { const z = (s.at.zone && s.at.zone !== 'walkway') ? s.at.zone : (s.at.ref && s.at.ref.block); state.focusBlock = z || null; state.focusPoint = [s.at.x, s.at.y];
@@ -1427,10 +1503,27 @@
     if (window.QRCode) new QRCode(q.querySelector('.code'), { text: qrUrl(p), width: 184, height: 184, correctLevel: QRCode.CorrectLevel.M });
     $('placeCard').hidden = false;
   }
+  function selectPlace(p) {
+    // A bridge waypoint sign (e.g. "To Kalam Auditorium (AB-II)") just names the real room on the far
+    // side; opening it should jump to and show that room itself, not a card for the sign.
+    const sign = p;
+    if (p.target) p = byId.get(p.target) || p;
+    if (sign.target && p !== sign && B.blocks) {
+      // Jump the view to the real room's own block & floor, so opening the sign actually shows that
+      // place — its own 3D model, same as when you browse to it directly — not just a text card.
+      state.focusBlock = p.block || state.focusBlock;
+      state.focusPoint = null; state.outside = false; state.all = false;
+      if (p.floor) state.floor = p.floor;
+      refreshView(true);
+    }
+    if (B.blocks && CAMPUS_OD) { showPlaceCard(p); return; }   // tap a room: choose "Go here" or "I'm here"
+    if (!state.from) fromBox.set(p); else toBox.set(p);
+    compute();
+  }
   const hideCard = () => { $('placeCard').hidden = true; cardPlace = null; };
   $('pcClose').onclick = hideCard;
-  $('pcTo').onclick = () => { if (cardPlace) { toBox.set(cardPlace); hideCard(); compute(); } };
-  $('pcFrom').onclick = () => { if (cardPlace) { state.autoStart = false; fromBox.set(cardPlace); hideCard(); compute(); } };
+  $('pcTo').onclick = () => { if (cardPlace) { toBox.set(cardPlace); hideCard(); compute(); showPanel(true); } };
+  $('pcFrom').onclick = () => { if (cardPlace) { state.autoStart = false; fromBox.set(cardPlace); hideCard(); compute(); showPanel(true); } };
   $('pcPrint').onclick = () => { if (!cardPlace) return; const id = cardPlace.id; hideCard(); $('sheet').hidden = false; renderQR(id); setTimeout(() => window.print(), 400); };
 
   // ---------- QR sheet ----------
@@ -1485,6 +1578,10 @@
   renderer.domElement.addEventListener('pointerdown', (e) => { downAt = [e.clientX, e.clientY]; });
   renderer.domElement.addEventListener('pointerup', (e) => {
     if (!downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 6) return;
+    panelAfterTap(tapMap(e));
+  });
+  // Opens the building or room under the tap; returns whether there was one.
+  function tapMap(e) {
     if (state.outside && CAMPUS_OD) {
       const r0 = renderer.domElement.getBoundingClientRect();
       mouse.set(((e.clientX - r0.left) / r0.width) * 2 - 1, -((e.clientY - r0.top) / r0.height) * 2 + 1);
@@ -1495,7 +1592,7 @@
         if (bk.indoor) { state.focusBlock = bk.id; state.focusPoint = null; state.outside = false; state.all = false; state.floor = 'G'; refreshView(true); }
         else { const ent = byId.get(`${bk.id}-ENT`); if (ent) showPlaceCard(ent, bk); }
       }
-      return;
+      return !!bk;
     }
     if (state.outside && OD) {
       const r0 = renderer.domElement.getBoundingClientRect();
@@ -1503,7 +1600,7 @@
       ray.setFromCamera(mouse, camera);
       const hit = ray.intersectObjects(shell.children.filter((o) => o.userData.host), false)[0];
       if (hit) { state.outside = false; state.all = false; refreshView(true); }
-      return;
+      return !!hit;
     }
     if (state.outside) {
       if (B.blocks) {
@@ -1515,7 +1612,7 @@
       }
       state.outside = false;
       if (!state.focusBlock) state.all = !!(state.res && new Set(state.res.path.map((n) => n.floor)).size > 1);
-      refreshView(true); return;
+      refreshView(true); return true;
     }
     const r = renderer.domElement.getBoundingClientRect();
     mouse.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
@@ -1528,26 +1625,40 @@
       while (owner && !owner.userData.placeId) owner = owner.parent;
       return !!owner;
     });
-    if (!hit) return;
+    if (!hit) return false;
     let owner = hit.object;
     while (owner && !owner.userData.placeId) owner = owner.parent;
     const p = owner && byId.get(owner.userData.placeId);
-    if (!p) return;
-    if (B.blocks && CAMPUS_OD) { showPlaceCard(p); return; }   // tap a room: choose "Go here" or "I'm here"
-    if (!state.from) fromBox.set(p); else toBox.set(p);
-    compute();
-  });
+    if (!p) return false;
+    selectPlace(p);
+    return true;
+  }
 
   // ---------- phone: directions panel slides in from the left ----------
   const panel = $('panel'), backdrop = $('backdrop');
-  const isPhone = () => matchMedia('(max-width: 760px)').matches;
+  const isPhone = () => matchMedia('(max-width: 900px), (max-height: 500px)').matches;   // same query as css/devices.css
+  const appEl = panel.closest('.app');
+  let closedByTap = false;   // phone: the drawer was closed by tapping the map, so the next tap on empty map reopens it
+  let openedByTap = -1e4;    // when a tap on the map last opened it
+  // Laptop and large tablet: the panel stands beside the map; hiding it gives the map the whole screen.
+  function showPanel(show) {
+    appEl.classList.toggle('panel-off', !show);
+    if (!isPhone()) $('drawerBtn').setAttribute('aria-expanded', show ? 'true' : 'false');
+  }
+  // Any tap on the map hides the panel. A tap on empty map brings it back; a tap on a building or room only opens that.
+  function panelAfterTap(opened) {
+    const tracking = window.BlockNav && window.BlockNav.tracking;
+    if (!isPhone()) { if (!appEl.classList.contains('panel-off')) showPanel(false); else if (!opened) showPanel(true); }
+    else if (closedByTap && !opened && !(tracking && tracking.state.on)) { openDrawer(true); openedByTap = performance.now(); }
+  }
   function openDrawer(open) {
+    closedByTap = false;
     panel.classList.toggle('open', open); backdrop.hidden = !open;
     $('drawerBtn').setAttribute('aria-expanded', open ? 'true' : 'false');
   }
-  $('drawerBtn').onclick = () => openDrawer(!panel.classList.contains('open'));
+  $('drawerBtn').onclick = () => { if (isPhone()) openDrawer(!panel.classList.contains('open')); else showPanel(true); };
   $('drawerClose').onclick = () => openDrawer(false);
-  backdrop.onclick = () => openDrawer(false);
+  backdrop.onclick = () => { if (performance.now() - openedByTap < 500) return; openDrawer(false); closedByTap = true; };   // the tap that opened it also clicks here
   $('steps').addEventListener('click', () => { if (isPhone()) setTimeout(() => openDrawer(false), 150); });
 
   // ---------- "you are here" marker for live tracking ----------
@@ -1814,6 +1925,7 @@
   // ---------- live position hook (for step tracking / AR later) ----------
   // window.BlockNav.setStart('6-T1') or .setPosition({floor:'6', x: 20, y: 11.6})
   window.BlockNav = {
+    walkSpeed: WALK_SPEED,
     graph: g, data: B, scene, places, byId, floorLabel,
     geoToLocal: (la, lo) => (B.geo ? geoToLocal(la, lo) : null),
     demoPlacement: () => { try { return !!localStorage.getItem(ANCHOR_KEY); } catch (e) { return false; } },
@@ -1863,10 +1975,17 @@
       refreshView(true);
       if (zoomIn) { camGoal.pos = camGoal.target.clone().add(new THREE.Vector3(0, 0.55, 1).normalize().multiplyScalar(mapEl.clientWidth < 600 ? 70 : 60)); }
     },
-    highlightStep(i) {
+    highlightStep(i, scroll = true) {
       const ol = $('steps'); state.activeStep = i;
       [...ol.children].forEach((c, k) => c.classList.toggle('active', k === i));
-      const li = ol.children[i]; if (li) li.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      // scroll only the directions panel: scrollIntoView would also scroll the whole page and shift the map up
+      const li = ol.children[i], box = li && li.closest('.panel');
+      if (li && box && scroll) {
+        const r = li.getBoundingClientRect(), b = box.getBoundingClientRect(), top = b.top + 72;   // 72: the bar that stays at the top
+        if (r.top < top) box.scrollBy({ top: r.top - top, behavior: 'smooth' });
+        else if (r.bottom > b.bottom) box.scrollBy({ top: r.bottom - b.bottom, behavior: 'smooth' });
+      }
+      if (document.scrollingElement && document.scrollingElement.scrollTop) document.scrollingElement.scrollTop = 0;
     },
   };
 
@@ -2099,6 +2218,8 @@
         const t = curve.getTangentAt(u, routeTangent);
         a.position.copy(p);
         if (t) a.lookAt(routeLookTarget.copy(p).add(t));
+        // outdoors the arrows ride on the ground (the route itself is painted on it), so buildings and trees can hide them
+        if (state.outside && CAMPUS_OD && OUT && OUT.groundZ && a.userData.directional) a.position.y = OUT.groundZ(p.x + CX, CY - p.z) + 0.6;
       });
     }
     // GPS blue dot: outside view and ground floor, near the campus

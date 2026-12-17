@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {
+import { DEFAULT_MODEL,
   LANGUAGES, LANGUAGE_CODES, LIMITS, buildGeminiBody, buildSystemInstruction, createRateLimiter, createSseParser,
   OFF_SCOPE_REPLY, SECTION_LABELS, extractText, hasRecords, isSafeModelName, validateRequest,
 } from '../supabase/functions/_shared/companion-rules.js';

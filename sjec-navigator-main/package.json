@@ -6,6 +6,7 @@
   "description": "SJEC indoor and outdoor campus navigation",
   "scripts": {
     "dev": "vite --host 127.0.0.1",
+    "dev:phone": "vite --mode phone",
     "build": "vite build",
     "build:outdoor-refine": "node tools/refine_sjec_outdoor.js",
     "build:campus-data": "node tools/build_sjec_campus.js",
@@ -16,6 +17,7 @@
     "test": "node --test"
   },
   "devDependencies": {
+    "@vitejs/plugin-basic-ssl": "^2.3.0",
     "vite": "^8.4.1"
   },
   "engines": {

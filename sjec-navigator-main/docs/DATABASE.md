@@ -27,7 +27,7 @@ Try the queries in `supabase/queries/demo_queries.sql`.
 | Group | Tables | What they hold |
 |---|---|---|
 | People | `departments`, `designations`, `offices`, `staff`, `staff_departments` | 300 people, 17 departments, 88 designations, 15 offices (copied from sjec.ac.in, 6 Dec 2026) |
-| Places | `buildings`, `floors`, `place_types`, `places`, `connectors` | 25 buildings, 43 floors, 276 rooms/places, 12 stairs and lifts from the campus map |
+| Places | `buildings`, `floors`, `place_types`, `places`, `connectors` | 26 buildings, 44 floors, 288 rooms/places, 12 stairs and lifts from the campus map |
 | Finding people | `department_places`, `office_places`, `staff_places` | Where a person can be found, and how we know |
 | Food | `food_outlets`, `menu_sections`, `menu_items`, `orders`, `order_items`, `checkout_settings` | Menus and payments (from the first migration) |
 | Hub | `fests`, `fest_highlights`, `fest_links`, `events`, `videos`, `notices`, `external_links` | Events, TIARA archive, videos, notices, each with a source link |

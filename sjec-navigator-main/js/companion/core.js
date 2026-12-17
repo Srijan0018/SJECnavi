@@ -125,7 +125,11 @@ export function createSession({ endpoint, headers = {}, mode = 'chat', getContex
 
       this.abort();
       controller = new AbortController();
-      const signal = controller.signal;
+      const { signal } = controller, own = controller;
+      // Give up when nothing arrives for a while, so "Thinking…" can never hang.
+      let timedOut = false, timer;
+      const arm = () => { clearTimeout(timer); timer = setTimeout(() => { timedOut = true; own.abort(); }, silenceMs); };
+      arm();
       let response;
       try {
         response = await fetchImpl(endpoint, {
@@ -135,10 +139,13 @@ export function createSession({ endpoint, headers = {}, mode = 'chat', getContex
           signal,
         });
       } catch (error) {
+        clearTimeout(timer);
+        if (timedOut) { const local = answerOffline('upstream'); if (local) return local; throw fail('upstream'); }
         if (!(error && error.name === 'AbortError')) { const local = answerOffline('network'); if (local) return local; }
         throw fail(error && error.name === 'AbortError' ? 'aborted' : 'network');
       }
       if (!response.ok) {
+        clearTimeout(timer);
         let code = STATUS_TO_CODE[response.status] || 'upstream';
         try { const body = await response.json(); if (body && typeof body.error === 'string') code = ({ busy: 'busy', rate_limited: 'rate_limited', not_configured: 'not_configured', too_long: 'too_long' })[body.error] || code; } catch { /* keep status code */ }
         if (OFFLINE_CODES.has(code)) { const local = answerOffline(code); if (local) return local; }
@@ -159,12 +166,15 @@ export function createSession({ endpoint, headers = {}, mode = 'chat', getContex
         for (;;) {
           const { done, value } = await reader.read();
           if (done) break;
+          arm();
           parser.feed(decoder.decode(value, { stream: true }));
         }
         parser.flush();
       } catch (error) {
+        if (timedOut) { const local = answerOffline('upstream'); if (local) return local; throw fail('upstream'); }
         throw fail(error && error.name === 'AbortError' ? 'aborted' : 'network');
-      }
+      } finally { clearTimeout(timer); }
+      if (!answer.trim() && streamError !== 'blocked') { const local = answerOffline('upstream'); if (local) return local; }
       if (!answer.trim()) throw fail(streamError === 'blocked' ? 'blocked' : 'upstream');
 
       const parsed = parseReply(answer);

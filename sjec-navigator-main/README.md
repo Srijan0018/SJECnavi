@@ -49,11 +49,56 @@ QR codes
 - Scanning one opens the site with that place as the start and lists every building and place to pick as the
   destination. Links are readable: `?from=boys-hostel`, `?from=josarena-amphitheatre`, `?from=main-gate`.
 
-AR view
-- While walking a route, tap "AR view": the phone camera opens with arrows drawn on the floor along the next
-  ~35 m, a big arrow at the next turn and a red pin at the destination. It uses the step counter (and GPS
-  outdoors) for position and the compass for direction. Indoors the compass can drift: drag left/right to line
-  the arrows up with the corridor. Needs the https site, camera permission and a phone with a compass.
+AR view (`js/ar.js`)
+- While walking a route (pick a destination, tap Start Navigation), tap **Live View** (in the walking card on a
+  phone, or in the directions panel). The screen splits: the back camera fills the top quarter with arrows on the
+  floor and the current step (turn icon, "In 12 m", what to do, then the step after it), and the campus map with
+  your position fills the rest. ✕ closes it; it also closes when you cancel navigation.
+- The route line moves only with your real steps (motion sensor) and GPS outdoors, and stops when you stop.
+  A laptop has no motion sensor, so test walking on a phone.
+- **How steps are counted** (`js/step-counter.js`, tested in `tests/step-counter.test.js`): the size of a step bump
+  depends on how the phone is carried (about 0.3 m/s² reading in the hand, 4 m/s² in a pocket), so the threshold adapts
+  to the person's own steps instead of using one fixed value. A bump only counts once five steps in a row form a steady
+  rhythm (0.3 to 1.0 s apart, similar size); those first five are counted at that moment, so none are lost, and
+  fidgeting or waving the phone adds (almost) no steps. The step length you set (− / +) is for a normal pace and
+  scales with walking speed (80 % to 125 %). Checked with simulated accelerometer data, not yet with real walkers.
+- **Distances and step estimates**: the route summary shows the metres walked along floors, the same figure the walking
+  card counts ("of 110 m"); a lift or staircase adds no walking metres. "about N steps" is that walk at your step
+  length, plus about 21 steps for each floor of stairs. All time estimates use one pace, 1.2 m/s (`WALK_SPEED`).
+- Live View guidance: blue arrows on the floor and a big arrow at the next turn (the same blue as the route line);
+  when the phone points away from the path, a round dial says "Turn left / right / around". The card shows the
+  next step, a progress bar and the distance and time left, and turns green on arrival. With no camera or compass
+  (a laptop) it shows a preview that faces along the route.
+- ⤢ in Live View opens full-screen AR: arrows on the floor along the next ~35 m, a big arrow at the next turn and
+  a red pin near the destination. "Back to Live View" returns. The badge at the top says which mode is running:
+  - **AR · tracked** (WebXR, Chrome on Android phones with ARCore / Google Play Services for AR): the phone tracks
+    its own movement through the camera, so the arrows stay pinned to the real floor as you walk. The route is
+    anchored once at your map position and compass direction; drag left/right to fine-tune, or face along the
+    path and tap **Re-centre** to anchor again (do this if your map position was off when you started).
+  - **AR · compass** (all other phones, e.g. iPhone): camera video with the arrows placed from the step counter
+    (and GPS outdoors) and the compass. Indoors the compass can drift: drag left/right to line them up.
+- Phones only allow the camera, compass and WebXR on **https** pages. Test on a phone with either:
+  - the published GitHub Pages site (`npm run build`, then push `docs/`), or
+  - `npm run dev:phone` on a laptop on the same Wi-Fi: it prints a `Network: https://<laptop-ip>:5173/` link.
+    Open it on the phone and accept the certificate warning once (it is a self-signed development certificate).
+    If the phone cannot connect, allow Node.js through the Windows firewall for private networks.
+
+Phones, tablets and other devices
+- `css/devices.css` is loaded last and holds everything device-specific. Phones (both ways up) and portrait tablets get the
+  compact layout: a full-screen map with the directions in a drawer. Laptops and landscape tablets keep the side panel.
+  The media query for this is also used in `js/app.js` (`isPhone`) and `js/bootstrap.js`; keep the three the same (tested).
+- Touch screens get controls about 44 px tall and 16 px text boxes (smaller ones make iPhones zoom the page).
+- "Add to Home screen" uses `data/app/manifest.webmanifest` and the icons beside it. There is no offline mode.
+
+Directions panel layout (`css/panel.css`)
+- Tap the map to hide the side panel. Tap an empty part of the map, or the Directions button, to bring it back. Picking a destination also brings it back (`showPanel` in `js/app.js`).
+- Every row uses the same left and right edges and the 8 / 16 px spacing set at the top of that file. Change the spacing there, not per button.
+
+Keeping the 3D map free of overlaps (`js/outdoor.js`, "what lies where")
+- Roads are drawn only where no building or Student Square stands, and the ground under them is let down so it cannot poke through.
+- `MISPLACED` lists mapped paving that lies in the wrong spot and is not drawn. Trees keep clear of walls, roads and courts.
+- The gate arch, its cabin and the brick walk's north end are placed by eye from the map; check them on site.
+- Name tags sit on their own roof, hide when a building is in front, and never cover each other (`placeLabels` in `js/app.js`).
 
 Files
 - `data/block3.js`        Academic Block III floors (edit this for room names)
@@ -61,7 +106,7 @@ Files
 - `data/sjec_campus.js`   the navigation map for the whole campus (generated by `tools/build_sjec_campus.js`)
 - `tools/sjec_plans.json` AB-I, AB-II and Admin floors in campus metres (rooms, corridors, stairs, lifts)
 - `tools/plans/`          scripts that traced those floors from the PDF drawings (`config.py` holds the hand-drawn corridors)
-- `js/outdoor.js`         draws the campus; `js/app.js` map + UI; `js/graph.js` routing; `js/tracking.js` steps
+- `js/outdoor.js`         draws the campus; `js/app.js` map + UI; `js/graph.js` routing; `js/tracking.js` steps; `js/step-counter.js` footstep detection
 - `js/portal.js`          campus services home and feature screens
 - `data/food-menu.js`     user-provided estimated canteen and Lassi Corner menu
 - `assets/food/photos/`   locally bundled Wikimedia Commons food photographs
@@ -117,7 +162,8 @@ Indoor interior rollout (provisional)
   remain future work.
 
 Rebuild after changing data:  `python tools/build_sjec_outdoor.py`  then  `npm run build:campus-data`
-(the first needs `pip install shapely`).
+(the first needs `pip install shapely`), followed by `node tools/place_parking_area.js` and
+`node tools/place_amphi_path.js` to reapply the campus-specific parking and amphitheatre routes.
 To re-trace the plans: put the Admin/AB-I plans PDF as `tools/plans/admin_ab1_plans.pdf` and the AB-II one as `tools/plans/ab2_plans.pdf`, then `cd tools/plans && python build_blocks.py`
 (needs `pdftotext`/`pdftoppm`, `pip install opencv-python shapely`) (it rewrites `tools/sjec_plans.json`).
 
@@ -127,7 +173,7 @@ To re-trace the plans: put the Admin/AB-I plans PDF as `tools/plans/admin_ab1_pl
 - Traced from Esri World Imagery (georeferenced, about 0.5 m per pixel; `tools/sjec/traced_esri.json` keeps the
   pixel and lon/lat coordinates): the canteen building near the highway (the Punjab National Bank branch's
   official location falls inside it, so the bank and the stationery shop are now places inside that building,
-  not separate blocks), car parks (by the canteen, the north car park, the maintenance depot yard, the AB-I
+  not separate blocks), car parks (by the canteen, the north car park and the AB-I
   forecourt), the AB-II / AB-IV and AB-II / AB-III link blocks, the lab sheds east of AB-IV, the shed by the
   canteen car park, the sports ground outline, the AB-I basketball court and the Josarena amphitheatre
   (stage just north-east of the chapel, seats facing east).
@@ -214,7 +260,7 @@ phone browser ──question + campus context──▶ companion-chat (Supabase 
    supabase secrets set GEMINI_API_KEY=<your key> ALLOWED_ORIGINS=https://<your-site-origin>
    supabase functions deploy companion-chat
    ```
-   `ALLOWED_ORIGINS` is the same list the payment functions already use. Optional: `supabase secrets set GEMINI_MODEL=<model id>`. The default is the alias `gemini-flash-latest`; if Google rejects it for your key, set a model id from the AI Studio model list.
+   `ALLOWED_ORIGINS` is the same list the payment functions already use. Optional: `supabase secrets set GEMINI_MODEL=<model id>`. The default is `gemini-3.5-flash-lite`; if a model is busy or not offered to your key, the function tries the next one in `FALLBACK_MODELS` (`companion-rules.js`). The function log names every model that failed and its status code.
 3. Rebuild the site (`npm run build`). The browser finds the function at `<VITE_SUPABASE_URL>/functions/v1/companion-chat`. Set `VITE_COMPANION_ENDPOINT` only to point somewhere else.
 
 ### Work on it locally without a key
@@ -228,7 +274,7 @@ Then put `VITE_COMPANION_ENDPOINT=http://127.0.0.1:8787/chat` in `.env.local`.
 ### How it is built
 
 - `supabase/functions/_shared/companion-rules.js` and `companion-handler.js`: request checks, the system prompt (built on the server so the browser cannot change the rules), Gemini streaming, error codes, rate limit. Plain JS shared by Deno, Node and the browser.
-- `js/companion/core.js` (chat session and streaming), `knowledge.js` (picks only the facts a question needs: map places, food menu, campus hub, staff snapshot), `voice.js` (speech in and out), `strings.js` (all UI text in 3 languages), `ui.js` and `css/companion.css` (the screen).
+- `js/companion/core.js` (chat session and streaming), `brain.js`, `kb.js`, `retriever.js` (pick only the records a question needs: map places, food menu, campus hub, staff snapshot), `voice.js` (speech in and out), `strings.js` (all UI text in 3 languages), `ui.js` and `css/companion.css` (the screen).
 - Answers only use the supplied campus context. Food prices are labelled as estimates and DEMO hub items as samples. "Show on map" buttons only appear for place ids that exist on the map.
 - Tests: `tests/companion.test.js` (run `node --test`).
 
