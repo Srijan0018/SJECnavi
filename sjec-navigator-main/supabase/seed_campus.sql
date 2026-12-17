@@ -830,6 +830,7 @@ insert into public.buildings (id, name, short_name, category, is_indoor) values
   ('SCHOLARSA', 'Faculty & Staff Residence A', 'Staff Residence A', 'hostel', false),
   ('SCHOLARSB', 'Faculty & Staff Residence B', 'Staff Residence B', 'hostel', false),
   ('SUBSTATION', 'North Campus Electrical Substation & Backup Power', 'Substation', 'administrative', false),
+  ('DEPOT', 'North Campus Maintenance Depot', 'Maintenance Depot', 'utility', false),
   ('HOTEL', 'Hotel', 'Hotel', 'amenity', false),
   ('CANARA', 'Canara Bank & ATM', 'Canara Bank & ATM', 'amenity', false),
   ('SHEDCANTEEN', 'Shed by the canteen car park', 'Shed', 'utility', false),
@@ -876,6 +877,7 @@ insert into public.floors (id, building_id, code, name, level_no) values
   ('SCHOLARSA-G', 'SCHOLARSA', 'G', 'Ground Floor', 0),
   ('SCHOLARSB-G', 'SCHOLARSB', 'G', 'Ground Floor', 0),
   ('SUBSTATION-G', 'SUBSTATION', 'G', 'Ground Floor', 0),
+  ('DEPOT-G', 'DEPOT', 'G', 'Ground Floor', 0),
   ('HOTEL-G', 'HOTEL', 'G', 'Ground Floor', 0),
   ('CANARA-G', 'CANARA', 'G', 'Ground Floor', 0),
   ('SHEDCANTEEN-G', 'SHEDCANTEEN', 'G', 'Ground Floor', 0),
@@ -976,7 +978,8 @@ insert into public.places (id, building_id, floor_id, name, type_code, is_landma
   ('PARKINGPAVILION-ENT', 'PARKINGPAVILION', 'PARKINGPAVILION-G', 'Parking Pavilion entrance', 'lobby', true, false, 0.61, 98.4, 3, 3),
   ('SCHOLARSA-ENT', 'SCHOLARSA', 'SCHOLARSA-G', 'Staff Residence A entrance', 'lobby', true, false, -43.03, 120.45, 3, 3),
   ('SCHOLARSB-ENT', 'SCHOLARSB', 'SCHOLARSB-G', 'Staff Residence B entrance', 'lobby', true, false, -72.99, 102.03, 3, 3),
-  ('SUBSTATION-ENT', 'SUBSTATION', 'SUBSTATION-G', 'Substation entrance', 'lobby', true, false, 60.6, 197.95, 3, 3),
+  ('SUBSTATION-ENT', 'SUBSTATION', 'SUBSTATION-G', 'Substation entrance', 'lobby', true, false, -3.31, 268.31, 3, 3),
+  ('DEPOT-ENT', 'DEPOT', 'DEPOT-G', 'Maintenance Depot entrance', 'lobby', true, false, -3.42, 368.54, 3, 3),
   ('HOTEL-ENT', 'HOTEL', 'HOTEL-G', 'Hotel entrance', 'lobby', true, false, -215.06, 158.72, 3, 3),
   ('CANARA-ENT', 'CANARA', 'CANARA-G', 'Canara Bank & ATM entrance', 'lobby', true, false, -206.14, 177.67, 3, 3),
   ('SHEDCANTEEN-ENT', 'SHEDCANTEEN', 'SHEDCANTEEN-G', 'Shed by the canteen car park entrance', 'lobby', true, false, -208.41, 93.75, 3, 3),
@@ -987,9 +990,9 @@ insert into public.places (id, building_id, floor_id, name, type_code, is_landma
   ('G-BASKETBALL', 'CAMPUS', 'CAMPUS-G', 'Basketball Court', 'outdoor', true, false, -37.39, 24.36, 4, 4),
   ('G-VOLLEYBALL', 'CAMPUS', 'CAMPUS-G', 'Volleyball Court', 'outdoor', true, false, 95.8, 8.12, 4, 4),
   ('G-SQUARE', 'CAMPUS', 'CAMPUS-G', 'Student Square', 'outdoor', true, false, -37.75, 68.25, 4, 4),
-  ('G-JOSARENA', 'CAMPUS', 'CAMPUS-G', 'Josarena Amphitheatre', 'outdoor', true, false, -11.37, 133.13, 4, 4),
+  ('G-JOSARENA', 'CAMPUS', 'CAMPUS-G', 'Josarena Amphitheatre', 'outdoor', true, false, 11.28, 124.54, 4, 4),
   ('G-STATUE', 'CAMPUS', 'CAMPUS-G', 'St Joseph Statue (roundabout)', 'outdoor', true, false, -76.92, 22.55, 4, 4),
-  ('G-STUDENT-PARKING', 'CAMPUS', 'CAMPUS-G', 'Parking', 'outdoor', true, false, 63, 255.5, 4, 4),
+  ('G-STUDENT-PARKING', 'CAMPUS', 'CAMPUS-G', 'Parking', 'outdoor', true, false, -4.6, 216.2, 4, 4),
   ('1-NW', 'AB3', 'AB3-1', 'Maths HOD', 'office', false, true, 30.16, 28.56, 10.07, 10.29),
   ('1-NE', 'AB3', 'AB3-1', 'Maths Staff Room', 'office', false, true, 33.21, 28.56, 10.07, 10.29),
   ('1-W1', 'AB3', 'AB3-1', '3106', 'classroom', false, true, 11.1, 13.12, 10.29, 10.29),
@@ -1248,11 +1251,11 @@ insert into public.office_places (office_id, place_id, label, basis, note) value
   ('accounts', 'ADMIN-ENT', 'Administrative Block', 'campus_map', 'The room inside the block is not published. Ask at reception.'),
   ('administration', 'ADMIN-ENT', 'Administrative Block', 'campus_map', 'The room inside the block is not published. Ask at reception.'),
   ('admissions', 'ADMIN-ENT', 'Administrative Block', 'campus_map', 'The room inside the block is not published. Ask at reception.'),
-  ('director-s-office', 'ADMIN-1-07', 'Director''s room (1st floor, Administrative Block)', 'building_plan', ''),
+  ('director-s-office', 'ADMIN-1-07', 'Director''s room (Upper ground floor, Administrative Block)', 'building_plan', ''),
   ('examination-coe', 'ADMIN-ENT', 'Administrative Block', 'campus_map', 'The room inside the block is not published. Ask at reception.'),
   ('hr', 'ADMIN-ENT', 'Administrative Block', 'campus_map', 'The room inside the block is not published. Ask at reception.'),
   ('placement', 'ADMIN-ENT', 'Administrative Block', 'campus_map', 'The room inside the block is not published. Ask at reception.'),
-  ('principal-s-office', 'ADMIN-1-10', 'Principal''s room (1st floor, Administrative Block)', 'building_plan', '')
+  ('principal-s-office', 'ADMIN-1-10', 'Principal''s room (Upper ground floor, Administrative Block)', 'building_plan', '')
 on conflict (office_id, place_id) do update set label = excluded.label, basis = excluded.basis, note = excluded.note;
 
 insert into public.fests (id, name, edition_year, theme, date_label, venue) values

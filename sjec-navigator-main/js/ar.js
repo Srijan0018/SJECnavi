@@ -357,7 +357,7 @@
       if (pk !== progKey) {
         progKey = pk;
         $('arLiveBar').style.width = `${Math.round(done / total * 100)}%`;
-        $('arLiveLeft').textContent = v && v.arrived ? `${Math.round(total)} m walked` : `${Math.round(left)} m · ${Math.max(1, Math.round(left / 1.25 / 60))} min`;
+        $('arLiveLeft').textContent = v && v.arrived ? `${Math.round(total)} m walked` : `${Math.round(left)} m · ${Math.max(1, Math.round(left / (NAV.walkSpeed || 1.2) / 60))} min`;
         $('arLive').classList.toggle('done', !!(v && v.arrived));
       }
     }

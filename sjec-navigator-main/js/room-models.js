@@ -420,6 +420,21 @@
         s.fan(u, D / 2);
       }
     },
+    // Generic library (not photographed): book shelves across the back, reading tables in front.
+    library(k, W, D, du, room) {
+      const s = front(k, W, D, du, room.name.toUpperCase(), du < W / 2 ? 1 : -1);
+      const books = ['blue', 'drum', 'teal', 'gold', 'walnutLight'], rows = Math.max(1, Math.floor((D * 0.5 - 1) / 2)), n = Math.max(1, Math.floor((W - 2) / 3.2));
+      for (let r = 0; r < rows; r++) for (let i = 0; i < n; i++) {
+        const u = 1 + (W - 2) * (i + 0.5) / n, v = D - 0.9 - r * 2;
+        k.box('wood', u, v, 0, 2.4, 0.5, 1.5);
+        [0.15, 0.6, 1.05].forEach((z, j) => { for (let b = 0; b < 5; b++) k.box(books[(b + i + j + r) % books.length], u - 0.92 + b * 0.46, v - 0.27, z, 0.4, 0.06, 0.32); });
+      }
+      const tn = Math.max(1, Math.floor((W - 2) / 3.6)), depth = D * 0.5 - 1.6, tr = Math.max(1, Math.floor(depth / 2.6));
+      for (let r = 0; r < tr; r++) for (let i = 0; i < tn; i++) {
+        const u = 1 + (W - 2) * (i + 0.5) / tn, v = 2.2 + r * 2.6; s.table(u, v, 1.9, 0.9, 'wood');
+        [-0.5, 0.5].forEach((o) => { s.chair(u + o, v - 0.75, 'seat', -1); s.chair(u + o, v + 0.75, 'seat', 1); });
+      }
+    },
     // The two entrance lifts: steel doors, red-brown frames, pale glass panels. Photo shows "LIFT - B" on the right.
     lifts(k, W) {
       k.box('panel', W / 2, 0.5, 0, W, 1, 2.75);
@@ -499,6 +514,17 @@
       east: { frame: { x: x + w, y, ux: 0, uy: 1 }, W: d, D: w, doorU: dy - y },
     }[side];
   }
+  // A model for rooms that name none (AB-I, AB-II, Admin). Generic furniture by type; small rooms stay plain.
+  function lookFor(room) {
+    if (!room.block || !Array.isArray(room.door) || Math.min(room.rect[2], room.rect[3]) < 3.2) return null;
+    const { type, name } = room;
+    if (type === 'classroom') return 'classroom';
+    if (type === 'lab') return /comput|cad|caed/i.test(name) ? 'computers' : 'labTables';
+    if (type === 'staff') return 'cabins';
+    if (type === 'office') return /staff|faculty/i.test(name) ? 'cabins' : 'office';
+    if (type === 'hall') return /meeting|board|conference/i.test(name) ? 'meeting' : 'hall';
+    return type === 'library' ? 'library' : null;
+  }
   const has = (room) => !!(room && room.look && MODELS[room.look]);
   function drawRoom(room, ctx) {
     const { frame, W, D, doorU } = frameOf(room);
@@ -520,5 +546,5 @@
     const THREE = window.THREE, dir = new THREE.Vector3().subVectors(point, eye), far = dir.length(), ray = new THREE.Ray(eye, dir.normalize());
     return walls.some((w) => { if (w.fi !== fi) return false; const hit = ray.intersectBox(w.box, new THREE.Vector3()); return !!hit && hit.distanceTo(eye) < far - 0.3; });
   }
-  window.RoomModels = { hides, has, drawRoom, drawFinish, frameOf, names: Object.keys(MODELS) };
+  window.RoomModels = { hides, has, lookFor, drawRoom, drawFinish, frameOf, names: Object.keys(MODELS) };
 })();

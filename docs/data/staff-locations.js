@@ -60,14 +60,14 @@ export const departmentSpots = {
 
 // Non-teaching staff: the first rule whose pattern matches the designation wins.
 export const officeSpots = [
-  { match: /principal'?s office/i, spots: [spot('ADMIN-1-10', "Principal's room (1st floor, Administrative Block)")] },
-  { match: /director'?s office/i, spots: [spot('ADMIN-1-07', "Director's room (1st floor, Administrative Block)")] },
+  { match: /principal'?s office/i, spots: [spot('ADMIN-1-10', "Principal's room (Upper ground floor, Administrative Block)")] },
+  { match: /director'?s office/i, spots: [spot('ADMIN-1-07', "Director's room (Upper ground floor, Administrative Block)")] },
   { match: /(account|admission|administration|administrative|\bhr\b|human resource|examination|\bcoe\b|placement|secretary|registrar|\boffice\b|clerk)/i, spots: [spot('ADMIN-ENT', 'Administrative Block', 'Campus map', 'The room inside the block is not published. Ask at reception.')] },
 ];
 
 // Leaders whose designation names the office they sit in.
 export const roleSpots = [
-  { match: /^principal\b/i, spots: [spot('ADMIN-1-10', "Principal's room (1st floor, Administrative Block)")] },
+  { match: /^principal\b/i, spots: [spot('ADMIN-1-10', "Principal's room (Upper ground floor, Administrative Block)")] },
 ];
 
 export const personSpots = {};

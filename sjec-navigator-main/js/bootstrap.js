@@ -1,4 +1,8 @@
 const base = import.meta.env.BASE_URL;
+// "Add to Home screen". Linked from here because the build renames files it finds in index.html, which would break the icon paths.
+document.head.append(Object.assign(document.createElement('link'), { rel: 'manifest', href: `${base}data/app/manifest.webmanifest` }));
+// A scanned QR code or a shared route link (?from=... / ?to=...) goes straight to the map. Read now: the app tidies the address later.
+const arrivedByLink = /[?&](?:from|to)=/.test(location.search) || /^#(?:from|to)-/.test(location.hash);
 const loadedScripts = new Map();
 const classicScripts = [
   'vendor/three.min.js',
@@ -7,14 +11,15 @@ const classicScripts = [
   'data/sjec_outdoor.js?v=39',
   'data/sjec_voice.js?v=35',
   'data/sjec_campus.js?v=48',
-  'js/graph.js?v=42',
-  'js/outdoor.js?v=48',
+  'js/graph.js?v=44',
+  'js/outdoor.js?v=53',
   'js/interior-floor.js?v=2',
-  'js/room-models.js?v=5',
-  'js/app.js?v=76',
+  'js/room-models.js?v=6',
+  'js/step-counter.js?v=1',
+  'js/app.js?v=81',
   'js/gps-engine.js?v=1',
-  'js/tracking.js?v=41',
-  'js/ar.js?v=48',
+  'js/tracking.js?v=44',
+  'js/ar.js?v=49',
   'js/voice.js?v=35',
 ];
 
@@ -102,6 +107,7 @@ function ensurePreview() {
 ensurePreview()
   .then(() => {
     previewStatus.textContent = '';
+    if (arrivedByLink && !mapOpen && !loading) document.getElementById('openCampusMap').click();
   })
   .catch((error) => {
     console.error('Unable to load the campus map preview:', error);
@@ -155,7 +161,7 @@ document.getElementById('openCampusMap').addEventListener('click', async (event)
     document.getElementById('homeBtn').click();
     if (previewRoute.from) window.BlockNav.setStart(previewRoute.from);
     if (previewRoute.to) window.BlockNav.setDestination(previewRoute.to);
-    if (matchMedia('(max-width: 760px)').matches) document.getElementById('drawerBtn').click();
+    if (matchMedia('(max-width: 900px), (max-height: 500px)').matches) document.getElementById('drawerBtn').click();
     mapOpen = true;
     try { history.pushState({ sj: 'map' }, ''); } catch { /* ignore */ }
     window.dispatchEvent(new CustomEvent('sj:map-opened'));

@@ -3,8 +3,9 @@
  *
  * How it works
  *  1. The phone's accelerometer gives ~60 readings a second.
- *  2. Every step makes a bump in the total acceleration. We detect each bump = 1 step.
- *  3. Each step moves the red "you" arrow ~0.7 m forward ALONG THE ROUTE, so it
+ *  2. Every step makes a bump in the total acceleration. js/step-counter.js finds the bumps that
+ *     form a steady walking rhythm and counts each one as a step.
+ *  3. Each step moves the red "you" arrow ~0.7 m (longer when you walk faster) forward ALONG THE ROUTE, so it
  *     always stays in the corridors and the directions tick off as you walk.
  *  4. At a lift or staircase the arrow waits; steps on the stairs don't count.
  *     Tap "I'm on floor X" (or scan that floor's QR code) to carry on.
@@ -23,7 +24,6 @@
     set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* private mode */ } },
   };
   let stride = store.get('nav.stride', 0.7);            // metres per step
-  const SENS = { low: 1.3, normal: 0.75, high: 0.45 };    // bump size (m/s²) that counts as a step
   let sens = store.get('nav.sens', 'normal');
 
   // ---------- route geometry ----------
@@ -88,7 +88,7 @@
     route = buildRoute(r.res, r.steps);
     T.d = 0; T.stage = 0; T.steps = 0; T.holding = null; T.arrived = false; T.gps = false;
     if (typeof G !== 'undefined') { G.match = null; G.offCount = 0; }
-    $('walkBtn').hidden = !route;
+    $('walkBtn').hidden = !route || T.on;   // already walking: nothing to start
     if (T.on && !route) stop();
     if (!T.on) NAV.showYou(null);
     if (T.on) update(true);
@@ -200,16 +200,17 @@
     try { const c = $('wkCount'); c.classList.remove('tick'); void c.offsetWidth; c.classList.add('tick'); } catch (e) { /* ignore */ }
     if (T.external) { render(); return; }
     const dir = stepDirection();
+    const len = stepLen();
     if (dir === -1) {
       T.arrived = false; T.holding = null;
-      T.d = Math.max(stageStart(), T.d - n * stride);
+      T.d = Math.max(stageStart(), T.d - n * len);
       update(false, true); return;
     }
     if (dir === 0 || T.arrived || T.holding) { render(); return; }
-    T.d = T.d + n * stride;
+    T.d = T.d + n * len;
     if (gpsT && G.active) {
       const h = gpsH.value(Date.now());
-      if (h) gpsT.addStep(n * stride, h.deg, Date.now());
+      if (h) gpsT.addStep(n * len, h.deg, Date.now());
     }
     update(false);
   }
@@ -257,7 +258,7 @@
     if (!T.on || !route) return;
     const steps = NAV.getRoute().steps;
     const cur = currentStepIndex();
-    NAV.highlightStep(cur);
+    NAV.highlightStep(cur, !T.arrived);
     let head = '', main = '', shown = cur;   // shown: index of the step the instruction is about
     if (T.arrived) {
       head = 'Arrived'; shown = steps.length - 1; main = steps[shown].text;
@@ -280,6 +281,7 @@
     T.view = { head, main, icon: T.arrived ? 'end' : (steps[shown].icon || 'walk'), then: after ? after.text : '', arrived: !!T.arrived };
     $('wkHead').textContent = head;
     $('wkText').textContent = main;
+    $('wkStop').textContent = T.arrived ? 'End Navigation' : 'Cancel Navigation';
     $('wkCount').textContent = `${T.steps} steps · ${Math.round(T.d)} of ${Math.round(route.total)} m`;
     if (T.gotSensor && !T.gps) $('wkSensor').textContent = `Counting your steps · motion sensor on${det.hz ? ` (${det.hz}/s)` : ''}`;
     const fb = $('wkFloor');
@@ -291,47 +293,18 @@
     $('wcText').textContent = main.replace(' Tap the button when you get there.', '');
     $('wcFloor').hidden = !T.holding;
     if (T.holding) $('wcFloor').textContent = fb.textContent;
+    if (T.arrived && !$('walk').classList.contains('done')) { const p = $('panel'); p.scrollBy({ top: $('walk').getBoundingClientRect().top - p.getBoundingClientRect().top - 72, behavior: 'smooth' }); }   // show "Arrived", not the end of the list
     $('walk').classList.toggle('done', T.arrived);
   }
 
-  // ---------- step detection ----------
-  // Each step makes the phone bounce: the acceleration rises above its average at the
-  // heel strike and dips below it in between. We count a step at every rise above the
-  // threshold and re-arm only after the signal has dipped back below the average, so a
-  // steady walk gives one count per step (the old version waited for the signal to go
-  // almost flat, which never happens while you keep walking, so it stopped after 1 step).
-  const det = { base: null, lp: 0, armed: true, last: 0, lastT: 0, n: 0, t0: 0, hz: 0, peak: 0, src: '' };
+  // ---------- step detection (js/step-counter.js) ----------
+  // Adaptive threshold + a walking-rhythm check; see that file for how and why. The first steps of a
+  // walk are counted as soon as the rhythm is clear, so addSteps() may be given several at once.
+  const counter = window.SJSTEPS.createCounter({ sens, onSteps: (n) => addSteps(n), onTick: () => render() });
+  const det = counter.det;
+  const stepLen = () => counter.stepLength(stride);   // metres per step at the current walking speed
   function onMotion(e) {
-    const a = e.accelerationIncludingGravity, lin = e.acceleration;
-    let mag, src;
-    if (a && a.x !== null && a.x !== undefined) { mag = Math.hypot(a.x, a.y || 0, a.z || 0); src = 'g'; }
-    else if (lin && lin.x !== null && lin.x !== undefined) {
-      // no gravity reading: follow the axis that moves the most (roughly the up-down one)
-      const v = [lin.x || 0, lin.y || 0, lin.z || 0];
-      det.var = det.var || [0, 0, 0];
-      for (let i = 0; i < 3; i++) det.var[i] += (v[i] * v[i] - det.var[i]) * 0.02;
-      const k = det.var.indexOf(Math.max(...det.var));
-      mag = 9.81 + v[k]; src = 'l' + k;
-    }
-    else return;
-    if (!isFinite(mag) || (mag === 0 && src === 'g')) return;
-    const now = performance.now();
-    const dt = Math.min(0.25, Math.max(0.004, det.lastT ? (now - det.lastT) / 1000 : 0.016)); det.lastT = now;
-    if (det.base === null || det.src !== src) { det.base = mag; det.lp = 0; det.src = src; }
-    det.base += (mag - det.base) * (1 - Math.exp(-dt / 1.0));   // slow average (gravity / posture)
-    const bounce = mag - det.base;                               // signed: + at heel strike, - in between
-    det.lp += (bounce - det.lp) * (1 - Math.exp(-dt / 0.05));   // remove jitter
-    // sensor rate, shown so you can see the sensor is alive
-    det.n++; if (!det.t0) det.t0 = now;
-    if (now - det.t0 > 1000) { det.hz = Math.round(det.n * 1000 / (now - det.t0)); det.n = 0; det.t0 = now; render(); }
-    if (!T.gotSensor) { T.gotSensor = true; render(); }
-    if (Math.abs(det.lp) > 15) return;                           // a shake or a drop, not a step
-    const thr = SENS[sens];
-    if (det.armed) {
-      if (det.lp > thr && now - det.last > 260) { det.armed = false; det.last = now; det.peak = det.lp; addSteps(1); }
-    } else if (det.lp < thr * 0.15 || now - det.last > 1500) {
-      det.armed = true;                                          // dipped back down: ready for the next step
-    }
+    if (counter.push(e.accelerationIncludingGravity, e.acceleration, performance.now()) && !T.gotSensor) { T.gotSensor = true; render(); }
   }
 
   // ---------- outdoor GPS navigation (js/gps-engine.js) ----------
@@ -384,7 +357,7 @@
     paintGps();
     if (!route || !out.accepted || !est) return;
     if (!G.status.usable) {
-      if (!T.gotSensor || G.active) $('wkSensor').textContent = `GPS is weak here (±${G.status.radius} m): the map follows your steps. Check the directions list.`;
+      if (!T.gotSensor || G.active) $('wkSensor').textContent = `GPS is weak here (±${G.status.radius} m): the map follows your steps.`;
       G.active = false;
       return;
     }
@@ -466,7 +439,7 @@
     $('walk').hidden = false; $('walkBtn').hidden = true; $('walkChip').hidden = false;
     if (NAV.closeDrawer) NAV.closeDrawer();
     $('wkSensor').textContent = 'Waiting for motion sensor…';
-    T.gotSensor = false; T.gps = false; det.base = null; det.armed = true; det.n = 0; det.t0 = 0; det.hz = 0;
+    T.gotSensor = false; T.gps = false; counter.reset();
     setTimeout(() => {
       if (T.on && !T.gotSensor && !T.gps) $('wkSensor').textContent = 'No motion sensor found: open the app on your phone, the route moves as you walk.';
     }, 2500);
@@ -528,9 +501,9 @@
   $('wkPlus').onclick = () => { stride = Math.min(1.1, +(stride + 0.05).toFixed(2)); store.set('nav.stride', stride); render(); };
   const sensSel = $('wkSens');
   sensSel.value = sens;
-  sensSel.onchange = () => { sens = sensSel.value; store.set('nav.sens', sens); };
+  sensSel.onchange = () => { sens = sensSel.value; store.set('nav.sens', sens); counter.setSens(sens); };
 
-  // tap a direction while walking = "I'm here now" (fixes drift)
+  // (the list is hidden now, so this only runs if the list is shown again) tap a direction = "I'm here now"
   $('steps').addEventListener('click', (e) => {
     if (!T.on || !route) return;
     const li = e.target.closest('li'); if (!li) return;
@@ -547,5 +520,5 @@
 
   NAV.onRoute(reset);
   reset();
-  window.BlockNav.tracking = { start, stop, addSteps, addDistance, setExternal: (on) => { T.external = !!on; }, walking: (ms) => !T.gotSensor || Date.now() - lastStepT < ms, toggleDir, state: T, view: () => T.view, det, C, gps: gpsStatus, _onGps: onGps, _gpsLog: () => G.log, _seg: () => route && segsAround(), _bearing: bearingOf, route: () => route, positionAt: (d, s) => route && positionAt(d, s) };
+  window.BlockNav.tracking = { start, stop, addSteps, addDistance, setExternal: (on) => { T.external = !!on; }, walking: (ms) => !T.gotSensor || Date.now() - lastStepT < ms, toggleDir, state: T, view: () => T.view, det, stepLen, C, gps: gpsStatus, _onGps: onGps, _gpsLog: () => G.log, _seg: () => route && segsAround(), _bearing: bearingOf, route: () => route, positionAt: (d, s) => route && positionAt(d, s) };
 })();

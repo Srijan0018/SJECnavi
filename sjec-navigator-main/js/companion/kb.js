@@ -28,11 +28,11 @@ export function buildDocs({ facts = [], gaps = [], places = [], blockName = () =
   // ── places ──
   for (const place of places) {
     if (!place || !place.id || place.id.includes('~') || place.id.includes('@')) continue;
-    const where = [blockName(place.block) || place.block, place.floor ? floorName(place.floor) : ''].filter(Boolean).join(', ');
+    const where = [blockName(place.block) || place.block, place.floor ? floorName(place.floor, place.block) : ''].filter(Boolean).join(', ');
     const type = PLACE_TYPE[place.type] || place.type || 'place';
     docs.push(doc(
       `place:${place.id}`, 'place', place.name || place.id,
-      `${place.name || place.id} is a ${type}${where ? ` in ${where}` : ' on the campus grounds'}. Map id ${place.id}.${place.verify ? ' Its position comes from the building plan and has not been checked on site.' : ''}`,
+      `${place.name || place.id} is ${/^[aeiou]/i.test(type) ? 'an' : 'a'} ${type}${where ? ` in ${where}` : ' on the campus grounds'}. Map id ${place.id}.${place.verify ? ' Its position comes from the building plan and has not been checked on site.' : ''}`,
       { label: 'Campus map' }, { places: [place.id], tags: `${type} ${place.block || ''}` },
     ));
   }

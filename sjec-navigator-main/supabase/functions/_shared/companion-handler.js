@@ -6,7 +6,7 @@
  * event stream:  data: {"text":"..."}  ...  data: {"done":true}   (or data: {"error":"code"}).
  */
 import {
-  DEFAULT_MODEL, LIMITS, OFF_SCOPE_REPLY, buildGeminiBody, createSseParser, extractText, hasRecords, isSafeModelName, validateRequest,
+  LIMITS, OFF_SCOPE_REPLY, buildGeminiBody, createSseParser, extractText, hasRecords, modelOrder, validateRequest,
 } from './companion-rules.js';
 
 const GEMINI_BASE = 'https://generativelanguage.googleapis.com/v1beta/models';
@@ -25,6 +25,38 @@ function json(body, status, origin) {
     status,
     headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...corsHeaders(origin) },
   });
+}
+
+/** Tries each model in turn until one starts answering. The log names the model and status of every failure. */
+async function askGemini(value, { apiKey, models, today, fetchImpl, signal }) {
+  let busy = false;
+  for (const model of models) {
+    for (const withThinking of [true, false]) {
+      const attempt = new AbortController();
+      const stop = () => attempt.abort();
+      const timer = setTimeout(stop, LIMITS.attemptMs);      // only until the reply starts; a running stream is not cut
+      signal?.addEventListener('abort', stop);
+      let response;
+      try {
+        response = await fetchImpl(`${GEMINI_BASE}/${model}:streamGenerateContent?alt=sse`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
+          body: JSON.stringify(buildGeminiBody(value, today, model, withThinking)),
+          signal: attempt.signal,
+        });
+      } catch (error) {
+        console.error('Gemini request failed', model, error && error.name);
+        if (signal?.aborted) return { ok: false, busy: false };
+        break;
+      } finally { clearTimeout(timer); }
+      if (response.ok && response.body) return { ok: true, response };
+      console.error('Gemini returned', response.status, model);
+      busy = response.status === 429;
+      if (response.status === 401 || response.status === 403) return { ok: false, busy: false };   // the key itself: other models will not help
+      if (response.status !== 400) break;                    // 400: this model may not accept the thinking setting, so ask once without it
+    }
+  }
+  return { ok: false, busy };
 }
 
 const sse = (payload) => `data: ${JSON.stringify(payload)}\n\n`;
@@ -62,25 +94,8 @@ export async function handleCompanion(request, { origin, getEnv, fetchImpl = fet
 
   const apiKey = getEnv('GEMINI_API_KEY');
   if (!apiKey) return json({ error: 'not_configured' }, 503, origin);
-  const configured = getEnv('GEMINI_MODEL');
-  const model = isSafeModelName(configured) ? configured : DEFAULT_MODEL;
-
-  let upstream;
-  try {
-    upstream = await fetchImpl(`${GEMINI_BASE}/${model}:streamGenerateContent?alt=sse`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
-      body: JSON.stringify(buildGeminiBody(checked.value, now.toISOString().slice(0, 10))),
-      signal: request.signal,
-    });
-  } catch (error) {
-    console.error('Gemini request failed', error && error.name);
-    return json({ error: 'upstream' }, 502, origin);
-  }
-  if (!upstream.ok || !upstream.body) {
-    console.error('Gemini returned', upstream.status);
-    return json({ error: upstream.status === 429 ? 'busy' : 'upstream' }, upstream.status === 429 ? 503 : 502, origin);
-  }
+  const upstream = await askGemini(checked.value, { apiKey, models: modelOrder(getEnv('GEMINI_MODEL')), today: now.toISOString().slice(0, 10), fetchImpl, signal: request.signal });
+  if (!upstream.ok) return json({ error: upstream.busy ? 'busy' : 'upstream' }, upstream.busy ? 503 : 502, origin);
 
   const encoder = new TextEncoder();
   const decoder = new TextDecoder();
@@ -95,7 +110,7 @@ export async function handleCompanion(request, { origin, getEnv, fetchImpl = fet
         else if (blocked) controller.enqueue(encoder.encode(sse({ error: 'blocked' })));
       });
       try {
-        const reader = upstream.body.getReader();
+        const reader = upstream.response.body.getReader();
         for (;;) {
           const { done, value } = await reader.read();
           if (done) break;
