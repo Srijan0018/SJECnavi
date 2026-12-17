@@ -38,7 +38,7 @@
     </div>
     <div class="ar-bot">
       <button class="btn" id="arExit">Exit AR</button>
-      <button class="btn" id="arRecenter" type="button" hidden>Re-centre</button>
+      <button class="btn" id="arRecenter" type="button" title="Face along the corridor you will walk, then tap" hidden>Line up</button>
       <span id="arMeta"></span>
     </div>`;
   document.body.appendChild(ov);
@@ -464,6 +464,34 @@
     const vx = p.x - a.mx, vz = -(p.y - a.my), c = Math.cos(phi), s = Math.sin(phi);
     return { x: vx * c + vz * s + a.px, z: -vx * s + vz * c + a.pz };
   }
+  // the other way round: where a point of the phone's space is on the map (metres, x east / y north)
+  function xrToMap(w) {
+    const a = XR.anchor, c = Math.cos(a.phi), s = Math.sin(a.phi), dx = w.x - a.px, dz = w.z - a.pz;
+    return { x: a.mx + dx * c - dz * s, y: a.my - (dx * s + dz * c) };
+  }
+  // the bearing (degrees) of the stretch of route you are about to walk: its first straight run of 2.5 m or more
+  function lineDir(A) {
+    let a = A.here, b = A.line[1] || A.here;
+    for (let i = 1; i < A.line.length; i++) { a = A.line[i - 1]; b = A.line[i]; if (Math.hypot(b.x - a.x, b.y - a.y) >= 2.5) break; }
+    return Math.atan2(b.x - a.x, b.y - a.y) * 180 / Math.PI;
+  }
+  // the point of the route (on this floor) closest to p: { x, y, d (metres along the route), off (metres away) }
+  function nearestOnRoute(R, stage, p) {
+    let best = null;
+    for (const s of R.segs) {
+      if (s.stage !== stage) continue;
+      const dx = s.b.x - s.a.x, dy = s.b.y - s.a.y, u = Math.max(0, Math.min(1, ((p.x - s.a.x) * dx + (p.y - s.a.y) * dy) / (dx * dx + dy * dy || 1e-9)));
+      const x = s.a.x + dx * u, y = s.a.y + dy * u, off = Math.hypot(p.x - x, p.y - y);
+      if (!best || off < best.off) best = { x, y, off, d: s.d0 + u * s.len };
+    }
+    return best;
+  }
+  // is there a turn of the route within r metres of d? (walkers round corners; the polyline does not, so do not learn from there)
+  function nearCorner(R, d, stage, r) {
+    const segs = R.segs.filter((s) => s.stage === stage), brg = (s) => Math.atan2(s.b.x - s.a.x, s.b.y - s.a.y) * 180 / Math.PI;
+    for (let i = 1; i < segs.length; i++) if (Math.abs(segs[i].d0 - d) <= r && Math.abs(wrap180(brg(segs[i]) - brg(segs[i - 1]))) > 35) return true;
+    return false;
+  }
   // turn the route about the spot you stand on (that spot stays where it is)
   function xrSetPhi(phi, here) {
     const a = XR.anchor, w = xrToWorld(here); a.phi = phi; const w2 = xrToWorld(here);
@@ -479,18 +507,16 @@
   function xrAnchor(A, st) {
     const xrBearing = xrFacing();
     const outdoors = A.here.floor === 'G' && !A.here.zone;
-    let heading = !XR.faceNext && outdoors ? compassBearing() : null;   // a compass is only trusted outdoors
+    const lined = XR.faceNext;                         // "Line up": you say you are facing along the corridor
+    let heading = !lined && outdoors ? compassBearing() : null;   // a compass is only trusted outdoors
     XR.noCompass = heading === null;
-    if (XR.noCompass) {                                // otherwise assume you face the way the route starts; walking then corrects it
-      const tgt = A.pts[1] || A.pts[A.pts.length - 1] || A.here;
-      heading = Math.atan2(tgt.x - A.here.x, tgt.y - A.here.y) * 180 / Math.PI;
-    }
+    if (XR.noCompass) heading = lineDir(A);            // otherwise assume you face the way the route starts; walking then corrects it
     XR.faceNext = false; S.yawFix = 0;
     XR.anchor = { mx: A.here.x, my: A.here.y, px: xrPos.x, pz: xrPos.z, phi: heading * D2R - xrBearing };
-    XR.trail = []; XR.s0 = null; XR.recent = []; XR.pend = 0; XR.trust = false; XR.bv = 0; XR.stage = st.stage; XR.route = TR().route();
-    $('arNote').textContent = XR.noCompass
-      ? 'Walk straight ahead a few steps: the arrows then line themselves up with the corridor and show the whole route.'
-      : 'Walk a few steps and the arrows line up with where you really go. Not along it? Drag left/right, or tap Re-centre.';
+    XR.trail = []; XR.s0 = null; XR.recent = []; XR.pend = 0; XR.trust = lined; XR.bv = 0; XR.offSince = 0; XR.stage = st.stage; XR.route = TR().route();
+    $('arNote').textContent = lined ? 'Lined up with the corridor. Keep walking: the arrows keep adjusting. Not right? Face along the corridor and tap Line up again.'
+      : XR.noCompass ? 'Face along the corridor and tap Line up, or just walk straight ahead a few steps: the arrows then line up and show the whole route.'
+      : 'Walk a few steps and the arrows line up with where you really go. Not along it? Drag left/right, or tap Line up while facing along the corridor.';
   }
   // the real floor: where the phone's floor detection meets the ground below and ahead of you
   function xrFloor(frame, ref) {
@@ -528,9 +554,14 @@
   // Walking: the phone's own measured movement moves you along the route; the way you walk teaches the path's direction.
   function xrWalk(A, tr, t, dt) {
     const a = XR.anchor, st = tr.state;
-    // keep the route's "you are here" spot under your feet; slowly, because the phone's tracking is steady and this only mops up
-    const w = xrToWorld(A.here), k = 1 - Math.exp(-dt / 1.5);
-    a.px += (xrPos.x - w.x) * k; a.pz += (xrPos.z - w.z) * k;
+    // Keep the route's "you are here" spot with you. Along the route this follows quickly (the distance walked is only as
+    // exact as the footsteps), sideways very slowly: if you really are to one side of the corridor, the arrows show it.
+    const w = xrToWorld(A.here), k1 = 1 - Math.exp(-dt / 1.5), k2 = 1 - Math.exp(-dt / 8), ex = xrPos.x - w.x, ez = xrPos.z - w.z, q1 = A.line[1];
+    if (q1) {
+      const wq = xrToWorld(q1); let tx = wq.x - w.x, tz = wq.z - w.z; const tl = Math.hypot(tx, tz) || 1; tx /= tl; tz /= tl;
+      const al = ex * tx + ez * tz;
+      a.px += al * tx * k1 + (ex - al * tx) * k2; a.pz += al * tz * k1 + (ez - al * tz) * k2;
+    } else { a.px += ex * k1; a.pz += ez * k1; }
     if (!XR.s0) { XR.s0 = { x: xrPos.x, z: xrPos.z, t }; return; }
     const mx = xrPos.x - XR.s0.x, mz = xrPos.z - XR.s0.z, mv = Math.hypot(mx, mz);
     if (mv > 2.5) { XR.s0 = { x: xrPos.x, z: xrPos.z, t }; return; }   // tracking jumped: start measuring again
@@ -571,9 +602,36 @@
     cwx /= n; cwz /= n; cvx /= n; cvz /= n;
     let dot = 0, cross = 0;
     for (const s of XR.trail) { const wx = s.wx - cwx, wz = s.wz - cwz, vx = s.vx - cvx, vz = s.vz - cvz; dot += wx * vx + wz * vz; cross += wx * vz - wz * vx; }
+    const tr = TR(), R = tr && tr.route && tr.route();
+    if (XR.trust && R && nearCorner(R, tr.state.d, tr.state.stage, 2.5)) return;   // people cut corners; the route does not
     const diff = wrap180((Math.atan2(cross, dot) - XR.anchor.phi) / D2R);
-    xrSetPhi(XR.anchor.phi + diff * D2R * Math.min(0.5, net / 6) * (XR.trust ? 0.4 : 1), here);   // the longer the walk, the more it is trusted
-    if (Math.abs(diff) < 4 && !XR.trust) { XR.trust = true; $('arNote').textContent = 'Arrows lined up with where you walk. Not along the corridor? Drag left/right, or tap Re-centre.'; }
+    const lim = (XR.trust ? 1.5 : 20) * D2R;   // once lined up the path only ever eases round: it never swings
+    xrSetPhi(XR.anchor.phi + Math.max(-lim, Math.min(lim, diff * D2R * Math.min(0.5, net / 6) * (XR.trust ? 0.4 : 1))), here);   // the longer the walk, the more it is trusted
+    if (Math.abs(diff) < 4 && !XR.trust) { XR.trust = true; $('arNote').textContent = 'Arrows lined up with where you walk. Not along the corridor? Face along it and tap Line up.'; }
+  }
+  // Your real position (not just "somewhere on the planned route"): shown on the map, and if you really leave the route
+  // for a few seconds the route is planned again from where you are.
+  function xrWhere(A, tr, t) {
+    if (!XR.trust || t - (XR.whereT || 0) < 250) return;
+    XR.whereT = t;
+    const st = tr.state, R = tr.route(), me = xrToMap(xrPos), q = nearestOnRoute(R, st.stage, me); if (!q) return;
+    tr.setFreePos(q.off <= 2.5 ? { x: q.x, y: q.y } : me);
+    if (q.off > 8) {
+      if (!XR.offSince) XR.offSince = t;
+      if (t - XR.offSince > 4000 && t - (XR.rerouteT || -1e9) > 15000 && !A.atStop && NAV.setPosition({ floor: A.here.floor, x: me.x, y: me.y, maxDistance: 12 })) {
+        XR.rerouteT = t; XR.offSince = 0; $('arNote').textContent = 'You left the route: here is a new route from where you are.';
+      }
+    } else XR.offSince = 0;
+  }
+  // a new route (re-planned) or another floor: the way the map lies in the real world has not changed, so keep it
+  function xrRouteChanged(tr) {
+    const st = tr.state, R = tr.route();
+    if (!XR.trust) { XR.anchor = null; return; }   // not lined up yet: line up again
+    const newFloor = XR.stage !== st.stage; XR.route = R; XR.stage = st.stage;
+    XR.trail = []; XR.recent = []; XR.pend = 0; XR.s0 = null; XR.bv = 0; XR.offSince = 0;
+    if (newFloor) { XR.floorHits = []; XR.floorY = null; XR.floorGuess = xrPos.y - 1.3; XR.measured = false; return; }
+    const q = nearestOnRoute(R, st.stage, xrToMap(xrPos));   // the new route starts at a corridor point: join it where you are
+    if (q && q.d > 0.3 && q.off < 15) tr.addDistance(q.d);
   }
   function xrFrame(t, frame) {
     if (!S.on || !XR.session) return;
@@ -586,10 +644,10 @@
     const tr = TR(), A = aheadPoints(t);
     XR.frames++;
     XR.here = A ? A.here : null;
-    if (XR.anchor && tr && (XR.route !== tr.route() || XR.stage !== tr.state.stage)) XR.anchor = null;   // a new route or another floor: line up again
+    if (XR.anchor && tr && (XR.route !== tr.route() || XR.stage !== tr.state.stage)) xrRouteChanged(tr);
     // anchor once tracking has started (and, outdoors, the compass has had a moment to report)
     if (!XR.anchor && A && XR.frames > 8 && (compassBearing() !== null || performance.now() - XR.since > 1500)) xrAnchor(A, tr.state);
-    if (XR.anchor && A) xrWalk(A, tr, t, dt);
+    if (XR.anchor && A) { xrWalk(A, tr, t, dt); xrWhere(A, tr, t); }
     if (XR.anchor) {
       const look = ((xrFacing() + XR.anchor.phi) * 180 / Math.PI + 360) % 360;
       const cam = (xrCam.cameras && xrCam.cameras[0]) || xrCam;
@@ -703,6 +761,7 @@
     if (app) app.classList.toggle('live-on', on);
     ['wkAR', 'wcLive'].forEach((id) => { const b = $(id); if (b) b.classList.toggle('on', on); });
     $('arExit').textContent = S.fromSplit && !on ? 'Back to Live View' : 'Exit AR';
+    if (!XR.session) $('arRecenter').hidden = on;   // the strip has no room for it; full-screen AR does
     liveKey = ''; fovKey = ''; S.fit = true;
     const v = $('arVideo'); if (v.srcObject) v.play().catch(() => {});   // moving a video element can pause it
   }
@@ -741,7 +800,7 @@
   async function startCompass(split) {
     setSplit(split);
     ov.hidden = false; S.on = true; R.badSince = 0; R.dismissedUntil = 0; $('arFallback').hidden = true;
-    $('arMode').textContent = 'AR · compass'; $('arRecenter').hidden = true; S.autoYaw = null; S.sq = false; S.lastT = 0; S.vt = 0; S.vd = undefined; S.walkT = 0; S.fit = true;
+    $('arMode').textContent = 'AR · compass'; $('arRecenter').hidden = !!split; S.autoYaw = null; S.sq = false; S.lastT = 0; S.vt = 0; S.vd = undefined; S.walkT = 0; S.fit = true;
     $('arNote').textContent = split ? 'Tilt the phone down a little to see the arrows. Drag sideways to line them up.'
       : 'Hold the phone up in front of you. Arrows not along the corridor? Drag left or right to line them up.';
     if (!S.renderer) { S.renderer = new T3.WebGLRenderer({ canvas: $('arCanvas'), alpha: true, antialias: true, powerPreference: 'high-performance' }); S.renderer.setPixelRatio(Math.min(1.5, window.devicePixelRatio || 1)); S.renderer.setClearColor(0x000000, 0); }
@@ -789,7 +848,13 @@
   $('arLiveClose').onclick = close;
   $('arToMap').onclick = close;   // back to the standard map guidance, which never stopped
   $('arKeep').onclick = () => { R.dismissedUntil = performance.now() + 60000; R.badSince = 0; $('arFallback').hidden = true; };
-  $('arRecenter').onclick = () => { XR.faceNext = true; XR.anchor = null; XR.frames = 0; XR.since = performance.now(); };   // anchor again, taking it that you are facing along the path
+  // "Line up": you face along the corridor you are about to walk and tap; the arrows take that as the way it runs
+  $('arRecenter').onclick = () => {
+    if (XR.session) { XR.faceNext = true; XR.anchor = null; XR.frames = 0; XR.since = performance.now(); return; }
+    const A = aheadPoints(performance.now()); if (!A) return;
+    S.yawFix -= wrap180(lineDir(A) - camBearing()); S.dragT = performance.now();
+    $('arNote').textContent = 'Lined up with the corridor. Not right? Face along the corridor and tap Line up again.';
+  };
   NAV.ar = { open, close };
   const live = () => (S.on && S.split ? close() : open({ split: true }));   // the Live View buttons toggle it
   ['wkAR', 'wcLive'].forEach((id) => { const b = $(id); if (b) b.onclick = live; });

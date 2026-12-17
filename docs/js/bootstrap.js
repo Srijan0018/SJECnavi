@@ -12,15 +12,16 @@ const classicScripts = [
   'data/sjec_voice.js?v=35',
   'data/sjec_admin_plan.js?v=1',
   'data/sjec_campus.js?v=48',
-  'js/graph.js?v=40',
-  'js/outdoor.js?v=59',
-  'js/interior-floor.js?v=3',
-  'js/room-models.js?v=3',
-  'js/app.js?v=70',
+  'js/graph.js?v=44',
+  'js/outdoor.js?v=53',
+  'js/interior-floor.js?v=2',
+  'js/room-models.js?v=6',
+  'js/step-counter.js?v=1',
+  'js/app.js?v=82',
   'js/gps-engine.js?v=1',
-  'js/tracking.js?v=36',
-  'js/ar.js?v=34',
-  'js/voice.js?v=36',
+  'js/tracking.js?v=45',
+  'js/ar.js?v=50',
+  'js/voice.js?v=35',
   'js/navpanel.js?v=2',
 ];
 
@@ -162,6 +163,7 @@ document.getElementById('openCampusMap').addEventListener('click', async (event)
     document.getElementById('homeBtn').click();
     if (previewRoute.from) window.BlockNav.setStart(previewRoute.from);
     if (previewRoute.to) window.BlockNav.setDestination(previewRoute.to);
+    if (matchMedia('(max-width: 900px), (max-height: 500px)').matches) document.getElementById('drawerBtn').click();
     mapOpen = true;
     try { history.pushState({ sj: 'map' }, ''); } catch { /* ignore */ }
     window.dispatchEvent(new CustomEvent('sj:map-opened'));

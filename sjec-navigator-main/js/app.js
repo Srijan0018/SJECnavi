@@ -837,6 +837,15 @@
     setCameraControlMode(cameraViewMode, true);
   }
   function frameCamera(target, pos, animate = true) {
+    if (headingUpActive && !ROTATE_MAP_WITH_WALKER && cameraViewMode === 'front') {
+      // while you navigate, moving to another floor, building or the open campus changes what is in view but not
+      // the direction the person is looking from, so the map does not turn by itself
+      const cur = camera.position.clone().sub(controls.target), off = pos.clone().sub(target), h = Math.hypot(off.x, off.z);
+      if (Math.hypot(cur.x, cur.z) > 0.01 && h > 0.01) {
+        const yaw = Math.atan2(cur.x, cur.z);
+        pos = target.clone().add(new THREE.Vector3(Math.sin(yaw) * h, off.y, Math.cos(yaw) * h));
+      }
+    }
     const distance = target.distanceTo(pos);
     if (cameraViewMode === 'top') {
       frontViewDistance = distance;
@@ -1860,6 +1869,10 @@
   youArrow.renderOrder = 1001; indicatorGroups.arrow.add(youArrow);
   let youPos = null, follow = false, youHeadingTarget = null, youMarkerInitialized = false, characterWalking = false;
   let headingUpActive = false, headingCameraYaw = null;
+  // The camera follows you while you navigate but keeps the direction the person set; it does not swing round
+  // with every turn of the walker. (Set to true to turn the map so that "up" is the way you face.)
+  const ROTATE_MAP_WITH_WALKER = false;
+  let lastFrontYaw = null;   // the direction the person was looking from, kept for when the view is switched back
   const cameraViewButtons = {
     front: $('cameraFront'),
     top: $('cameraTop'),
@@ -1874,7 +1887,7 @@
   function updateNavigationVisual(pos, navigation) {
     const trackingActive = !!(pos && navigation && navigation.active);
     characterWalking = !!(pos && navigation && navigation.walking);
-    if (trackingActive && !headingUpActive && cameraViewMode !== 'front') setCameraView('front');
+    if (ROTATE_MAP_WITH_WALKER && trackingActive && !headingUpActive && cameraViewMode !== 'front') setCameraView('front');   // only the turning map needs the tilted view
     if (!trackingActive || !headingUpActive) headingCameraYaw = null;
     headingUpActive = trackingActive;
     let redrawRoute = liveUserMarker !== !!pos;
@@ -1930,6 +1943,7 @@
     geoToLocal: (la, lo) => (B.geo ? geoToLocal(la, lo) : null),
     demoPlacement: () => { try { return !!localStorage.getItem(ANCHOR_KEY); } catch (e) { return false; } },
     getState() { return { from: state.from, to: state.to, floor: state.floor }; },
+    placeFor(id) { return byId.get(fromUrlId(id)); },
     setStart(id) { const p = byId.get(fromUrlId(id)); if (p) { state.autoStart = false; fromBox.set(p); compute(); } },
     setDestination(id) { const p = byId.get(fromUrlId(id)); if (p) { toBox.set(p); compute(); } },
     setPosition({ floor, x, y, maxDistance = Infinity }) {
@@ -2008,7 +2022,9 @@
   const followDelta = new THREE.Vector3();
   const headingCameraOffset = new THREE.Vector3();
 
+
   function updateHeadingUpCamera(dt) {
+    if (!ROTATE_MAP_WITH_WALKER) return false;
     if (!headingUpActive || !you.visible || cameraViewMode !== 'front' || camGoal.t < 1) return false;
     const target = controls.target;
     const offset = headingCameraOffset.copy(camera.position).sub(target);
@@ -2045,7 +2061,11 @@
 
   function setCameraView(mode) {
     if (!Object.prototype.hasOwnProperty.call(cameraViewButtons, mode) || mode === cameraViewMode) return;
-    if (cameraViewMode === 'front') frontViewDistance = camera.position.distanceTo(controls.target);
+    if (cameraViewMode === 'front') {
+      frontViewDistance = camera.position.distanceTo(controls.target);
+      const away = camera.position.clone().sub(controls.target);
+      if (Math.hypot(away.x, away.z) > 0.01) lastFrontYaw = Math.atan2(away.x, away.z);
+    }
     cameraViewMode = mode;
     updateCameraViewButtons();
     if (headingUpActive && you.visible) {
@@ -2062,13 +2082,14 @@
       const distance = Math.max(30, frontViewDistance || camera.position.distanceTo(controls.target));
       const height = distance * 0.45;
       const horizontalDistance = Math.sqrt(distance * distance - height * height);
-      const yaw = headingUpActive && you.visible ? you.rotation.y : routeBearing();
+      const yaw = ROTATE_MAP_WITH_WALKER && headingUpActive && you.visible ? you.rotation.y
+        : lastFrontYaw !== null && headingUpActive ? lastFrontYaw : routeBearing();
       const pos = target.clone().add(new THREE.Vector3(
         Math.sin(yaw) * horizontalDistance,
         height,
         Math.cos(yaw) * horizontalDistance
       ));
-      headingCameraYaw = headingUpActive && you.visible ? yaw : null;
+      headingCameraYaw = ROTATE_MAP_WITH_WALKER && headingUpActive && you.visible ? yaw : null;
       transitionCamera(target, pos);
     }
     requestRender();
