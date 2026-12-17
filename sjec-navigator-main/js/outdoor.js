@@ -638,7 +638,7 @@
       const mats = { green: new T.MeshLambertMaterial({ color: 0x3a6f35 }), dark: new T.MeshLambertMaterial({ color: 0x2c5530 }), light: new T.MeshLambertMaterial({ color: 0x77a34e }),
         spider: new T.MeshLambertMaterial({ color: 0x9fb87a, side: T.DoubleSide }), croton: new T.MeshLambertMaterial({ color: 0x5b2b33 }), wood: new T.MeshLambertMaterial({ color: 0x8a5a36 }), iron: new T.MeshLambertMaterial({ color: 0x1b1b1c }), conc: new T.MeshLambertMaterial({ color: 0xe8e7e1 }) };
       const lowGround = (x, y) => { let m = 1e9; for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) m = Math.min(m, groundH(x + dx * 2.2, y + dy * 2.2)); return m; };
-      const add = (m) => { target.add(m); return m; };
+      const add = (m) => { m.userData.ground = true; target.add(m); return m; };   // 'ground' = still drawn when you are inside a block, so Student Square keeps its beds, benches and plants
       const box = (cx, cy, z, w, h, d, mat0, yaw = 0) => { const m = add(new T.Mesh(new T.BoxGeometry(w, h, d), mat0)); m.position.copy(V(cx, cy, z)); m.rotation.y = yaw; return m; };
       function pot(x, y, r, h, mat0) { const p = add(new T.Mesh(new T.CylinderGeometry(r, r * 0.68, h, 12), mat0 || clay)); p.position.copy(V(x, y, z0 + 0.04 + h / 2)); return p; }
       function spiderPlant(x, y, zb, sc) {   // a clay pot with a fountain of long pale-striped leaves
@@ -750,7 +750,7 @@
       }
       if (!pos.length) return null;
       const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uvs, 2)); g.setAttribute('normal', new T.Float32BufferAttribute(nrm, 3));
-      const m = new T.Mesh(g, mat(color, texName, { side: T.DoubleSide })); target.add(m); return m;
+      const m = new T.Mesh(g, mat(color, texName, { side: T.DoubleSide })); m.userData.ground = true; target.add(m); return m;
     }
     // chain-link fence: posts and a see-through mesh panel along a polygon
     function fence(poly, h) {
@@ -758,9 +758,9 @@
       const netMat = new T.MeshBasicMaterial({ color: 0x8b9095, transparent: true, opacity: 0.28, side: T.DoubleSide, depthWrite: false });
       for (let i = 0; i < poly.length; i++) {
         const a = poly[i], b = poly[(i + 1) % poly.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(L / 3));
-        for (let k = 0; k < n; k++) { const p = new T.Mesh(postGeo, postMat), t = k / n; p.position.copy(V(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, h / 2)); target.add(p); }
+        for (let k = 0; k < n; k++) { const p = new T.Mesh(postGeo, postMat), t = k / n; p.position.copy(V(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, h / 2)); p.userData.ground = true; target.add(p); }
         const net = new T.Mesh(new T.PlaneGeometry(L, h), netMat); const m = V((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, h / 2); net.position.copy(m);
-        net.rotation.y = Math.atan2(b[1] - a[1], b[0] - a[0]); target.add(net);
+        net.rotation.y = Math.atan2(b[1] - a[1], b[0] - a[0]); net.userData.ground = true; target.add(net);
       }
     }
     // ---- Josarena open-air amphitheatre: grass terraces stepping down into the ground to a round stage ----
