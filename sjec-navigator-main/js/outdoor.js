@@ -482,6 +482,9 @@
       const shown = (x, y, ux, uy) => {
         if (D.buildings.some((b) => within(b.poly, x, y)) || (SQUARE && within(SQUARE, x, y))) return false;
         if (!WALK) return true;
+        // past the walk's end (the junction at Academic Block III) the road carries on: only the stretch the walk replaces is hidden
+        const wE = WALK[WALK.length - 1], wP = WALK[WALK.length - 2], wl = Math.hypot(wE[0] - wP[0], wE[1] - wP[1]) || 1;
+        if ((x - wE[0]) * (wE[0] - wP[0]) / wl + (y - wE[1]) * (wE[1] - wP[1]) / wl > 0) return true;
         const n = toLine(WALK, x, y); return !(n.d < 9 && Math.abs(n.ux * ux + n.uy * uy) > 0.8);      // runs along the walk, not across it
       };
       let run = null, cut = false;
@@ -573,8 +576,8 @@ bool inHole(vec2 p) {
       'bldg-civil-south': 0x868d5f, 'bldg-mech-complex': 0x868c5f, 'bldg-link-ab2-ab3': 0x838a5c, 'bldg-link-ab2-ab4': 0x838a5c,
       'bldg-lab-sheds': 0xa2a67c, 'bldg-canteen-main': 0xa0a47a, 'bldg-canteen': 0xc9c2a2,
     };
-    const PLAZA_COLOR = { 'plaza-student-square': 0xf2e6e0, 'plaza-ab3-entrance': 0xe9d8d0, 'plaza-chapel-steps': 0xb8a89a };
-    const PLAZA_TEX = { 'plaza-student-square': 'redpavers', 'plaza-ab3-entrance': 'redpavers' };
+    const PLAZA_COLOR = { 'plaza-student-square': 0xf2e6e0, 'plaza-chapel-steps': 0xb8a89a };
+    const PLAZA_TEX = { 'plaza-student-square': 'redpavers' };
 
     // ---- roads and paths ----
     drawnRoads.forEach((r) => {
@@ -597,6 +600,8 @@ bool inHole(vec2 p) {
       const paved = [[-30.4, 57.4], ...dense, ...eastEdge.slice(1).reverse(), eastEdge[0]];
       void paved; [5.0, 9.8, 14.6].forEach((c) => ribbon([P(-6, c), P(wl * 0.5, c), P(wl + 1, c)], 5.0, 0xab8f80, 0.09, 'pavers'));   // the wide red-brick walk, from the trough line across to the building side
       ribbon(eastEdge, 0.3, 0x9a9a98, 0.1, 'concrete');                     // granite kerb on the building side
+      ribbon(WALK.slice(1), 8.4, 0x9a9a98, 0.02, 'concrete', true, 4, false);   // road kerb line, under the asphalt
+      ribbon(WALK, 7.6, 0x55585b, 0.16, 'asphalt', true, 5, false);   // the road itself is grey asphalt like the other roads; one shade off 0x55585a because materials are cached by colour and the walk must sit above its kerb at every distance
       ribbon([[-27.4, 60.8], [-21, 59.8], [-13.6, 57.2]], 2.4, 0xe6d2c8, 0.03, 'redpavers');   // the footpath branching east from the road to the AB-II entrance (annotated screenshot)
       const top0 = 0.6 + 0.15;                                             // the yard level plus the coping
       const lowAt = (x, y) => { let m = 1e9; for (let c = 0.4; c <= 2.4; c += 1) m = Math.min(m, groundH(x + nn[0] * c, y + nn[1] * c)); return m; };

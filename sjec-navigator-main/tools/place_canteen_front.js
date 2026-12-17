@@ -6,6 +6,7 @@
 //    entrance, so they can be chosen in the navigation section and are reached by the same footpath as the Canteen.
 // Edits the generated data files in place and is safe to run again. Run it after tools/build_sjec_campus.js:
 //   node tools/place_canteen_front.js
+// It also adds the short grey road that joins the canteen car park to the road past the Workshops.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
@@ -48,5 +49,10 @@ put('CANTEENMAIN-ENT', { name: 'Canteen entrance' }, DOOR, 3);
 put('CANTEENMAIN-IN1', { name: 'Punjab National Bank', pill: 'Punjab National Bank', pillZ: 10 }, BANK, 2);
 put('CANTEENMAIN-IN2', { name: 'Stationery & Xerox Centre', pill: 'Xerox Centre', pillZ: 4.5 }, XEROX, 2);
 
-save('data/sjec_campus.js', C);
+// the car park and the road past the Workshops stopped a few metres short of each other: a short grey road joins them
+const LINK = 'Road from the canteen car park to the Workshops road';
+O.data.roads = O.data.roads.filter((r) => r.name !== LINK);
+O.data.roads.push({ name: LINK, kind: 'service', w: 6, pts: [[-145, 37], [-133, 42]], user: true });
+
+save('data/sjec_outdoor.js', O); save('data/sjec_campus.js', C);
 console.log(JSON.stringify({ door: DOOR, bank: BANK, xerox: XEROX }));

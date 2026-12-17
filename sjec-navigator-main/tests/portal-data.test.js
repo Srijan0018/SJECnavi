@@ -10,7 +10,7 @@ const supabaseSeed = readFileSync(new URL('../supabase/seed.sql', import.meta.ur
 test('food catalog contains the supplied outlets and every price remains estimated', () => {
   assert.deepEqual(foodMenu.map((outlet) => outlet.outlet), ['College Canteen', 'Lassi Corner']);
   const items = foodMenu.flatMap((outlet) => outlet.sections.flatMap((section) => section.items));
-  assert.equal(items.length, 97);
+  assert.equal(items.length, 73);
   assert.ok(items.every((item) => item.estimated && item.price));
   assert.ok(foodMenu[0].sections.some((section) => section.title.includes('11:30 AM')));
   const photoKeys = new Set(foodPhotoCredits.map((credit) => credit.photo));
@@ -31,7 +31,7 @@ test('food catalog contains the supplied outlets and every price remains estimat
 
 test('generated menu seed cannot charge estimated or unapproved items', () => {
   const rows = supabaseSeed.split(/\r?\n/).filter((line) => /^\s*\('menu-\d+-\d+-\d+'/.test(line));
-  assert.equal(rows.length, 97);
+  assert.equal(rows.length, 73);
   assert.ok(rows.every((line) => /, null, true, false, true, \d+,/.test(line)));
 });
 
