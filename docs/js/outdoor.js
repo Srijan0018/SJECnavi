@@ -934,7 +934,7 @@ bool inHole(vec2 p) {
     }
     // the Administrative Block's front: the outline edge (at least 8 m long) that faces the Main Gate most directly
     function adminFront(b) {
-      const gate = D.buildings.find((q) => q.id === 'bldg-main-gate'), G = gate && gate.gate ? gate.gate.at : [-191, 146];
+      const gate = D.buildings.find((q) => q.id === 'bldg-main-gate'), G = gate && gate.gate ? (gate.gate.ref || gate.gate.at) : [-191, 146];
       const P = b.poly, ccw = area2(P) > 0, c = centroid(P); let best = null;
       for (let i = 0; i < P.length; i++) {
         const p = P[i], q = P[(i + 1) % P.length], len = Math.hypot(q[0] - p[0], q[1] - p[1]); if (len < 8) continue;
@@ -1258,6 +1258,16 @@ bool inHole(vec2 p) {
       const bk = ((b.id.length * 7919 + b.id.charCodeAt(b.id.length - 1) * 31) % 100) / 100;   // stable per-building variation
       if (b.id === 'bldg-canteen') { drawLassiCorner(b, base, bk); target = group; return; }
       if (b.id === 'bldg-cafe') { drawCafe(b, base, bk); target = group; return; }
+      if (b.id === 'bldg-main-gate' && b.gate) {
+        // the entrance frame across both carriageways: four tall pylons joined by a beam carrying the college name (no booth)
+        const G = b.gate, [ux, uy] = G.dir, nx = -uy, ny = ux, gm = mat(0xa39f7c, 'plaster'), yaw = Math.atan2(uy, ux);
+        [-7.4, -5.6, 5.6, 7.4].forEach((d) => { const pyl = new T.Mesh(new T.BoxGeometry(0.9, 9, 0.9), gm); pyl.position.copy(V(G.at[0] + nx * d, G.at[1] + ny * d, 4.5)); pyl.rotation.y = yaw; target.add(pyl); });
+        const beam = new T.Mesh(new T.BoxGeometry(0.8, 1.7, 15.6), gm); beam.position.copy(V(G.at[0], G.at[1], 8.5)); beam.rotation.y = yaw; target.add(beam);
+        const face = Math.atan2(ux, -uy) * 180 / Math.PI;   // the sign's normal points along the road, one sign on each side of the beam
+        [1, -1].forEach((s) => sign('ST JOSEPH ENGINEERING COLLEGE', 10.8, 1.05, '#a39f7c', '#1f2a40', G.at[0] + ux * 0.43 * s, G.at[1] + uy * 0.43 * s, 8.5, face + (s < 0 ? 180 : 0)));
+        labels.push({ id: b.id, name: b.name, short: b.short, cat: b.cat, x: G.at[0], y: G.at[1], z: base + 11.2 });
+        target = group; return;
+      }
       if (b.id === 'bldg-admin' && TER) {
         const r = drawAdmin(b, base, bk, blockId);
         labels.push({ id: b.id, name: b.name, short: b.short, cat: b.cat, x: centroid(b.poly)[0], y: centroid(b.poly)[1], z: base + r.top });

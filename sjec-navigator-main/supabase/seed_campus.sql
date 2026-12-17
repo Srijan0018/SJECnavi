@@ -984,7 +984,7 @@ insert into public.places (id, building_id, floor_id, name, type_code, is_landma
   ('SHEDCANTEEN-ENT', 'SHEDCANTEEN', 'SHEDCANTEEN-G', 'Shed by the canteen car park entrance', 'lobby', true, false, -208.41, 93.75, 3, 3),
   ('LABSHEDS-ENT', 'LABSHEDS', 'LABSHEDS-G', 'Lab sheds east of AB-IV entrance', 'lobby', true, false, 82.63, 86.97, 3, 3),
   ('CAFE-ENT', 'CAFE', 'CAFE-G', 'Cafe (beside the Lassi Corner) entrance', 'lobby', true, false, 26.18, 99.97, 3, 3),
-  ('G-MAINGATE', 'CAMPUS', 'CAMPUS-G', 'Main Gate', 'gate', true, false, -191.25, 145.9, 4, 4),
+  ('G-MAINGATE', 'CAMPUS', 'CAMPUS-G', 'Main Gate', 'gate', true, false, -176.92, 157.71, 4, 4),
   ('G-GROUND', 'CAMPUS', 'CAMPUS-G', 'Sports Ground', 'outdoor', true, false, 160.26, -58.3, 4, 4),
   ('G-BASKETBALL', 'CAMPUS', 'CAMPUS-G', 'Basketball Court', 'outdoor', true, false, -37.39, 24.36, 4, 4),
   ('G-VOLLEYBALL', 'CAMPUS', 'CAMPUS-G', 'Volleyball Court', 'outdoor', true, false, 95.8, 8.12, 4, 4),
