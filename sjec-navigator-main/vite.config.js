@@ -3,7 +3,7 @@ import { cpSync, existsSync, mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import basicSsl from '@vitejs/plugin-basic-ssl';
 
-const pagesOutput = resolve('..', 'docs');
+const pagesOutput = process.env.VERCEL === '1' ? resolve('dist') : resolve('..', 'docs');
 
 const copyApplicationAssets = () => ({
   name: 'copy-sjec-assets',
@@ -25,7 +25,7 @@ export default defineConfig(({ mode }) => ({
   root: '.',
   publicDir: false,
   build: {
-    outDir: '../docs',
+    outDir: pagesOutput,
     emptyOutDir: true
   },
   plugins: [copyApplicationAssets(), ...(mode === 'phone' ? [basicSsl({ name: 'sjecnavi-dev' })] : [])],
